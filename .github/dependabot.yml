@@ -1,0 +1,31 @@
+# 毎週月曜に部品の新しい版を探して PR を出す。
+# 小さな更新は .github/workflows/dependabot-auto-merge.yml が確認のあとに取り込む。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        patterns: ["*"]
+        # 0.x なので 1 つずつ出す（まとめると、ほかの小さな更新まで人の確認待ちになる）
+        exclude-patterns: ["three", "3d-tiles-renderer"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Asia/Tokyo
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
