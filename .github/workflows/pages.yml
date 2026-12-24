@@ -1,0 +1,67 @@
+name: Build and publish
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      memo:
+        description: 実行の意図
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Install Japanese fonts for the screenshots
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk
+      - name: Open the built page and take a screenshot
+        run: |
+          npm install --no-save --no-package-lock playwright-core@1
+          npx vite preview --port 4173 --strictPort &
+          curl --retry 20 --retry-connrefused --retry-delay 1 --max-time 60 -sSf -o /dev/null http://localhost:4173/
+          mkdir -p work
+          node scripts/screenshot.mjs http://localhost:4173/ work/sea.jpg
+          node scripts/screenshot.mjs http://localhost:4173/ work/overview.jpg 真上に近い全体
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: work/*.jpg
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

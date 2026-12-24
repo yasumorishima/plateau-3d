@@ -1,6 +1,6 @@
 {
   "title": "横浜・みなとみらい",
-  "datasets_file": "yokohama_datasets_2024.json",
+  "datasets_file": "datasets_2024.json",
   "dataset_ids": ["14103_bldg_lod2", "14104_bldg_lod2", "14100_brid_lod2"],
   "origin": { "lat": 35.4555, "lon": 139.6345 },
   "geoid_height": 36.44,

@@ -10,13 +10,16 @@ import { createFrame } from './frame.js';
 import { ShrinkTexturesPlugin } from './ShrinkTexturesPlugin.js';
 import { createGround } from './ground.js';
 
-const areas = import.meta.glob('../data/areas/*.json', { eager: true, import: 'default' });
-const catalogs = import.meta.glob('../data/*_datasets_*.json', { eager: true, import: 'default' });
-const DEFAULT_AREA = 'yokohama_minatomirai';
+const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
+const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
+const DEFAULT_AREA = 'yokohama/minatomirai'; // <街>/<場所>
 
 const params = new URLSearchParams(location.search);
-const area = areas[`../data/areas/${params.get('area')}.json`] ?? areas[`../data/areas/${DEFAULT_AREA}.json`];
-const catalog = catalogs[`../data/${area.datasets_file}`];
+const scenePath = (id) => `../areas/${id.replace('/', '/scenes/')}.json`;
+const requested = params.get('area') ?? DEFAULT_AREA;
+const areaId = scenes[scenePath(requested)] ? requested : DEFAULT_AREA;
+const area = scenes[scenePath(areaId)];
+const catalog = catalogs[`../areas/${areaId.split('/')[0]}/${area.datasets_file}`];
 const $ = (id) => document.getElementById(id);
 
 const renderer = new WebGLRenderer({ antialias: true });
