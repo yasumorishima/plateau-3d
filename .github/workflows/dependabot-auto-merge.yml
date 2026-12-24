@@ -204,8 +204,14 @@ jobs:
               gh pr merge "$number" --repo "$REPO" --squash --delete-branch \
                 --match-head-commit "$HEAD_SHA"
               echo "merged pull request #$number"
-              gh workflow run pages.yml --repo "$REPO" --ref main \
-                -f memo="Dependabot #$number を取り込んだので公開ページを作り直す"
+              # 取り込みは済んでいるので、この workflow をやり直しても呼び直せない。ここで粘る。
+              for _ in 1 2 3; do
+                gh workflow run pages.yml --repo "$REPO" --ref main \
+                  -f memo="Dependabot #$number を取り込んだので公開ページを作り直す" && exit 0
+                sleep 20
+              done
+              echo "::error::公開ページを作り直せなかった。pages.yml を手で動かす"
+              exit 1
               ;;
             major)
               echo "a major bump is included; leaving pull request #$number open"
