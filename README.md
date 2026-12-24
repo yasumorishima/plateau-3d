@@ -16,7 +16,7 @@
 | --- | --- |
 | [`areas/`](areas/) | 街ごとのデータの一覧・場所の設定・分かっていること（今は[横浜](areas/yokohama/)） |
 | [`src/`](src/) | 描画のコード |
-| [`scripts/`](scripts/) | 画面を撮る道具 |
+| [`scripts/`](scripts/) | 画面を撮る・操作して確かめる道具 |
 | [`docs/`](docs/) | [次にやること](docs/next.md)・[作業の記録](docs/worklog.md)・[作りと、つまずいた所](docs/how-it-works.md) |
 
 ## 動かし方
