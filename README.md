@@ -1,12 +1,12 @@
-# yokohama-plateau-3d
+# plateau-3d
 
-国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/) の 3D 都市モデルを使って、横浜の街並みを 3D で描く試みです。
+国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/) の 3D 都市モデルを使って、日本の街並みを 3D で描く試みです。まずは横浜から始めます。
 
-*Drawing the streets of Yokohama in 3D from Project PLATEAU, Japan's open 3D city models.*
+*Drawing Japanese cities in 3D from Project PLATEAU, Japan's open 3D city models, starting with Yokohama.*
 
 **いまの状態**：始めたばかりです。使うデータの一覧だけがあり、描画のコードはまだありません。
 
-## 使うデータ
+## 使うデータ（横浜）
 
 [横浜市（2024年度）](https://www.geospatial.jp/ckan/dataset/plateau-14100-yokohama-shi-2024)の 3D 都市モデルです。配信 URL の一覧は [`data/yokohama_datasets_2024.json`](data/yokohama_datasets_2024.json) にあります。
 
