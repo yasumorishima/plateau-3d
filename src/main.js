@@ -10,6 +10,7 @@ import { createFlight } from './flight.js';
 import { createFrame } from './frame.js';
 import { ShrinkTexturesPlugin } from './ShrinkTexturesPlugin.js';
 import { createGround } from './ground.js';
+import { createMeasure } from './measure.js';
 import { createSky } from './sky.js';
 
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
@@ -220,6 +221,9 @@ function renderFrame(now) {
   renderer.render(scene, camera);
 }
 
+const measure = params.has('measure') ? createMeasure($('measure')) : null;
+$('measure').hidden = !measure;
+
 setView(area.views[0]);
 if (flight && params.has('capture')) {
   // ?capture：外から時刻を指定して 1 コマずつ描く（画面の確認や動画の書き出し用）
@@ -240,5 +244,10 @@ if (flight && params.has('capture')) {
     if (flight?.active) flight.update(seconds, camera);
     else controls.update();
     renderFrame(now);
+    measure?.(now, {
+      loading: isLoading(),
+      flying: Boolean(flight?.active),
+      memoryBytes: tilesets[0].lruCache.resourceTracker.getTotalBytes(), // 全 tileset で共有
+    });
   });
 }

@@ -12,10 +12,12 @@ three.js + 3d-tiles-renderer + Vite。
 | `src/frame.js` | 緯度経度と画面の座標をつなぐ |
 | `src/ground.js` | 地理院タイルの標高と写真で地面を作る |
 | `src/flight.js` | 「空を飛ぶ」。場所の設定の `flight`（通る点と速さ）に沿ってカメラを動かす |
+| `src/measure.js` | `?measure` を付けたとき、読み込み秒数・コマ数・メモリを画面に出す |
 | `src/png.js` | 標高タイルの画素を、ブラウザの canvas を通さずに読む |
 | `src/sky.js` | 空の色 |
 | `src/ShrinkTexturesPlugin.js` | 建物の画像を表示前に縮める |
 | `scripts/screenshot.mjs` | 画面を開いて撮る。GitHub Actions が使う |
+| `scripts/verify.mjs` | 画面を操作して確かめる。手順は `.claude/skills/verify/SKILL.md` |
 
 ## つまずいた所（2026-12-24 に確認）
 
