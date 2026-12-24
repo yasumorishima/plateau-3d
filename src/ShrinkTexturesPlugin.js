@@ -1,21 +1,19 @@
 import { Box3, Sphere } from 'three';
 
-const PIXELS_PER_METER = 5; // タイルの半径 1 m あたり
-const MIN_SIZE = 512;
-
 // PLATEAU の建物の画像は 1 枚 8192×8192（展開すると約 340 MB）のものがあり、
 // そのままではメモリが足りず、タイルの読み込みが途中で止まる。
 // 表示の前に、タイルの広さに合わせた大きさ（2 のべき乗、上限つき）まで縮める。
 export class ShrinkTexturesPlugin {
-  constructor({ maxSize }) {
+  // pixelsPerMeter は、タイルの半径 1 m あたりの画素数
+  constructor({ minSize, maxSize, pixelsPerMeter }) {
     this.name = 'SHRINK_TEXTURES_PLUGIN';
-    this.maxSize = maxSize;
+    Object.assign(this, { minSize, maxSize, pixelsPerMeter });
   }
 
   async processTileModel(scene) {
     const { radius } = new Box3().setFromObject(scene).getBoundingSphere(new Sphere());
-    const fitted = 2 ** Math.round(Math.log2(Math.max(radius, 1) * PIXELS_PER_METER));
-    const limit = Math.min(Math.max(fitted, MIN_SIZE), this.maxSize);
+    const fitted = 2 ** Math.round(Math.log2(Math.max(radius, 1) * this.pixelsPerMeter));
+    const limit = Math.min(Math.max(fitted, this.minSize), this.maxSize);
 
     const textures = new Set();
     scene.traverse(({ material }) => {

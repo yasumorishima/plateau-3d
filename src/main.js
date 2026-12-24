@@ -1,14 +1,16 @@
 import {
-  Color, DirectionalLight, Fog, HemisphereLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene,
+  DirectionalLight, Fog, HemisphereLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene,
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { TilesRenderer } from '3d-tiles-renderer/three';
 import { GLTFExtensionsPlugin } from '3d-tiles-renderer/three/plugins';
+import { createFlight } from './flight.js';
 import { createFrame } from './frame.js';
 import { ShrinkTexturesPlugin } from './ShrinkTexturesPlugin.js';
 import { createGround } from './ground.js';
+import { createSky } from './sky.js';
 
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
 const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
@@ -41,12 +43,12 @@ renderer.shadowMap.autoUpdate = false;
 document.body.prepend(renderer.domElement);
 
 const scene = new Scene();
-scene.background = new Color('#c9dcea');
-scene.fog = new Fog('#c9dcea', 2500, 5500);
-scene.add(new HemisphereLight('#e6f1ff', '#a39a8c', 2.1));
+const HORIZON = '#c9dcea';
+scene.fog = new Fog(HORIZON, 2500, 5500);
+scene.add(new HemisphereLight('#e6f1ff', '#b3aa9c', 2.7));
 
 const SHADOW_RANGE = 1600;
-const sun = new DirectionalLight('#fff1dc', 2.6);
+const sun = new DirectionalLight('#fff1dc', 2.3);
 sun.position.set(1500, 2000, 1400); // 南東の空
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
@@ -55,6 +57,7 @@ Object.assign(sun.shadow.camera, {
   left: -SHADOW_RANGE, right: SHADOW_RANGE, top: SHADOW_RANGE, bottom: -SHADOW_RANGE, near: 100, far: 6000,
 });
 scene.add(sun);
+scene.add(createSky({ horizon: HORIZON, zenith: '#3f83c4', sunDirection: sun.position, radius: 10000 }));
 
 const camera = new PerspectiveCamera(45, innerWidth / innerHeight, 2, 12000);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -65,7 +68,31 @@ controls.maxPolarAngle = Math.PI / 2 - 0.03;
 
 const frame = createFrame(area);
 
+const flight = area.flight && createFlight(area.flight, frame.toLocal);
+
+function startFlight() {
+  flight.start(camera);
+  controls.enabled = false;
+  tilesets.forEach((tiles) => {
+    tiles.setCamera(flight.scout);
+    tiles.setResolutionFromRenderer(flight.scout, renderer);
+  });
+  flyButton.textContent = '止まる';
+}
+
+// 飛んでいる向きのまま、その場から自由に見られるようにする
+function stopFlight() {
+  if (!flight?.active) return;
+  flight.stop();
+  tilesets.forEach((tiles) => tiles.deleteCamera(flight.scout));
+  camera.getWorldDirection(controls.target).multiplyScalar(400).add(camera.position);
+  controls.target.y = Math.min(controls.target.y, camera.position.y - 20);
+  controls.enabled = true;
+  flyButton.textContent = '空を飛ぶ';
+}
+
 function setView(view) {
+  stopFlight();
   frame.toLocal(...view.camera, camera.position);
   frame.toLocal(...view.target, controls.target);
   controls.update();
@@ -73,19 +100,24 @@ function setView(view) {
 
 // スマホなどは画像を小さくしてメモリを抑える
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
-const quality = isSmallDevice ? { textureSize: 1024, cacheBytes: 0.5e9 } : { textureSize: 2048, cacheBytes: 1.5e9 };
+const quality = isSmallDevice
+  ? { textures: { minSize: 256, maxSize: 1024, pixelsPerMeter: 2.5 }, cacheBytes: 0.5e9 }
+  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 5 }, cacheBytes: 1.5e9 };
 
 const dracoLoader = new DRACOLoader();
 let tilesFailed = 0;
+let shadowsDirty = false;
 const tilesets = area.dataset_ids.map((id) => {
   const dataset = catalog.datasets.find((d) => d.id === id);
   if (!dataset) throw new Error(`データの一覧に ${id} がありません`);
   const tiles = new TilesRenderer(dataset.url);
   tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false }));
-  tiles.registerPlugin(new ShrinkTexturesPlugin({ maxSize: quality.textureSize }));
+  tiles.registerPlugin(new ShrinkTexturesPlugin(quality.textures));
   // キャッシュは全 tileset で共有される
   tiles.lruCache.maxBytesSize = quality.cacheBytes;
   tiles.lruCache.minBytesSize = quality.cacheBytes * 0.75;
+  // 画面の外の建物も残し、その影が消えないようにする
+  tiles.displayActiveTiles = true;
   tiles.setCamera(camera);
   tiles.setResolutionFromRenderer(camera, renderer);
   frame.ecefToLocal.decompose(tiles.group.position, tiles.group.quaternion, tiles.group.scale);
@@ -99,7 +131,7 @@ const tilesets = area.dataset_ids.map((id) => {
       mesh.castShadow = mesh.receiveShadow = true;
     });
   });
-  tiles.addEventListener('tile-visibility-change', () => { renderer.shadowMap.needsUpdate = true; });
+  tiles.addEventListener('tile-visibility-change', () => { shadowsDirty = true; });
   tiles.addEventListener('load-error', ({ error }) => {
     console.warn(error);
     tilesFailed++;
@@ -116,7 +148,7 @@ createGround(area, frame.toLocal, { anisotropy: renderer.capabilities.getMaxAnis
   .then(({ group, failed }) => {
     scene.add(group);
     groundFailed = failed;
-    renderer.shadowMap.needsUpdate = true;
+    shadowsDirty = true;
   })
   .catch((error) => {
     console.error(error);
@@ -125,6 +157,17 @@ createGround(area, frame.toLocal, { anisotropy: renderer.capabilities.getMaxAnis
   .finally(() => { groundReady = true; });
 
 document.title = $('title').textContent = area.title;
+const flyButton = document.createElement('button');
+if (flight) {
+  flyButton.id = 'fly';
+  flyButton.textContent = '空を飛ぶ';
+  flyButton.addEventListener('click', () => (flight.active ? stopFlight() : startFlight()));
+  $('views').append(flyButton);
+  // 画面に触れたら止める。先に止めてから、同じ操作を controls に渡す
+  for (const type of ['pointerdown', 'wheel']) {
+    renderer.domElement.addEventListener(type, stopFlight, { capture: true, passive: true });
+  }
+}
 for (const view of area.views) {
   const button = document.createElement('button');
   button.textContent = view.name;
@@ -142,25 +185,60 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-  tilesets.forEach((tiles) => tiles.setResolutionFromRenderer(camera, renderer));
+  tilesets.forEach((tiles) => {
+    tiles.setResolutionFromRenderer(camera, renderer);
+    if (flight?.active) tiles.setResolutionFromRenderer(flight.scout, renderer);
+  });
 });
 
+const countPending = () => tilesets.reduce((sum, { stats }) => sum + stats.queued + stats.downloading + stats.parsing, 0);
+const isLoading = () => countPending() > 0 || !groundReady || tilesets.some((t) => !t.root);
+
 function updateStatus() {
-  const pending = tilesets.reduce((sum, { stats }) => sum + stats.queued + stats.downloading + stats.parsing, 0);
+  const pending = countPending();
   const errors = tilesFailed + groundFailed;
   const memoryFull = tilesets.some(({ stats }) => stats.refused > 0);
-  const loading = pending > 0 || !groundReady || tilesets.some((t) => !t.root);
-  const text = (loading ? `読み込み中…${pending ? `（建物 残り ${pending}）` : ''}` : HINT)
+  const loading = isLoading();
+  const text = (loading ? `読み込み中…${pending ? `（建物 残り ${pending}）` : ''}` : flight?.active ? '画面に触れると、その場で止まります' : HINT)
     + (!loading && memoryFull ? '　メモリの上限のため、一部の建物を省いています' : '')
     + (errors ? `　読み込めなかったタイル：${errors}` : '');
   if ($('status').textContent !== text) $('status').textContent = text;
 }
 
-setView(area.views[0]);
-renderer.setAnimationLoop(() => {
-  controls.update();
+const SHADOW_INTERVAL = 500; // ms。飛んでいる間は建物の出入りが続くので、影の描き直しをまとめる
+let shadowTime = -Infinity;
+
+function renderFrame(now) {
   camera.updateMatrixWorld();
   tilesets.forEach((tiles) => tiles.update());
+  if (shadowsDirty && now - shadowTime > SHADOW_INTERVAL) {
+    renderer.shadowMap.needsUpdate = true;
+    shadowsDirty = false;
+    shadowTime = now;
+  }
   updateStatus();
   renderer.render(scene, camera);
-});
+}
+
+setView(area.views[0]);
+if (flight && params.has('capture')) {
+  // ?capture：外から時刻を指定して 1 コマずつ描く（画面の確認や動画の書き出し用）
+  startFlight();
+  globalThis.capture = {
+    seconds: flight.length / flight.speed,
+    isLoading,
+    draw(seconds) {
+      flight.seek(seconds, camera);
+      renderFrame(performance.now());
+    },
+  };
+} else {
+  let last = performance.now();
+  renderer.setAnimationLoop((now) => {
+    const seconds = Math.min((now - last) / 1000, 0.1); // 重いときは、飛ばずにゆっくり進む
+    last = now;
+    if (flight?.active) flight.update(seconds, camera);
+    else controls.update();
+    renderFrame(now);
+  });
+}
