@@ -1,0 +1,216 @@
+name: Dependabot auto-merge
+
+# Dependabot の PR のうち、小さな更新だけを、確認が全部通ってから自動で取り込む。
+# もとは icrc167-android の同名ファイル。
+#
+# - pull_request ではなく workflow_run で動かす。Dependabot の PR に渡る GITHUB_TOKEN は
+#   読み取り専用で merge できない。動くのは main にあるこのファイルなので、PR 側で
+#   書き換えられない。checkout はしない。
+# - fork・Dependabot 以外の枝・確認後に動いた先端・読み取れない版・大きな更新は、
+#   どれも何もしないで終わる。
+# - 0.x の部品（three・3d-tiles-renderer）は、2 つめの数字が上がるだけでも壊れることが
+#   あるので、大きな更新として扱い、人が見るまで開いたままにする。
+
+on:
+  workflow_run:
+    workflows: [Build and publish]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  # GITHUB_TOKEN の push では workflow が動かず、公開ページが古いままになる。
+  # workflow_dispatch は動くので、取り込んだあとに呼ぶ。
+  actions: write
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.workflow_run.head_branch }}
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Merge the pull request if CI passed and nothing major moved
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+        run: |
+          set -euo pipefail
+
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "the branch lives in $HEAD_REPO, a fork; doing nothing"
+            exit 0
+          fi
+
+          case "$BRANCH" in
+            dependabot/*) ;;
+            *) echo "$BRANCH is not a Dependabot branch; doing nothing"; exit 0 ;;
+          esac
+
+          # --head also returns pull requests opened from forks, so a fork
+          # branch with the same name would shadow the real one. gh reports the
+          # app author as app/dependabot on some versions and dependabot[bot] on
+          # others; accept both.
+          pr=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open \
+                 --json number,author,headRefOid,title,body,isCrossRepository \
+                 --jq '[ .[]
+                         | select(.isCrossRepository | not)
+                         | select(.author.login == "app/dependabot"
+                                  or .author.login == "dependabot[bot]") ][0] // empty')
+          if [ -z "$pr" ]; then
+            echo "no open Dependabot pull request on $BRANCH; doing nothing"
+            exit 0
+          fi
+
+          number=$(jq -r '.number' <<<"$pr")
+          head=$(jq -r '.headRefOid' <<<"$pr")
+          jq -r '.body' <<<"$pr" > pr-body.txt
+
+          # If the head has moved, the green belongs to different content.
+          if [ "$head" != "$HEAD_SHA" ]; then
+            echo "pull request #$number is at $head but the run saw $HEAD_SHA; doing nothing"
+            exit 0
+          fi
+
+          # Every check on this head has to be finished and green.
+          # CodeQL は別に動き、終わってもこの workflow を呼ばない。先に終わるとは限らないので待つ。
+          for _ in $(seq 20); do
+            raw=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100")
+            left=$(jq '[.check_runs[] | select(.status != "completed")] | length' <<<"$raw")
+            [ "$left" = 0 ] && break
+            sleep 30
+          done
+          # verdict:begin — the lines between these markers can be
+          # lifted out and run on their own to test them.
+          # A workflow_run job reports against the default branch rather than the
+          # pull request head, so this one should not be in the list at all; the
+          # filter is there so that a change in that behaviour cannot deadlock the
+          # gate against itself.
+          checks=$(jq -r --arg run "$GITHUB_RUN_ID" '
+                     .check_runs[]
+                     | select(((.details_url // "") | contains("/runs/" + $run)) | not)
+                     | [.status, .conclusion // "", .name] | @tsv' <<<"$raw")
+          if [ -z "$checks" ]; then
+            echo "no checks reported for $HEAD_SHA; doing nothing"
+            exit 0
+          fi
+
+          pending=$(awk -F'\t' '$1 != "completed" { print $3 }' <<<"$checks" | tr '\n' ' ')
+          if [ -n "${pending// /}" ]; then
+            echo "still running: $pending; doing nothing"
+            exit 0
+          fi
+
+          # skipped and neutral are how a check says it had nothing to do.
+          bad=$(awk -F'\t' '
+                  $2 != "success" && $2 != "skipped" && $2 != "neutral" {
+                    print $3 "(" $2 ")"
+                  }' <<<"$checks" | tr '\n' ' ')
+          if [ -n "${bad// /}" ]; then
+            echo "not green: $bad; doing nothing"
+            exit 0
+          fi
+          # verdict:end
+
+          verdict=$(python3 - <<'PY'
+          import pathlib
+          import re
+
+          body = pathlib.Path("pr-body.txt").read_text(encoding="utf-8", errors="replace")
+          lines = body.splitlines()
+
+          # Only Dependabot's own summary lines. Release notes quoted into the body carry
+          # lines such as "bump postcss from 8.5.15 to 8.5.18" that are not this update.
+          heads = [l for l in lines if re.match(r"^Bumps the .+ group with \d+ update", l)]
+          claims = [l for l in lines if re.match(r"^(?:Bumps|Updates) ", l) and l not in heads]
+
+          def line_of(v):
+              """The part of a version that may not move: the major, or 0.minor for 0.x."""
+              n = [int(x) for x in v.split(".")] + [0]
+              return (n[0],) if n[0] else (0, n[1])
+
+
+          pairs = []
+          for line in claims:
+              m = re.search(r"\bfrom v?(\d+(?:\.\d+)*) to v?(\d+(?:\.\d+)*)", line)
+              if m:
+                  pairs.append(m.groups())
+
+
+          def named_in(head):
+              """The dependency names a group heading lists after its colon."""
+              if ": " not in head:
+                  return []
+              tail = head.split(": ", 1)[1].strip().rstrip(".")
+              out = []
+              for part in re.split(r",\s+|\s+and\s+", tail):
+                  part = part.strip()
+                  m = re.match(r"^\[(.+?)\]\(.*\)$", part)
+                  out.append(m.group(1) if m else part)
+              return [p for p in out if p]
+
+
+          if heads:
+              # A heading either lists its dependencies inline after the colon, or ends at
+              # the colon and lists them on the lines below. Use the names when they are
+              # there and fall back to the declared count when they are not.
+              declared = set()
+              least = 0
+              for h in heads:
+                  names = named_in(h)
+                  if names:
+                      declared.update(names)
+                  else:
+                      least = max(least, int(re.search(r"with (\d+) update", h).group(1)))
+              read = set(re.findall(r"^Updates `([^`]+)` from v?\d", body, re.M))
+              # A body is capped at 65,536 characters, so a group's later per-dependency
+              # sections can be cut off entirely; the headings survive because they come
+              # first. Measured on this repository's own pull request #6, whose body was
+              # exactly 65,536 bytes with androidx.browser's version line missing.
+              structure_ok = (
+                  bool(declared or least)
+                  and declared <= read
+                  and len(read) >= least
+                  and len(pairs) == len(claims)
+              )
+          else:
+              structure_ok = bool(claims) and len(pairs) == len(claims)
+
+          # Some summary lines carry no old version at all ("Updates `x` to 1.2.3").
+          if not pairs or not structure_ok:
+              print("unreadable")
+          elif all(line_of(a) == line_of(b) for a, b in pairs):
+              print("ok %d" % len(pairs))
+          else:
+              print("major")
+          PY
+          )
+          echo "versions read as: $verdict"
+
+          case "$verdict" in
+            ok\ *)
+              # --match-head-commit makes GitHub itself check the head, so a
+              # rebase landing between the verdict and the merge cannot slip
+              # unverified commits in.
+              gh pr merge "$number" --repo "$REPO" --squash --delete-branch \
+                --match-head-commit "$HEAD_SHA"
+              echo "merged pull request #$number"
+              gh workflow run pages.yml --repo "$REPO" --ref main \
+                -f memo="Dependabot #$number を取り込んだので公開ページを作り直す"
+              ;;
+            major)
+              echo "a major bump is included; leaving pull request #$number open"
+              ;;
+            *)
+              echo "could not read the versions; leaving pull request #$number open"
+              ;;
+          esac
