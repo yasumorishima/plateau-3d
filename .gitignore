@@ -1,0 +1,7 @@
+work/
+node_modules/
+dist/
+.env*
+*.zip
+*.gml
+*.b3dm
