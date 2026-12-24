@@ -65,3 +65,26 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Open the public page and take a screenshot
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk
+          npm install --no-save --no-package-lock playwright-core@1
+          mkdir -p work
+          node scripts/screenshot.mjs https://yasumorishima.github.io/plateau-3d/ work/public.jpg
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: public-page
+          path: work/*.jpg
+          retention-days: 7
+          if-no-files-found: ignore

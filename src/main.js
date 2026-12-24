@@ -22,7 +22,16 @@ const area = scenes[scenePath(areaId)];
 const catalog = catalogs[`../areas/${areaId.split('/')[0]}/${area.datasets_file}`];
 const $ = (id) => document.getElementById(id);
 
-const renderer = new WebGLRenderer({ antialias: true });
+function createRenderer() {
+  try {
+    return new WebGLRenderer({ antialias: true });
+  } catch (error) {
+    $('title').textContent = area.title;
+    $('status').textContent = 'このブラウザでは 3D を表示できません（WebGL が使えません）。別のブラウザか端末で開いてください。';
+    throw error;
+  }
+}
+const renderer = createRenderer();
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = NeutralToneMapping;
