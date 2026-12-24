@@ -1,6 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshLambertMaterial, SRGBColorSpace, Vector3,
 } from 'three';
+import { decodePng } from './png.js';
 
 // 地面：地理院タイルの標高（5 m メッシュ）に航空写真を貼る。
 const GSI = 'https://cyberjapandata.gsi.go.jp/xyz';
@@ -16,11 +17,16 @@ const latToY = (lat, z) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math
 const xToLon = (x, z) => x / 2 ** z * 360 - 180;
 const yToLat = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 2 ** z))) * 180 / Math.PI;
 
-async function loadImage(url, options) {
+async function load(url) {
   const res = await fetch(url);
   if (res.status === 404) return null; // 提供範囲の外（海など）
   if (!res.ok) throw new Error(`${res.status} ${url}`);
-  return createImageBitmap(await res.blob(), options);
+  return res;
+}
+
+async function loadImage(url) {
+  const res = await load(url);
+  return res && createImageBitmap(await res.blob());
 }
 
 // 標高の「値なし」の所（海・川・運河）を塗った絵。陸は透明
@@ -39,15 +45,13 @@ function paintWater(isWater) {
 
 async function loadDem(x, y) {
   for (const layer of ['dem5a_png', 'dem5b_png']) {
-    const image = await loadImage(`${GSI}/${layer}/${DEM_ZOOM}/${x}/${y}.png`, { colorSpaceConversion: 'none' });
-    if (!image) continue;
-    const ctx = new OffscreenCanvas(DEM_SIZE, DEM_SIZE).getContext('2d');
-    ctx.drawImage(image, 0, 0);
-    const { data } = ctx.getImageData(0, 0, DEM_SIZE, DEM_SIZE);
+    const res = await load(`${GSI}/${layer}/${DEM_ZOOM}/${x}/${y}.png`);
+    if (!res) continue;
+    const { data, channels: n } = await decodePng(await res.arrayBuffer());
     const heights = new Float32Array(DEM_SIZE * DEM_SIZE);
     const noValue = new Uint8Array(heights.length);
     for (let i = 0; i < heights.length; i++) {
-      const v = data[i * 4] * 65536 + data[i * 4 + 1] * 256 + data[i * 4 + 2];
+      const v = data[i * n] * 65536 + data[i * n + 1] * 256 + data[i * n + 2];
       // 2^23 は「値なし」（ここでは水面）。0 m として扱う
       noValue[i] = v === 2 ** 23;
       heights[i] = noValue[i] ? 0 : (v < 2 ** 23 ? v : v - 2 ** 24) * 0.01;

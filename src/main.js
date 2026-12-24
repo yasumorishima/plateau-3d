@@ -45,10 +45,10 @@ document.body.prepend(renderer.domElement);
 const scene = new Scene();
 const HORIZON = '#c9dcea';
 scene.fog = new Fog(HORIZON, 2500, 5500);
-scene.add(new HemisphereLight('#e6f1ff', '#a39a8c', 2.1));
+scene.add(new HemisphereLight('#e6f1ff', '#b3aa9c', 2.7));
 
 const SHADOW_RANGE = 1600;
-const sun = new DirectionalLight('#fff1dc', 2.6);
+const sun = new DirectionalLight('#fff1dc', 2.3);
 sun.position.set(1500, 2000, 1400); // 南東の空
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
@@ -100,7 +100,9 @@ function setView(view) {
 
 // スマホなどは画像を小さくしてメモリを抑える
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
-const quality = isSmallDevice ? { textureSize: 1024, cacheBytes: 0.5e9 } : { textureSize: 2048, cacheBytes: 1.5e9 };
+const quality = isSmallDevice
+  ? { textures: { minSize: 256, maxSize: 1024, pixelsPerMeter: 2.5 }, cacheBytes: 0.5e9 }
+  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 5 }, cacheBytes: 1.5e9 };
 
 const dracoLoader = new DRACOLoader();
 let tilesFailed = 0;
@@ -110,7 +112,7 @@ const tilesets = area.dataset_ids.map((id) => {
   if (!dataset) throw new Error(`データの一覧に ${id} がありません`);
   const tiles = new TilesRenderer(dataset.url);
   tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false }));
-  tiles.registerPlugin(new ShrinkTexturesPlugin({ maxSize: quality.textureSize }));
+  tiles.registerPlugin(new ShrinkTexturesPlugin(quality.textures));
   // キャッシュは全 tileset で共有される
   tiles.lruCache.maxBytesSize = quality.cacheBytes;
   tiles.lruCache.minBytesSize = quality.cacheBytes * 0.75;
@@ -220,7 +222,7 @@ function renderFrame(now) {
 
 setView(area.views[0]);
 if (flight && params.has('capture')) {
-  // scripts/record-flight.mjs が 1 コマずつ進めて動画にする
+  // ?capture：外から時刻を指定して 1 コマずつ描く（画面の確認や動画の書き出し用）
   startFlight();
   globalThis.capture = {
     seconds: flight.length / flight.speed,

@@ -2,7 +2,7 @@ import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Quaternion, Vector3 } f
 
 const LOOK_AHEAD = 260; // m。この先の点を見る
 const LOOK_DOWN = 0.16; // 見る先を下げる割合（大きいほど下を向く）
-const MAX_BANK = 0.3; // rad。曲がるときの傾きの上限
+const MAX_BANK = 0.16; // rad。曲がるときの傾きの上限
 const SCOUT_SECONDS = 8; // 先の景色を何秒前から読み込むか
 const JOIN_SECONDS = 4; // 今の視点から道すじに乗るまでの時間
 
@@ -24,7 +24,7 @@ export function createFlight({ speed, points }, toLocal) {
     at(distance + 60, near).sub(camera.position);
     here.copy(ahead).sub(camera.position);
     const turn = Math.atan2(near.z * here.x - near.x * here.z, near.x * here.x + near.z * here.z);
-    camera.rotateZ(MathUtils.clamp(turn * 0.9, -MAX_BANK, MAX_BANK));
+    camera.rotateZ(MathUtils.clamp(turn * 0.45, -MAX_BANK, MAX_BANK));
   }
 
   const scout = new PerspectiveCamera();

@@ -11,6 +11,9 @@ three.js + 3d-tiles-renderer + Vite。
 | `src/main.js` | 画面全体。`areas/<街>/scenes/<場所>.json` を読み、建物を並べる |
 | `src/frame.js` | 緯度経度と画面の座標をつなぐ |
 | `src/ground.js` | 地理院タイルの標高と写真で地面を作る |
+| `src/flight.js` | 「空を飛ぶ」。場所の設定の `flight`（通る点と速さ）に沿ってカメラを動かす |
+| `src/png.js` | 標高タイルの画素を、ブラウザの canvas を通さずに読む |
+| `src/sky.js` | 空の色 |
 | `src/ShrinkTexturesPlugin.js` | 建物の画像を表示前に縮める |
 | `scripts/screenshot.mjs` | 画面を開いて撮る。GitHub Actions が使う |
 
@@ -19,6 +22,11 @@ three.js + 3d-tiles-renderer + Vite。
 - 配信 URL は `Access-Control-Allow-Origin: *` で、別サイトのブラウザからも直接読める。見たのは横浜の西区の建物 LOD2・橋・道路・広場。クラウドからも届く。
 - 建物は 3D Tiles 1.0（b3dm）。中の glTF は Draco 圧縮と WebP テクスチャ（`KHR_draco_mesh_compression`・`EXT_texture_webp`）なので、Draco を解ける読み込み側が要る。見たのは横浜の西区・中区の LOD2・LOD3。
 - **建物の画像は 1 枚 8192×8192 のものがある**（展開で約 340 MB）。縮めないと 3d-tiles-renderer のキャッシュ上限（0.4 GB）で止まり、粗いタイルしか出ない。目印は `stats.refused` が 0 でないこと。
+- **canvas の `getImageData` で標高を読まない**。Brave は追跡防止のため、読み返した画素の値を少し変える。赤が 1 ずれると高さが約 655 m 変わり、地面が針と穴だらけになった（user のスマホで発生）。PNG を直接読めば起きない。画面なしの Chromium では再現しない。
+- 飛んでいる間は、8 秒先を飛ぶ見えないカメラもタイルの読み込みに使い、先の建物を早めに読む。
+- 水面は、標高タイルの「値なし」の所に青を重ねている。写真の継ぎ目や波の写り方の差をならすため。
+- 隣の区まで写真つきで足すと、メモリの上限（1.5 GB）を超えて建物が欠ける。遠くに見えるだけの区は `_no_texture` の版を使う。
+- `flight` の点を変えたら、道すじが建物に当たらないかを必ず確かめる（動画のコマを見る）。
 - 高さは楕円体高なので、場所ごとにジオイド高（`geoid_height`）で合わせる。
 - 画面なしブラウザの WebGL（ソフトウェア描画）はクラウドでも動く。1 視点の読み込みに 40〜120 秒かかる。
 - WebGL が使えないブラウザ（GPU の無い端末など）では 3D を出せない。画面にその旨を出す。
