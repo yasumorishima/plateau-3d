@@ -16,7 +16,7 @@ three.js + 3d-tiles-renderer + Vite。
 
 ## つまずいた所（2026-12-24 に確認）
 
-- PLATEAU の 3D Tiles は `Access-Control-Allow-Origin: *` で、別サイトのブラウザからも直接読める。クラウドからも届く。
+- 配信 URL は `Access-Control-Allow-Origin: *` で、別サイトのブラウザからも直接読める。見たのは横浜の西区の建物 LOD2・橋・道路・広場。クラウドからも届く。
 - 建物は 3D Tiles 1.0（b3dm）。中の glTF は Draco 圧縮と WebP テクスチャ（`KHR_draco_mesh_compression`・`EXT_texture_webp`）なので、Draco を解ける読み込み側が要る。見たのは横浜の西区・中区の LOD2・LOD3。
 - **建物の画像は 1 枚 8192×8192 のものがある**（展開で約 340 MB）。縮めないと 3d-tiles-renderer のキャッシュ上限（0.4 GB）で止まり、粗いタイルしか出ない。目印は `stats.refused` が 0 でないこと。
 - 高さは楕円体高なので、場所ごとにジオイド高（`geoid_height`）で合わせる。
