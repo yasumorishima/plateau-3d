@@ -1,0 +1,16 @@
+{
+  "title": "横浜・みなとみらい",
+  "datasets_file": "yokohama_datasets_2024.json",
+  "dataset_ids": ["14103_bldg_lod2", "14104_bldg_lod2", "14100_brid_lod2"],
+  "origin": { "lat": 35.4555, "lon": 139.6345 },
+  "geoid_height": 36.44,
+  "credit": {
+    "text": "3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省）",
+    "url": "https://www.geospatial.jp/ckan/dataset/plateau-14100-yokohama-shi-2024"
+  },
+  "views": [
+    { "name": "海から", "camera": [139.6478, 35.4545, 170], "target": [139.6335, 35.4558, 60] },
+    { "name": "桜木町から", "camera": [139.6292, 35.4478, 190], "target": [139.6335, 35.4555, 70] },
+    { "name": "真上に近い全体", "camera": [139.6365, 35.4400, 1500], "target": [139.6345, 35.4555, 0] }
+  ]
+}
