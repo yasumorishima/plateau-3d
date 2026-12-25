@@ -1,6 +1,7 @@
 // 「空を飛ぶ」の道すじを 1 コマずつ描いて、連番の画像にする（GPU が無くても、なめらかな動画にできる）。
 // 使い方：node scripts/record-flight.mjs <URL> <出力フォルダ> [始まり(秒)] [終わり(秒)] [1 秒のコマ数] [早送りの倍率]
-// 秒は動画の中の時刻。始まりと終わりを分けて、いくつか同時に動かせる。つなぐ例：
+// 秒は動画の中の時刻。始まりと終わりを分けて同時に動かせる（メモリ 16 GB で 2 本まで。4 本では途中で落ちた）。
+// 1 周 60 秒ぶん（24 コマ/秒・2.5 倍）で、クラウドでは約 30 分かかる。つなぐ例：
 //   ffmpeg -framerate 24 -i work/flight/%05d.jpg -c:v libx264 -crf 21 -pix_fmt yuv420p -movflags +faststart work/flight.mp4
 // playwright-core（または playwright）と Chrome / Chromium が要る。CHROME_PATH で場所を指定できる。
 import { mkdir } from 'node:fs/promises';
