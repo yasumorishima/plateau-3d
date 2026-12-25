@@ -3,7 +3,7 @@
 出典：[3D都市モデル（Project PLATEAU）横浜市（2024年度）](https://www.geospatial.jp/ckan/dataset/plateau-14100-yokohama-shi-2024)（国土交通省・横浜市）
 
 - [`datasets_2024.json`](datasets_2024.json)：配信 URL の一覧（86 件）。元は `https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets`（認証なし）の `city_code == "14100"`
-- [`scenes/`](scenes/)：場所ごとの設定（視点・使うデータ・原点）。今あるのは `minatomirai.json`（みなとみらい）と `yamashita.json`（山下町・元町）
+- [`scenes/`](scenes/)：場所ごとの設定（視点・使うデータ・原点）。今あるのは `minatomirai.json`（みなとみらい）、`yamashita.json`（山下町・元町）、`station.json`（横浜駅）
 - [`trees/`](trees/)：場所ごとの、計算で置いた木の位置（地理院タイルの航空写真を加工したもの）。`scripts/plant-trees.mjs` で作る
 
 ## 建物の細かさ
