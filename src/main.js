@@ -31,8 +31,8 @@ const $ = (id) => document.getElementById(id);
 // スマホなどは、画像・影・画面の細かさを抑えて軽くする
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
-  ? { textures: { minSize: 256, maxSize: 1024, pixelsPerMeter: 2.5 }, cacheBytes: 0.5e9, pixelRatio: 1.5, shadowSize: 2048 }
-  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 3.5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096 };
+  ? { textures: { minSize: 256, maxSize: 1024, pixelsPerMeter: 2.5 }, cacheBytes: 0.5e9, pixelRatio: 1.5, shadowSize: 2048, treeDensity: 0.3 }
+  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 3.5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096, treeDensity: 0.55 };
 
 function createRenderer() {
   try {
@@ -215,7 +215,7 @@ const HINT = isSmallDevice ? '1 本指で回転、2 本指で移動と拡大' : 
 
 let groundReady = false;
 let groundFailed = 0;
-createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms })
+createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms, treeDensity: quality.treeDensity })
   .then(({ group, failed }) => {
     // 建物で隠れる所を描かずに済むよう、地面は建物の後、空は最後に描く
     group.children.forEach((mesh) => { mesh.renderOrder = 1; });
