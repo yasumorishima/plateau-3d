@@ -155,11 +155,11 @@ function brightenDarks(shader) {
   );
 }
 
-// 木の緑は鮮やかすぎて浮くので、灰色に寄せて少し暗くする
+// 木の緑（頂点の色）は鮮やかすぎて浮くので、灰色に寄せて少し暗くする
 function calmGreens(shader) {
   shader.fragmentShader = shader.fragmentShader.replace(
-    '#include <map_fragment>',
-    '#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.5) * 0.7;',
+    '#include <color_fragment>',
+    '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.5) * 0.7;',
   );
 }
 
