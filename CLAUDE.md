@@ -14,7 +14,7 @@ PLATEAU の 3D 都市モデルで街並みを 3D で描くプロジェクトで�
 
 | 場所 | 入れるもの |
 | --- | --- |
-| `areas/<街>/` | その街だけのもの。`README.md`（出典・分かっていること）、`datasets_<年度>.json`（配信 URL の一覧）、`scenes/<場所>.json`（視点・使うデータ・原点） |
+| `areas/<街>/` | その街だけのもの。`README.md`（出典・分かっていること）、`datasets_<年度>.json`（配信 URL の一覧）、`scenes/<場所>.json`（視点・使うデータ・原点）、`trees/<場所>.bin`（計算で置いた木の位置。`scripts/plant-trees.mjs` で作る） |
 | `src/` | どの街でも使う描画のコード。街の名前や座標を書き込まない（最初に開く場所の指定だけ例外） |
 | `scripts/` | 画面を撮るなど、手や Actions で動かす道具 |
 | `docs/` | `next.md`（次にやること）、`worklog.md`（作業の記録）、`how-it-works.md`（作りと、つまずいた所）、`images/`（README とプロフィールに載せる画面。出典が写ったもの） |

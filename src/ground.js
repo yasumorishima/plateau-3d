@@ -2,6 +2,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshLambertMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import { decodePng } from './png.js';
+import { createTrees } from './trees.js';
 import { addWater, createWaterMask } from './water.js';
 import { addStreetGlow } from './windows.js';
 
@@ -92,7 +93,7 @@ function buildGeometry(x, y, heightAt, toLocal) {
 }
 
 // 戻り値の failed は、読み込みに失敗したタイルの数（提供範囲の外は数えない）
-export async function createGround({ origin }, toLocal, { anisotropy, waterUniforms, nightUniforms }) {
+export async function createGround({ origin }, toLocal, { anisotropy, waterUniforms, nightUniforms, trees }) {
   const cx = Math.floor(lonToX(origin.lon, DEM_ZOOM));
   const cy = Math.floor(latToY(origin.lat, DEM_ZOOM));
   const tiles = [];
@@ -137,5 +138,21 @@ export async function createGround({ origin }, toLocal, { anisotropy, waterUnifo
     mesh.receiveShadow = true;
     group.add(mesh);
   }));
+
+  if (trees) {
+    try {
+      const place = (x, y, u, v) => {
+        const cell = Math.floor(v * DEM_SIZE) * DEM_SIZE + Math.floor(u * DEM_SIZE);
+        if (dem.get(`${x}/${y}`)?.isWater(cell) ?? true) return null;
+        return toLocal(xToLon(x + u, DEM_ZOOM), yToLat(y + v, DEM_ZOOM), heightAt(x + u, y + v));
+      };
+      const castsShadow = (x, y) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) <= 1;
+      const res = await load(trees.url);
+      if (res) group.add(createTrees(await res.arrayBuffer(), place, { density: trees.density, castsShadow }));
+    } catch (error) {
+      console.warn(error);
+      failed++;
+    }
+  }
   return { group, failed };
 }
