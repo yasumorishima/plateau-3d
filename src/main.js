@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Fog, HemisphereLight, MathUtils, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene,
+  DirectionalLight, Fog, HemisphereLight, MathUtils, Matrix4, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene,
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -78,6 +78,7 @@ const nightUniforms = createNightUniforms();
 
 let lookId;
 let shadowsDirty = false;
+let drawnTime = -Infinity; // 最後に描いた時刻。-Infinity にすると、すぐ描き直す
 
 function setLook(id) {
   lookId = id;
@@ -106,6 +107,7 @@ function setLook(id) {
   nightUniforms.streetGlow.value = look.windows?.street ?? 0;
   waterUniforms.shoreGlow.value.set(look.water.shore ?? '#000');
   shadowsDirty = true;
+  drawnTime = -Infinity;
 }
 setLook(Object.hasOwn(LOOKS, params.get('look') ?? '') ? params.get('look') : DEFAULT_LOOK);
 
@@ -292,6 +294,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   tilesets.forEach((tiles) => {
     tiles.setResolutionFromRenderer(camera, renderer);
+    drawnTime = -Infinity; // 大きさが変わると画面が消えるので、すぐ描き直す
     if (flight?.active) tiles.setResolutionFromRenderer(flight.scout, renderer);
   });
 });
@@ -313,16 +316,29 @@ function updateStatus() {
 const SHADOW_INTERVAL = 1500; // ms。飛んでいる間は建物の出入りが続くので、影の描き直しをまとめる
 let shadowTime = -Infinity;
 
+// 画面が動いていない間は、描く回数を減らす。描画が軽くなるぶん、建物の解凍（1 コマごとに少しずつ進む）が早く終わる
+const STILL_INTERVAL = 700; // ms
+const drawnView = new Matrix4();
+
+function isStill(now) {
+  if (flight?.active || !drawnView.equals(camera.matrixWorld)) return false;
+  if (shadowsDirty && !isLoading()) return false; // 最後に届いた建物と影は、待たせずに描く
+  return now - drawnTime < STILL_INTERVAL;
+}
+
 function renderFrame(now) {
   camera.updateMatrixWorld();
   tilesets.forEach((tiles) => tiles.update());
+  updateStatus();
+  if (isStill(now)) return;
   if (shadowsDirty && now - shadowTime > SHADOW_INTERVAL) {
     renderer.shadowMap.needsUpdate = true;
     shadowsDirty = false;
     shadowTime = now;
   }
-  updateStatus();
   renderer.render(scene, camera);
+  drawnView.copy(camera.matrixWorld);
+  drawnTime = now;
 }
 
 const measure = params.has('measure') ? createMeasure($('measure')) : null;
@@ -339,6 +355,7 @@ if (flight && params.has('capture')) {
     draw(seconds) {
       const idle = !isLoading();
       flight.seek(seconds, camera);
+      drawnTime = -Infinity;
       shadowTime = -Infinity; // 影の描き直しを後回しにしない
       renderFrame(performance.now());
       return idle && !isLoading() && !shadowsDirty;
