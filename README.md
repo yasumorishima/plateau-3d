@@ -4,11 +4,11 @@
 
 *Drawing Japanese cities in 3D from Project PLATEAU, Japan's open 3D city models, starting with Yokohama.*
 
-[![海から見たみなとみらいの 3D 画面](docs/images/minatomirai.jpg)](https://yasumorishima.github.io/plateau-3d/)
+[![空から見たみなとみらいの 3D 画面](docs/images/minatomirai.jpg)](https://yasumorishima.github.io/plateau-3d/)
 
 **[▶ ブラウザで見る（みなとみらい）](https://yasumorishima.github.io/plateau-3d/)**　建物の写真を読み込むので、Wi-Fi をおすすめします。
 
-**いまの状態**：みなとみらい周辺の試作です。「空を飛ぶ」を押すと、街の上を自動で飛びます。画面に触れると、その場で止まって自由に見回せます。
+**いまの状態**：みなとみらい周辺の試作です。昼と夕景を切り替えられます。「空を飛ぶ」を押すと、街の上を自動で飛びます。画面に触れると、その場で止まって自由に見回せます。
 
 ## フォルダ
 
