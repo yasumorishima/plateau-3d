@@ -128,7 +128,9 @@ try {
   // ほかの場所へ移る。題名が変わり、時間帯は引き継がれる
   const title = await page.title();
   const nextLook = await look.textContent();
-  await page.locator('#place').click();
+  const place = page.locator('#place');
+  const current = await place.inputValue();
+  await place.selectOption(await place.evaluate(({ options }, now) => [...options].find((o) => o.value !== now).value, current));
   await page.waitForFunction((old) => document.title && document.title !== old, title);
   await page.waitForFunction(() => document.querySelector('#look'));
   check('場所の切り替え：題名が変わり、時間帯を引き継ぐ', await look.textContent() === nextLook, await page.title());

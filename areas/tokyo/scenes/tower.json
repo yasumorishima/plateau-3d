@@ -1,0 +1,47 @@
+{
+  "title": "東京・東京タワーのまわり",
+  "name": "東京タワー",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "13103_bldg_lod2", "13101_bldg_lod2", "13102_bldg_lod2", "13103_brid_lod2",
+    "13103_veg_SolitaryVegetationObject_lod3", "13103_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 35.6586, "lon": 139.7454 },
+  "geoid_height": 36.69,
+  "texture_detail": 0.6,
+  "tile_error": 32,
+  "credit": [
+    {
+      "text": "3D都市モデル（Project PLATEAU）港区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13103-minato-ku-2025"
+    },
+    {
+      "text": "千代田区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13101-chiyoda-ku-2025"
+    },
+    {
+      "text": "中央区（2025年度）（国土交通省）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13102-chuo-ku-2025"
+    }
+  ],
+  "flight": {
+    "speed": 55,
+    "focus": [139.7452, 35.6590, 130],
+    "points": [
+      [139.7540, 35.6560, 230, 1],
+      [139.7545, 35.6620, 260, 1],
+      [139.7500, 35.6660, 340, 0.9],
+      [139.7440, 35.6670, 350, 0.9],
+      [139.7380, 35.6645, 370, 1],
+      [139.7365, 35.6590, 330, 1],
+      [139.7390, 35.6535, 260, 1],
+      [139.7450, 35.6515, 250, 1],
+      [139.7505, 35.6525, 230, 1]
+    ]
+  },
+  "views": [
+    { "name": "芝公園側から", "camera": [139.7535, 35.6545, 220], "target": [139.7452, 35.6590, 120] },
+    { "name": "六本木側から", "camera": [139.7350, 35.6580, 330], "target": [139.7454, 35.6595, 110] },
+    { "name": "真上に近い全体", "camera": [139.7455, 35.6455, 1300], "target": [139.7453, 35.6580, 0] }
+  ]
+}
