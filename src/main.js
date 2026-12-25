@@ -16,6 +16,7 @@ import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
 import { addWindows, createNightUniforms } from './windows.js';
 
+const treeFiles = import.meta.glob('../areas/*/trees/*.bin', { eager: true, query: '?url', import: 'default' });
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
 const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
 const DEFAULT_AREA = 'yokohama/minatomirai'; // <街>/<場所>
@@ -215,7 +216,9 @@ const HINT = isSmallDevice ? '1 本指で回転、2 本指で移動と拡大' : 
 
 let groundReady = false;
 let groundFailed = 0;
-createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms, treeDensity: quality.treeDensity })
+const treesUrl = treeFiles[`../areas/${areaId.replace('/', '/trees/')}.bin`];
+const trees = treesUrl && { url: treesUrl, density: quality.treeDensity };
+createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms, trees })
   .then(({ group, failed }) => {
     // 建物で隠れる所を描かずに済むよう、地面は建物の後、空は最後に描く
     group.children.forEach((mesh) => { mesh.renderOrder = 1; });
