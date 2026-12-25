@@ -88,11 +88,15 @@ try {
   }
 
   const look = page.locator('#look');
-  const label = await look.textContent();
-  await look.click();
-  await settle();
-  check(`時間帯「${label}」：景色とボタンが変わる`, await picture() !== before && await look.textContent() !== label);
-  await shoot('look');
+  // 昼に戻る手前まで順に押す。飛行は最後の時間帯のまま続ける
+  for (let n = 1; !(await look.textContent()).startsWith('昼'); n++) {
+    const label = await look.textContent();
+    const previous = await picture();
+    await look.click();
+    await settle();
+    check(`時間帯「${label}」：景色とボタンが変わる`, await picture() !== previous && await look.textContent() !== label);
+    await shoot(`look-${n}`);
+  }
 
   const fly = page.locator('#fly');
   await fly.click();

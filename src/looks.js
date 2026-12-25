@@ -17,5 +17,14 @@ export const LOOKS = {
     ambient: { sky: '#b9b6dc', ground: '#8a6f6c', intensity: 1.9 },
     water: { color: '#27455f', glint: 1.6 },
   },
+  night: {
+    name: '夜景',
+    sky: { horizon: '#2b3350', zenith: '#070b1c', glow: '#8fa3d8', glowPower: 60, glowStrength: 0.12 },
+    sun: { azimuth: 150, altitude: 38, color: '#9db4ec', intensity: 0.45 }, // 月
+    fill: { color: '#5a6aa8', intensity: 0.12 },
+    ambient: { sky: '#5b6a9c', ground: '#4a3d3a', intensity: 0.55 },
+    water: { color: '#0a1424', glint: 0.35, shore: '#6e6238' },
+    windows: { light: 1.1, street: 0.3 },
+  },
 };
 export const DEFAULT_LOOK = 'day';

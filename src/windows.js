@@ -1,0 +1,66 @@
+// 夜の窓明かり。建物の壁に、階と柱の間隔で区切った窓を計算で光らせる。
+// 実際の窓の位置や、灯りがついているかを表すものではない。
+export const createNightUniforms = () => ({ windowLight: { value: 0 }, streetGlow: { value: 0 } });
+
+export function addWindows(shader, uniforms) {
+  Object.assign(shader.uniforms, uniforms);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWallPosition;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvWallPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', /* glsl */`
+      #include <common>
+      uniform float windowLight;
+      uniform float streetGlow;
+      varying vec3 vWallPosition;
+      float windowHash(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.zyx + 31.32);
+        return fract((p.x + p.y) * p.z);
+      }
+      // a から b までの帯を、画素の大きさ w でならした濃さ
+      float windowBand(float x, float a, float b, float w) {
+        return clamp((min(x + w * 0.5, b) - max(x - w * 0.5, a)) / w, 0.0, 1.0);
+      }`)
+    .replace('#include <opaque_fragment>', /* glsl */`
+      if (windowLight > 0.0) {
+        vec3 wall = normalize(cross(dFdx(vWallPosition), dFdy(vWallPosition)));
+        float upright = 1.0 - smoothstep(0.2, 0.4, abs(wall.y));
+        // 面の向きを細かく区切り、同じ壁の中で窓の並びがずれないようにする
+        float angle = floor(atan(wall.z, wall.x) * 36.0 / 3.14159265 + 0.5) * 3.14159265 / 36.0;
+        vec2 cell = vec2(dot(vWallPosition.xz, vec2(-sin(angle), cos(angle))) / 3.2, vWallPosition.y / 3.8);
+        vec2 width = max(fwidth(cell), vec2(1e-4));
+        vec2 id = floor(cell), f = fract(cell);
+        vec3 block = vec3(floor(vWallPosition.xz / 45.0), 7.0);
+        float busy = mix(0.12, 0.6, windowHash(block));       // 建物ごとの、灯りの多さ
+        float floorLit = step(0.8, windowHash(vec3(id.y, block.xy))) * 0.35; // 階ごと点いている
+        float lit = step(1.0 - busy - floorLit, windowHash(vec3(id, angle * 9.0)));
+        float shape = windowBand(f.x, 0.14, 0.86, min(width.x, 1.0)) * windowBand(f.y, 0.3, 0.78, min(width.y, 1.0));
+        float detail = lit * shape * (0.45 + 0.75 * windowHash(vec3(id.yx, 3.0)));
+        // 遠くて窓が 1 画素より小さいときは、平均の明るさにしてちらつきを防ぐ
+        float far = smoothstep(0.7, 1.6, max(width.x, width.y));
+        float glow = mix(detail, (busy + 0.07) * 0.2, far);
+        // 電球色と白を窓ごとに混ぜ、遠くではその平均にする
+        float cool = step(mix(0.55, 0.9, windowHash(block + 5.0)), windowHash(vec3(id, 11.0)));
+        vec3 tint = mix(vec3(1.0, 0.66, 0.34), vec3(0.85, 0.93, 1.0), mix(cool, 0.27, far));
+        outgoingLight += tint * glow * upright * step(2.0, vWallPosition.y) * windowLight;
+        // 街灯の照り返しで、足もとほど明るい
+        outgoingLight += diffuseColor.rgb * vec3(1.0, 0.6, 0.3) * exp(-max(vWallPosition.y, 0.0) / 14.0) * streetGlow;
+      }
+      #include <opaque_fragment>`);
+}
+
+// 地面は、写真の灰色の所（道や広場）を街灯の色で照らす。草木や水面は暗いまま残す
+export function addStreetGlow(shader, uniforms) {
+  shader.uniforms.streetGlow = uniforms.streetGlow;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float streetGlow;')
+    .replace('#include <opaque_fragment>', /* glsl */`
+      if (streetGlow > 0.0) {
+        float high = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+        float low = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+        float paved = 1.0 - smoothstep(0.15, 0.4, (high - low) / max(high, 0.01));
+        outgoingLight += vec3(1.0, 0.6, 0.3) * high * paved * streetGlow * 0.8;
+      }
+      #include <opaque_fragment>`);
+}

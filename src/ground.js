@@ -3,6 +3,7 @@ import {
 } from 'three';
 import { decodePng } from './png.js';
 import { addWater, createWaterMask } from './water.js';
+import { addStreetGlow } from './windows.js';
 
 // 地面：地理院タイルの標高（5 m メッシュ）に航空写真を貼る。
 const GSI = 'https://cyberjapandata.gsi.go.jp/xyz';
@@ -91,7 +92,7 @@ function buildGeometry(x, y, heightAt, toLocal) {
 }
 
 // 戻り値の failed は、読み込みに失敗したタイルの数（提供範囲の外は数えない）
-export async function createGround({ origin }, toLocal, { anisotropy, waterUniforms }) {
+export async function createGround({ origin }, toLocal, { anisotropy, waterUniforms, nightUniforms }) {
   const cx = Math.floor(lonToX(origin.lon, DEM_ZOOM));
   const cy = Math.floor(latToY(origin.lat, DEM_ZOOM));
   const tiles = [];
@@ -129,6 +130,7 @@ export async function createGround({ origin }, toLocal, { anisotropy, waterUnifo
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = anisotropy;
     const material = new MeshLambertMaterial({ map });
+    material.onBeforeCompile = (shader) => addStreetGlow(shader, nightUniforms);
     const isWater = dem.get(`${x}/${y}`)?.isWater;
     if (isWater) addWater(material, createWaterMask(isWater, DEM_SIZE), waterUniforms);
     const mesh = new Mesh(buildGeometry(x, y, heightAt, toLocal), material);
