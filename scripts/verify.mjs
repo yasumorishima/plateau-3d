@@ -72,7 +72,7 @@ try {
   check('出典が見える', /PLATEAU.*地理院タイル/.test(await page.locator('#credit').textContent()) && await page.locator('#credit').isVisible());
 
   // 開いた直後は 1 つ目の視点なので、それは最後に回して、毎回ちがう景色と比べる
-  const [initial, ...others] = await page.locator('#views button:not(#fly, #look)').all();
+  const [initial, ...others] = await page.locator('#views button:not(#fly, #look, #place)').all();
   let before = await picture();
   let peak = 0;
   for (const button of [...others, initial]) {
@@ -124,6 +124,15 @@ try {
   check('建物のメモリ', peak <= LIMITS.memoryGB, `最大 ${peak} GB（上限 ${LIMITS.memoryGB} GB）`);
   const readbacks = await page.evaluate(() => globalThis.readbacks);
   check('画素の読み返しを使っていない', readbacks === 0, `${readbacks} 回`);
+
+  // ほかの場所へ移る。題名が変わり、時間帯は引き継がれる
+  const title = await page.title();
+  const nextLook = await look.textContent();
+  await page.locator('#place').click();
+  await page.waitForFunction((old) => document.title && document.title !== old, title);
+  await page.waitForFunction(() => document.querySelector('#look'));
+  check('場所の切り替え：題名が変わり、時間帯を引き継ぐ', await look.textContent() === nextLook, await page.title());
+
   check('画面のエラーが無い', errors.length === 0, errors.join(' / '));
 
   const failed = checks.filter(({ ok }) => !ok).length;

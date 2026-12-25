@@ -263,6 +263,22 @@ lookButton.addEventListener('click', () => {
 labelLook();
 $('views').append(lookButton);
 
+// ほかの場所へ。時間帯はそのまま引き継ぐ
+const areaIds = Object.keys(scenes).map((path) => path.match(/areas\/(.+)\/scenes\/(.+)\.json$/).slice(1).join('/'));
+if (areaIds.length > 1) {
+  const nextArea = areaIds[(areaIds.indexOf(areaId) + 1) % areaIds.length];
+  const placeButton = document.createElement('button');
+  placeButton.id = 'place';
+  placeButton.textContent = `${scenes[scenePath(nextArea)].name}へ`;
+  placeButton.addEventListener('click', () => {
+    const next = new URL(location.href);
+    next.searchParams.set('area', nextArea);
+    next.searchParams.set('look', lookId);
+    location.assign(next);
+  });
+  $('views').append(placeButton);
+}
+
 const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
 $('credit').append(
   '出典：', link(area.credit.text, area.credit.url),
