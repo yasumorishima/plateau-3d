@@ -1,5 +1,6 @@
 {
   "title": "横浜・みなとみらい",
+  "name": "みなとみらい",
   "datasets_file": "datasets_2024.json",
   "dataset_ids": [
     "14103_bldg_lod2", "14104_bldg_lod2", "14102_bldg_lod2_no_texture", "14100_brid_lod2",
@@ -7,6 +8,7 @@
   ],
   "origin": { "lat": 35.4555, "lon": 139.6345 },
   "geoid_height": 36.44,
+  "no_trees": [{ "name": "横浜スタジアム", "center": [139.6401, 35.4434], "radius": 105 }],
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-14100-yokohama-shi-2024"

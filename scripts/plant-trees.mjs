@@ -9,14 +9,21 @@ import { chromium } from 'playwright-core';
 
 const id = process.argv[2] ?? 'yokohama/minatomirai';
 const [area, name] = id.split('/');
-const { origin } = JSON.parse(await readFile(`areas/${area}/scenes/${name}.json`, 'utf8'));
+const { origin, no_trees: noTrees = [] } = JSON.parse(await readFile(`areas/${area}/scenes/${name}.json`, 'utf8'));
 
 const ZOOM = 15;
 const PHOTO_ZOOM = 17;
 const RADIUS = 2; // 中心から何タイル先まで置くか（1 タイルは約 1 km）
+// no_trees は、緑でも木を置かない所（人工芝のグラウンドなど）。中心の経度・緯度と半径 m
 const MAX_DENSITY = 0.55; // これより後の順番の木は、ファイルに入れない
-const cx = Math.floor((origin.lon + 180) / 360 * 2 ** ZOOM);
-const cy = Math.floor((1 - Math.asinh(Math.tan(origin.lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** ZOOM);
+const tileX = (lon) => (lon + 180) / 360 * 2 ** ZOOM;
+const tileY = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** ZOOM;
+const cx = Math.floor(tileX(origin.lon));
+const cy = Math.floor(tileY(origin.lat));
+
+const tileMeters = 40075017 * Math.cos(origin.lat * Math.PI / 180) / 2 ** ZOOM;
+const isExcluded = (x, y) => noTrees.some(({ center: [lon, lat], radius }) =>
+  Math.hypot(x - tileX(lon), y - tileY(lat)) * tileMeters < radius);
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 const page = await browser.newPage();
@@ -27,7 +34,7 @@ let total = 0;
 for (let dy = -RADIUS; dy <= RADIUS; dy++) {
   for (let dx = -RADIUS; dx <= RADIUS; dx++) {
     const x = cx + dx, y = cy + dy, far = Math.max(Math.abs(dx), Math.abs(dy)) > 1;
-    const bytes = await page.evaluate(async ({ x, y, far, n, zoom, maxDensity }) => {
+    const found = await page.evaluate(async ({ x, y, far, n, zoom, maxDensity }) => {
       const CELLS = 256;
       const canvas = new OffscreenCanvas(CELLS, CELLS);
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -71,6 +78,10 @@ for (let dy = -RADIUS; dy <= RADIUS; dy++) {
       }
       return out;
     }, { x, y, far, n: 2 ** (PHOTO_ZOOM - ZOOM), zoom: PHOTO_ZOOM, maxDensity: MAX_DENSITY });
+    const bytes = [];
+    for (let i = 0; i < found.length; i += 4) {
+      if (!isExcluded(x + (found[i] + 0.5) / 256, y + (found[i + 1] + 0.5) / 256)) bytes.push(...found.slice(i, i + 4));
+    }
     if (!bytes.length) continue;
     chunks.push(Buffer.from(Uint32Array.of(x, y, bytes.length / 4).buffer), Buffer.from(bytes));
     total += bytes.length / 4;
