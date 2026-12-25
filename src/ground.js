@@ -2,6 +2,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshLambertMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import { decodePng } from './png.js';
+import { addWater, createWaterMask } from './water.js';
 
 // 地面：地理院タイルの標高（5 m メッシュ）に航空写真を貼る。
 const GSI = 'https://cyberjapandata.gsi.go.jp/xyz';
@@ -9,7 +10,6 @@ const DEM_ZOOM = 15;
 const DEM_SIZE = 256;
 const SEGMENTS = 64;
 const RADIUS = 4; // 中心から何タイル先まで置くか（1 タイルは約 1 km）
-const WATER = [36, 84, 112, 205]; // 水面に重ねる色と濃さ。写真の継ぎ目や波の写り方の差をならす
 const photoZoom = (ring) => (ring <= 1 ? 17 : ring === 2 ? 16 : 15);
 
 const lonToX = (lon, z) => (lon + 180) / 360 * 2 ** z;
@@ -29,20 +29,6 @@ async function loadImage(url) {
   return res && createImageBitmap(await res.blob());
 }
 
-// 標高の「値なし」の所（海・川・運河）を塗った絵。陸は透明
-function paintWater(isWater) {
-  const canvas = new OffscreenCanvas(DEM_SIZE, DEM_SIZE);
-  const ctx = canvas.getContext('2d');
-  const image = ctx.createImageData(DEM_SIZE, DEM_SIZE);
-  for (let i = 0; i < DEM_SIZE * DEM_SIZE; i++) {
-    // 透明な所も同じ色にして、拡大したときのふちが黒ずまないようにする
-    image.data.set(WATER, i * 4);
-    if (!isWater(i)) image.data[i * 4 + 3] = 0;
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
 async function loadDem(x, y) {
   for (const layer of ['dem5a_png', 'dem5b_png']) {
     const res = await load(`${GSI}/${layer}/${DEM_ZOOM}/${x}/${y}.png`);
@@ -56,12 +42,12 @@ async function loadDem(x, y) {
       noValue[i] = v === 2 ** 23;
       heights[i] = noValue[i] ? 0 : (v < 2 ** 23 ? v : v - 2 ** 24) * 0.01;
     }
-    return { heights, water: paintWater((i) => noValue[i]) };
+    return { heights, isWater: (i) => noValue[i] === 1 };
   }
-  return { heights: null, water: paintWater(() => true) };
+  return { heights: null, isWater: () => true };
 }
 
-async function loadPhoto(x, y, zoom, water) {
+async function loadPhoto(x, y, zoom) {
   const n = 2 ** (zoom - DEM_ZOOM);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = n * 256;
@@ -77,7 +63,6 @@ async function loadPhoto(x, y, zoom, water) {
   }
   const failed = (await Promise.allSettled(jobs)).filter((r) => r.status === 'rejected');
   failed.forEach((r) => console.warn(r.reason));
-  if (water) ctx.drawImage(water, 0, 0, canvas.width, canvas.height);
   return { canvas, failed: failed.length };
 }
 
@@ -106,7 +91,7 @@ function buildGeometry(x, y, heightAt, toLocal) {
 }
 
 // 戻り値の failed は、読み込みに失敗したタイルの数（提供範囲の外は数えない）
-export async function createGround({ origin }, toLocal, { anisotropy }) {
+export async function createGround({ origin }, toLocal, { anisotropy, waterUniforms }) {
   const cx = Math.floor(lonToX(origin.lon, DEM_ZOOM));
   const cy = Math.floor(latToY(origin.lat, DEM_ZOOM));
   const tiles = [];
@@ -138,12 +123,15 @@ export async function createGround({ origin }, toLocal, { anisotropy }) {
 
   const group = new Group();
   await Promise.all(tiles.map(async ({ x, y, ring }) => {
-    const photo = await loadPhoto(x, y, photoZoom(ring), dem.get(`${x}/${y}`)?.water);
+    const photo = await loadPhoto(x, y, photoZoom(ring));
     failed += photo.failed;
     const map = new CanvasTexture(photo.canvas);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = anisotropy;
-    const mesh = new Mesh(buildGeometry(x, y, heightAt, toLocal), new MeshLambertMaterial({ map }));
+    const material = new MeshLambertMaterial({ map });
+    const isWater = dem.get(`${x}/${y}`)?.isWater;
+    if (isWater) addWater(material, createWaterMask(isWater, DEM_SIZE), waterUniforms);
+    const mesh = new Mesh(buildGeometry(x, y, heightAt, toLocal), material);
     mesh.receiveShadow = true;
     group.add(mesh);
   }));

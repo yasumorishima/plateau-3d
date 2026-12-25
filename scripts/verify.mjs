@@ -72,7 +72,7 @@ try {
   check('出典が見える', /PLATEAU.*地理院タイル/.test(await page.locator('#credit').textContent()) && await page.locator('#credit').isVisible());
 
   // 開いた直後は 1 つ目の視点なので、それは最後に回して、毎回ちがう景色と比べる
-  const [initial, ...others] = await page.locator('#views button:not(#fly)').all();
+  const [initial, ...others] = await page.locator('#views button:not(#fly, #look)').all();
   let before = await picture();
   let peak = 0;
   for (const button of [...others, initial]) {
@@ -86,6 +86,13 @@ try {
     await shoot(`view-${name}`);
     peak = Math.max(peak, (await values()).memoryGB);
   }
+
+  const look = page.locator('#look');
+  const label = await look.textContent();
+  await look.click();
+  await settle();
+  check(`時間帯「${label}」：景色とボタンが変わる`, await picture() !== before && await look.textContent() !== label);
+  await shoot('look');
 
   const fly = page.locator('#fly');
   await fly.click();

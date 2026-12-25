@@ -1,15 +1,33 @@
-import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry } from 'three';
+import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 
-// 地平線は霧と同じ色、上に行くほど青くなる空。太陽のまわりは少し明るい。
-export function createSky({ horizon, zenith, sunDirection, radius }) {
+// 空の色を決める値。水面の映り込みも同じものを使う
+export function createSkyUniforms() {
+  return {
+    skyHorizon: { value: new Color() },
+    skyZenith: { value: new Color() },
+    skyGlow: { value: new Color() },
+    skyGlowPower: { value: 1 },
+    sunDirection: { value: new Vector3(0, 1, 0) },
+  };
+}
+
+// 地平線は霧と同じ色、上に行くほど空の色。太陽のまわりは明るい
+export const SKY_GLSL = /* glsl */`
+  uniform vec3 skyHorizon;
+  uniform vec3 skyZenith;
+  uniform vec3 skyGlow;
+  uniform float skyGlowPower;
+  uniform vec3 sunDirection;
+  vec3 skyColor(vec3 direction) {
+    vec3 color = mix(skyHorizon, skyZenith, pow(clamp(direction.y, 0.0, 1.0), 0.55));
+    return color + skyGlow * pow(max(dot(direction, sunDirection), 0.0), skyGlowPower);
+  }`;
+
+export function createSky(uniforms, radius) {
   const material = new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
-    uniforms: {
-      horizon: { value: new Color(horizon) },
-      zenith: { value: new Color(zenith) },
-      sunDirection: { value: sunDirection.clone().normalize() },
-    },
+    uniforms,
     vertexShader: /* glsl */`
       varying vec3 vDirection;
       void main() {
@@ -17,15 +35,14 @@ export function createSky({ horizon, zenith, sunDirection, radius }) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 horizon;
-      uniform vec3 zenith;
-      uniform vec3 sunDirection;
+      ${SKY_GLSL}
       varying vec3 vDirection;
       void main() {
         vec3 direction = normalize(vDirection);
-        vec3 color = mix(horizon, zenith, pow(clamp(direction.y, 0.0, 1.0), 0.55));
-        color += vec3(1.0, 0.85, 0.6) * 0.25 * pow(max(dot(direction, sunDirection), 0.0), 40.0);
-        gl_FragColor = vec4(color, 1.0);
+        // 地面の霧とつながるように、地平線の下では太陽の明るさを足さない
+        vec3 color = mix(skyHorizon, skyColor(direction), smoothstep(-0.01, 0.03, direction.y));
+        float disc = smoothstep(0.99985, 0.99992, dot(direction, sunDirection));
+        gl_FragColor = vec4(color + skyGlow * disc * 3.0, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

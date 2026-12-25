@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Fog, HemisphereLight, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene,
+  DirectionalLight, Fog, HemisphereLight, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene,
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -11,7 +11,9 @@ import { createFrame } from './frame.js';
 import { ShrinkTexturesPlugin } from './ShrinkTexturesPlugin.js';
 import { createGround } from './ground.js';
 import { createMeasure } from './measure.js';
-import { createSky } from './sky.js';
+import { DEFAULT_LOOK, LOOKS } from './looks.js';
+import { createSky, createSkyUniforms } from './sky.js';
+import { createWaterUniforms } from './water.js';
 
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
 const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
@@ -50,21 +52,55 @@ renderer.shadowMap.autoUpdate = false;
 document.body.prepend(renderer.domElement);
 
 const scene = new Scene();
-const HORIZON = '#c9dcea';
-scene.fog = new Fog(HORIZON, 2500, 5500);
-scene.add(new HemisphereLight('#e6f1ff', '#b3aa9c', 2.7));
+scene.fog = new Fog('#fff', 2500, 5500);
+const ambient = new HemisphereLight();
+scene.add(ambient);
 
 const SHADOW_RANGE = 1600;
-const sun = new DirectionalLight('#fff1dc', 2.3);
-sun.position.set(1500, 2000, 1400); // 南東の空
+const SUN_DISTANCE = 3000;
+const sun = new DirectionalLight();
 sun.castShadow = true;
 sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
 sun.shadow.normalBias = 1;
 Object.assign(sun.shadow.camera, {
   left: -SHADOW_RANGE, right: SHADOW_RANGE, top: SHADOW_RANGE, bottom: -SHADOW_RANGE, near: 100, far: 6000,
 });
-scene.add(sun);
-scene.add(createSky({ horizon: HORIZON, zenith: '#3f83c4', sunDirection: sun.position, radius: 10000 }));
+const fill = new DirectionalLight();
+scene.add(sun, fill);
+
+const skyUniforms = createSkyUniforms();
+const waterUniforms = { ...skyUniforms, ...createWaterUniforms() };
+scene.add(createSky(skyUniforms, 10000));
+
+let lookId;
+let shadowsDirty = false;
+
+function setLook(id) {
+  lookId = id;
+  const look = LOOKS[id];
+  const azimuth = look.sun.azimuth * MathUtils.DEG2RAD;
+  const altitude = look.sun.altitude * MathUtils.DEG2RAD;
+  sun.position.set(Math.sin(azimuth) * Math.cos(altitude), Math.sin(altitude), -Math.cos(azimuth) * Math.cos(altitude));
+  skyUniforms.sunDirection.value.copy(sun.position);
+  fill.position.set(-sun.position.x, 0.5, -sun.position.z);
+  sun.position.multiplyScalar(SUN_DISTANCE);
+  sun.color.set(look.sun.color);
+  sun.intensity = look.sun.intensity;
+  fill.color.set(look.fill.color);
+  fill.intensity = look.fill.intensity;
+  ambient.color.set(look.ambient.sky);
+  ambient.groundColor.set(look.ambient.ground);
+  ambient.intensity = look.ambient.intensity;
+  scene.fog.color.set(look.sky.horizon);
+  skyUniforms.skyHorizon.value.set(look.sky.horizon);
+  skyUniforms.skyZenith.value.set(look.sky.zenith);
+  skyUniforms.skyGlow.value.set(look.sky.glow).multiplyScalar(look.sky.glowStrength);
+  skyUniforms.skyGlowPower.value = look.sky.glowPower;
+  waterUniforms.waterColor.value.set(look.water.color);
+  waterUniforms.waterSun.value.set(look.sun.color).multiplyScalar(look.water.glint);
+  shadowsDirty = true;
+}
+setLook(Object.hasOwn(LOOKS, params.get('look') ?? '') ? params.get('look') : DEFAULT_LOOK);
 
 const camera = new PerspectiveCamera(45, innerWidth / innerHeight, 2, 12000);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -105,9 +141,16 @@ function setView(view) {
   controls.update();
 }
 
+// 建物の写真は日陰が黒くつぶれているので、白い所を変えずに暗い所だけ起こす
+function brightenDarks(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <map_fragment>',
+    '#include <map_fragment>\ndiffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.78));',
+  );
+}
+
 const dracoLoader = new DRACOLoader();
 let tilesFailed = 0;
-let shadowsDirty = false;
 const tilesets = area.dataset_ids.map((id) => {
   const dataset = catalog.datasets.find((d) => d.id === id);
   if (!dataset) throw new Error(`データの一覧に ${id} がありません`);
@@ -130,7 +173,8 @@ const tilesets = area.dataset_ids.map((id) => {
       // 元の値は金属の反射つきで、映り込む景色が無いと黒く沈む
       mesh.material.metalness = 0;
       mesh.material.roughness = 1;
-      if (!mesh.material.map) mesh.material.color.set('#cfc9be'); // 画像の無い建物
+      if (mesh.material.map) mesh.material.onBeforeCompile = brightenDarks;
+      else mesh.material.color.set('#cfc9be'); // 画像の無い建物
       mesh.castShadow = mesh.receiveShadow = true;
     });
   });
@@ -147,7 +191,7 @@ const HINT = isSmallDevice ? '1 本指で回転、2 本指で移動と拡大' : 
 
 let groundReady = false;
 let groundFailed = 0;
-createGround(area, frame.toLocal, { anisotropy: 4 })
+createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms })
   .then(({ group, failed }) => {
     scene.add(group);
     groundFailed = failed;
@@ -177,6 +221,19 @@ for (const view of area.views) {
   button.addEventListener('click', () => setView(view));
   $('views').append(button);
 }
+// 時間帯を順に切り替える。ボタンには、次に変わる時間帯を書く
+const lookButton = document.createElement('button');
+lookButton.id = 'look';
+const lookIds = Object.keys(LOOKS);
+const nextLook = () => lookIds[(lookIds.indexOf(lookId) + 1) % lookIds.length];
+const labelLook = () => { lookButton.textContent = `${LOOKS[nextLook()].name}にする`; };
+lookButton.addEventListener('click', () => {
+  setLook(nextLook());
+  labelLook();
+});
+labelLook();
+$('views').append(lookButton);
+
 const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
 $('credit').append(
   '出典：', link(area.credit.text, area.credit.url),
