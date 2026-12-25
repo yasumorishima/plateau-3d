@@ -175,7 +175,13 @@ const tilesets = area.dataset_ids.map((id) => {
   const isPlant = id.includes('_veg_');
   const tiles = new TilesRenderer(dataset.url);
   tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false }));
-  tiles.registerPlugin(new ShrinkTexturesPlugin(quality.textures));
+  // 橋や木の写真は、空からはほとんど見えないわりに大きいので、建物より粗くする
+  const detail = (isBuilding ? 1 : 0.4) * (area.texture_detail ?? 1);
+  tiles.registerPlugin(new ShrinkTexturesPlugin({
+    ...quality.textures,
+    minSize: quality.textures.minSize * (detail < 1 ? 0.5 : 1),
+    pixelsPerMeter: quality.textures.pixelsPerMeter * detail,
+  }));
   // 読み込みの途中で材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
   tiles.registerPlugin({ name: 'MATERIAL_PLUGIN', async processTileModel(model) {
     model.traverse((mesh) => {
@@ -283,7 +289,7 @@ if (areaIds.length > 1) {
 
 const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
 $('credit').append(
-  '出典：', link(area.credit.text, area.credit.url),
+  '出典：', ...[area.credit].flat().flatMap(({ text, url }, i) => [i ? '、' : '', link(text, url)]),
   '、', link('地理院タイル（全国最新写真・標高タイル）', 'https://maps.gsi.go.jp/development/ichiran.html'),
   'を加工して作成',
 );
@@ -317,19 +323,26 @@ const SHADOW_INTERVAL = 1500; // ms。飛んでいる間は建物の出入りが
 let shadowTime = -Infinity;
 
 // 画面が動いていない間は、描く回数を減らす。描画が軽くなるぶん、建物の解凍（1 コマごとに少しずつ進む）が早く終わる
-const STILL_INTERVAL = 700; // ms
+// 描くのに時間がかかる端末ほど、間を空ける
+const STILL_INTERVAL = { min: 700, max: 4000, perDraw: 5 }; // ms。perDraw は、1 回描くのにかかった時間の何倍空けるか
+let stillInterval = STILL_INTERVAL.min;
+let drawnLastFrame = false;
 const drawnView = new Matrix4();
 
 function isStill(now) {
   if (flight?.active || !drawnView.equals(camera.matrixWorld)) return false;
   if (shadowsDirty && !isLoading()) return false; // 最後に届いた建物と影は、待たせずに描く
-  return now - drawnTime < STILL_INTERVAL;
+  return now - drawnTime < stillInterval;
 }
 
 function renderFrame(now) {
   camera.updateMatrixWorld();
   tilesets.forEach((tiles) => tiles.update());
   updateStatus();
+  if (drawnLastFrame) { // 描いた直後のコマが来るまでの時間を、描くのにかかった時間とみなす
+    stillInterval = MathUtils.clamp((now - drawnTime) * STILL_INTERVAL.perDraw, STILL_INTERVAL.min, STILL_INTERVAL.max);
+  }
+  drawnLastFrame = false;
   if (isStill(now)) return;
   if (shadowsDirty && now - shadowTime > SHADOW_INTERVAL) {
     renderer.shadowMap.needsUpdate = true;
@@ -339,6 +352,7 @@ function renderFrame(now) {
   renderer.render(scene, camera);
   drawnView.copy(camera.matrixWorld);
   drawnTime = now;
+  drawnLastFrame = true;
 }
 
 const measure = params.has('measure') ? createMeasure($('measure')) : null;

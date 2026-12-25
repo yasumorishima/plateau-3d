@@ -1,0 +1,42 @@
+{
+  "title": "東京・東京駅と丸の内",
+  "name": "東京駅",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "13101_bldg_lod2", "13102_bldg_lod2", "13101_brid_lod2",
+    "13101_veg_SolitaryVegetationObject_lod3", "13101_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 35.6812, "lon": 139.7671 },
+  "geoid_height": 36.76,
+  "texture_detail": 0.7,
+  "credit": [
+    {
+      "text": "3D都市モデル（Project PLATEAU）千代田区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13101-chiyoda-ku-2025"
+    },
+    {
+      "text": "中央区（2025年度）（国土交通省）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13102-chuo-ku-2025"
+    }
+  ],
+  "flight": {
+    "speed": 55,
+    "focus": [139.7668, 35.6812, 50],
+    "points": [
+      [139.7600, 35.6790, 230, 1],
+      [139.7605, 35.6845, 250, 1],
+      [139.7645, 35.6895, 290, 0.8],
+      [139.7705, 35.6895, 310, 0.8],
+      [139.7750, 35.6855, 310, 1],
+      [139.7765, 35.6800, 310, 1],
+      [139.7725, 35.6745, 310, 0.8],
+      [139.7670, 35.6715, 290, 0.8],
+      [139.7620, 35.6740, 250, 1]
+    ]
+  },
+  "views": [
+    { "name": "皇居側から", "camera": [139.7590, 35.6805, 170], "target": [139.7665, 35.6812, 40] },
+    { "name": "日本橋から", "camera": [139.7775, 35.6845, 270], "target": [139.7675, 35.6810, 40] },
+    { "name": "真上に近い全体", "camera": [139.7670, 35.6680, 1300], "target": [139.7668, 35.6805, 0] }
+  ]
+}
