@@ -17,6 +17,7 @@ three.js + 3d-tiles-renderer + Vite。
 | `src/sky.js` | 空の色 |
 | `src/ShrinkTexturesPlugin.js` | 建物の画像を表示前に縮める |
 | `scripts/screenshot.mjs` | 画面を開いて撮る。GitHub Actions が使う |
+| `scripts/record-flight.mjs` | 「空を飛ぶ」を 1 コマずつ画像にする。動画のもと。使い方はファイルの先頭 |
 | `scripts/verify.mjs` | 画面を操作して確かめる。手順は `.claude/skills/verify/SKILL.md` |
 
 ## つまずいた所（2026-12-24 に確認）
@@ -25,6 +26,8 @@ three.js + 3d-tiles-renderer + Vite。
 - 建物は 3D Tiles 1.0（b3dm）。中の glTF は Draco 圧縮と WebP テクスチャ（`KHR_draco_mesh_compression`・`EXT_texture_webp`）なので、Draco を解ける読み込み側が要る。見たのは横浜の西区・中区の LOD2・LOD3。
 - **建物の画像は 1 枚 8192×8192 のものがある**（展開で約 340 MB）。縮めないと 3d-tiles-renderer のキャッシュ上限（0.4 GB）で止まり、粗いタイルしか出ない。目印は `stats.refused` が 0 でないこと。
 - **canvas の `getImageData` で標高を読まない**。Brave は追跡防止のため、読み返した画素の値を少し変える。赤が 1 ずれると高さが約 655 m 変わり、地面が針と穴だらけになった（user のスマホで発生）。PNG を直接読めば起きない。画面なしの Chromium では再現しない。
+- 地面の写真の異方性フィルタは 4 倍にしている。16 倍だと、GPU の無い環境で描画時間の約 35% を使っていた（1280×720 で 650 → 415 ms。測ったのは 16 倍と 1 倍）。
+- `displayActiveTiles` で画面の外の建物を残すときは、`autoDisableRendererCulling` を `false` にする。しないと、画面の外の建物まで毎コマ描く（描く回数 405 → 296）。
 - 飛んでいる間は、8 秒先を飛ぶ見えないカメラもタイルの読み込みに使い、先の建物を早めに読む。
 - 水面は、標高タイルの「値なし」の所に青を重ねている。写真の継ぎ目や波の写り方の差をならすため。
 - 隣の区まで写真つきで足すと、メモリの上限（1.5 GB）を超えて建物が欠ける。遠くに見えるだけの区は `_no_texture` の版を使う。

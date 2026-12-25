@@ -25,6 +25,12 @@ const area = scenes[scenePath(areaId)];
 const catalog = catalogs[`../areas/${areaId.split('/')[0]}/${area.datasets_file}`];
 const $ = (id) => document.getElementById(id);
 
+// スマホなどは、画像・影・画面の細かさを抑えて軽くする
+const isSmallDevice = matchMedia('(pointer: coarse)').matches;
+const quality = isSmallDevice
+  ? { textures: { minSize: 256, maxSize: 1024, pixelsPerMeter: 2.5 }, cacheBytes: 0.5e9, pixelRatio: 1.5, shadowSize: 2048 }
+  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096 };
+
 function createRenderer() {
   try {
     return new WebGLRenderer({ antialias: true });
@@ -35,7 +41,7 @@ function createRenderer() {
   }
 }
 const renderer = createRenderer();
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = NeutralToneMapping;
 renderer.shadowMap.enabled = true;
@@ -52,7 +58,7 @@ const SHADOW_RANGE = 1600;
 const sun = new DirectionalLight('#fff1dc', 2.3);
 sun.position.set(1500, 2000, 1400); // 南東の空
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
 sun.shadow.normalBias = 1;
 Object.assign(sun.shadow.camera, {
   left: -SHADOW_RANGE, right: SHADOW_RANGE, top: SHADOW_RANGE, bottom: -SHADOW_RANGE, near: 100, far: 6000,
@@ -99,12 +105,6 @@ function setView(view) {
   controls.update();
 }
 
-// スマホなどは画像を小さくしてメモリを抑える
-const isSmallDevice = matchMedia('(pointer: coarse)').matches;
-const quality = isSmallDevice
-  ? { textures: { minSize: 256, maxSize: 1024, pixelsPerMeter: 2.5 }, cacheBytes: 0.5e9 }
-  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 5 }, cacheBytes: 1.5e9 };
-
 const dracoLoader = new DRACOLoader();
 let tilesFailed = 0;
 let shadowsDirty = false;
@@ -119,6 +119,8 @@ const tilesets = area.dataset_ids.map((id) => {
   tiles.lruCache.minBytesSize = quality.cacheBytes * 0.75;
   // 画面の外の建物も残し、その影が消えないようにする
   tiles.displayActiveTiles = true;
+  // 残したぶんを画面には描かないよう、three.js 側で画面の外を省く
+  tiles.autoDisableRendererCulling = false;
   tiles.setCamera(camera);
   tiles.setResolutionFromRenderer(camera, renderer);
   frame.ecefToLocal.decompose(tiles.group.position, tiles.group.quaternion, tiles.group.scale);
@@ -145,7 +147,7 @@ const HINT = isSmallDevice ? '1 本指で回転、2 本指で移動と拡大' : 
 
 let groundReady = false;
 let groundFailed = 0;
-createGround(area, frame.toLocal, { anisotropy: renderer.capabilities.getMaxAnisotropy() })
+createGround(area, frame.toLocal, { anisotropy: 4 })
   .then(({ group, failed }) => {
     scene.add(group);
     groundFailed = failed;
@@ -231,9 +233,13 @@ if (flight && params.has('capture')) {
   globalThis.capture = {
     seconds: flight.length / flight.speed,
     isLoading,
+    // 戻り値は、建物も影もそろった絵になったか
     draw(seconds) {
+      const idle = !isLoading();
       flight.seek(seconds, camera);
+      shadowTime = -Infinity; // 影の描き直しを後回しにしない
       renderFrame(performance.now());
+      return idle && !isLoading() && !shadowsDirty;
     },
   };
 } else {
