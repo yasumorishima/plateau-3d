@@ -72,7 +72,7 @@ try {
   check('出典が見える', /PLATEAU.*地理院タイル/.test(await page.locator('#credit').textContent()) && await page.locator('#credit').isVisible());
 
   // 開いた直後は 1 つ目の視点なので、それは最後に回して、毎回ちがう景色と比べる
-  const [initial, ...others] = await page.locator('#views button:not(#fly, #look, #place)').all();
+  const [initial, ...others] = await page.locator('#views button:not(#fly, #look)').all();
   let before = await picture();
   let peak = 0;
   for (const button of [...others, initial]) {

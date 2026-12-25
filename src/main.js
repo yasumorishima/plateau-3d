@@ -14,7 +14,7 @@ import { createMeasure } from './measure.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
-import { addWindows, createNightUniforms } from './windows.js';
+import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
 
 const treeFiles = import.meta.glob('../areas/*/trees/*.bin', { eager: true, query: '?url', import: 'default' });
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
@@ -119,6 +119,7 @@ controls.maxDistance = 4000;
 controls.maxPolarAngle = Math.PI / 2 - 0.03;
 
 const frame = createFrame(area);
+setFloodlit(nightUniforms, area.floodlit ?? [], frame.toLocal);
 
 const flight = area.flight && createFlight(area.flight, frame.toLocal);
 
@@ -285,7 +286,7 @@ if (areaIds.length > 1) {
     next.searchParams.set('look', lookId);
     location.assign(next);
   });
-  $('views').append(place);
+  $('heading').append(place);
 }
 
 const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });

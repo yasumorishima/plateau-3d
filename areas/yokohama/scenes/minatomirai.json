@@ -8,6 +8,7 @@
   ],
   "origin": { "lat": 35.4555, "lon": 139.6345 },
   "geoid_height": 36.44,
+  "floodlit": [{ "name": "横浜マリンタワー", "center": [139.65094, 35.44395], "radius": 18 }],
   "no_trees": [{ "name": "横浜スタジアム", "center": [139.6401, 35.4434], "radius": 105 }],
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省）",
