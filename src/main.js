@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, Fog, HemisphereLight, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene,
+  DirectionalLight, Fog, HemisphereLight, MathUtils, MeshLambertMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene,
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -155,15 +155,43 @@ function brightenDarks(shader) {
   );
 }
 
+// 木の緑（頂点の色）は鮮やかすぎて浮くので、灰色に寄せて少し暗くする
+function calmGreens(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <color_fragment>',
+    '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.5) * 0.7;',
+  );
+}
+
 const dracoLoader = new DRACOLoader();
 let tilesFailed = 0;
 const tilesets = area.dataset_ids.map((id) => {
   const dataset = catalog.datasets.find((d) => d.id === id);
   if (!dataset) throw new Error(`データの一覧に ${id} がありません`);
   const isBuilding = id.includes('_bldg_');
+  const isPlant = id.includes('_veg_');
   const tiles = new TilesRenderer(dataset.url);
   tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false }));
   tiles.registerPlugin(new ShrinkTexturesPlugin(quality.textures));
+  // 読み込みの途中で材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
+  tiles.registerPlugin({ name: 'MATERIAL_PLUGIN', async processTileModel(model) {
+    model.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      // 元の材質は金属の反射つきで、映り込む景色が無いと黒く沈み、計算も重い
+      const { map, side, vertexColors } = mesh.material;
+      const hasMap = Boolean(map);
+      const color = hasMap || isPlant ? '#fff' : '#cfc9be'; // 灰色は画像の無い建物
+      mesh.material.dispose();
+      mesh.material = new MeshLambertMaterial({ map, side, vertexColors, color });
+      mesh.material.onBeforeCompile = (shader) => {
+        if (isPlant) calmGreens(shader);
+        else if (hasMap) brightenDarks(shader);
+        if (isBuilding) addWindows(shader, nightUniforms);
+      };
+      mesh.material.customProgramCacheKey = () => `${hasMap}/${isBuilding}/${isPlant}`;
+      mesh.castShadow = mesh.receiveShadow = true;
+    });
+  } });
   // キャッシュは全 tileset で共有される
   tiles.lruCache.maxBytesSize = quality.cacheBytes;
   tiles.lruCache.minBytesSize = quality.cacheBytes * 0.75;
@@ -174,22 +202,6 @@ const tilesets = area.dataset_ids.map((id) => {
   tiles.setCamera(camera);
   tiles.setResolutionFromRenderer(camera, renderer);
   frame.ecefToLocal.decompose(tiles.group.position, tiles.group.quaternion, tiles.group.scale);
-  tiles.addEventListener('load-model', ({ scene: model }) => {
-    model.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      // 元の値は金属の反射つきで、映り込む景色が無いと黒く沈む
-      mesh.material.metalness = 0;
-      mesh.material.roughness = 1;
-      const hasMap = Boolean(mesh.material.map);
-      if (!hasMap) mesh.material.color.set('#cfc9be'); // 画像の無い建物
-      mesh.material.onBeforeCompile = (shader) => {
-        if (hasMap) brightenDarks(shader);
-        if (isBuilding) addWindows(shader, nightUniforms);
-      };
-      mesh.material.customProgramCacheKey = () => `${hasMap}/${isBuilding}`;
-      mesh.castShadow = mesh.receiveShadow = true;
-    });
-  });
   tiles.addEventListener('tile-visibility-change', () => { shadowsDirty = true; });
   tiles.addEventListener('load-error', ({ error }) => {
     console.warn(error);
@@ -205,6 +217,8 @@ let groundReady = false;
 let groundFailed = 0;
 createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms })
   .then(({ group, failed }) => {
+    // 建物で隠れる所を描かずに済むよう、地面は建物の後、空は最後に描く
+    group.children.forEach((mesh) => { mesh.renderOrder = 1; });
     scene.add(group);
     groundFailed = failed;
     shadowsDirty = true;
@@ -277,7 +291,7 @@ function updateStatus() {
   if ($('status').textContent !== text) $('status').textContent = text;
 }
 
-const SHADOW_INTERVAL = 500; // ms。飛んでいる間は建物の出入りが続くので、影の描き直しをまとめる
+const SHADOW_INTERVAL = 1500; // ms。飛んでいる間は建物の出入りが続くので、影の描き直しをまとめる
 let shadowTime = -Infinity;
 
 function renderFrame(now) {
