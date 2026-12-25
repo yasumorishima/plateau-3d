@@ -67,7 +67,7 @@ export function addWater(material, mask, uniforms) {
           // 水の色は、光の強さによらず waterColor が見えるようにする
           vec3 body = waterColor * (0.8 + 0.6 * dot(diffuseColor.rgb, vec3(0.33)));
           // 夜は、岸の街明かりが低い角度で映る
-          vec3 sky = skyColor(mirrored) + shoreGlow * exp(-mirrored.y * 7.0) * (0.6 + 0.8 * waterNoise(p / vec2(9.0, 9.0)));
+          vec3 sky = skyColor(mirrored) + shoreGlow * exp(-mirrored.y * 7.0) / (1.0 + distanceToEye / 700.0) * (0.6 + 0.8 * waterNoise(p / vec2(9.0, 9.0)));
           vec3 surface = mix(body, sky, clamp(fresnel, 0.0, 0.75));
           surface += waterSun * pow(max(dot(mirrored, sunDirection), 0.0), 180.0);
           outgoingLight = mix(outgoingLight, surface, water);

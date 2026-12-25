@@ -32,7 +32,7 @@ const $ = (id) => document.getElementById(id);
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
   ? { textures: { minSize: 256, maxSize: 1024, pixelsPerMeter: 2.5 }, cacheBytes: 0.5e9, pixelRatio: 1.5, shadowSize: 2048 }
-  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096 };
+  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 3.5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096 };
 
 function createRenderer() {
   try {
