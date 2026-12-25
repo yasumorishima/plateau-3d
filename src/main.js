@@ -14,6 +14,7 @@ import { createMeasure } from './measure.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
+import { addWindows, createNightUniforms } from './windows.js';
 
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
 const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
@@ -72,6 +73,8 @@ const skyUniforms = createSkyUniforms();
 const waterUniforms = { ...skyUniforms, ...createWaterUniforms() };
 scene.add(createSky(skyUniforms, 10000));
 
+const nightUniforms = createNightUniforms();
+
 let lookId;
 let shadowsDirty = false;
 
@@ -98,6 +101,9 @@ function setLook(id) {
   skyUniforms.skyGlowPower.value = look.sky.glowPower;
   waterUniforms.waterColor.value.set(look.water.color);
   waterUniforms.waterSun.value.set(look.sun.color).multiplyScalar(look.water.glint);
+  nightUniforms.windowLight.value = look.windows?.light ?? 0;
+  nightUniforms.streetGlow.value = look.windows?.street ?? 0;
+  waterUniforms.shoreGlow.value.set(look.water.shore ?? '#000');
   shadowsDirty = true;
 }
 setLook(Object.hasOwn(LOOKS, params.get('look') ?? '') ? params.get('look') : DEFAULT_LOOK);
@@ -154,6 +160,7 @@ let tilesFailed = 0;
 const tilesets = area.dataset_ids.map((id) => {
   const dataset = catalog.datasets.find((d) => d.id === id);
   if (!dataset) throw new Error(`データの一覧に ${id} がありません`);
+  const isBuilding = id.includes('_bldg_');
   const tiles = new TilesRenderer(dataset.url);
   tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false }));
   tiles.registerPlugin(new ShrinkTexturesPlugin(quality.textures));
@@ -173,8 +180,13 @@ const tilesets = area.dataset_ids.map((id) => {
       // 元の値は金属の反射つきで、映り込む景色が無いと黒く沈む
       mesh.material.metalness = 0;
       mesh.material.roughness = 1;
-      if (mesh.material.map) mesh.material.onBeforeCompile = brightenDarks;
-      else mesh.material.color.set('#cfc9be'); // 画像の無い建物
+      const hasMap = Boolean(mesh.material.map);
+      if (!hasMap) mesh.material.color.set('#cfc9be'); // 画像の無い建物
+      mesh.material.onBeforeCompile = (shader) => {
+        if (hasMap) brightenDarks(shader);
+        if (isBuilding) addWindows(shader, nightUniforms);
+      };
+      mesh.material.customProgramCacheKey = () => `${hasMap}/${isBuilding}`;
       mesh.castShadow = mesh.receiveShadow = true;
     });
   });
@@ -191,7 +203,7 @@ const HINT = isSmallDevice ? '1 本指で回転、2 本指で移動と拡大' : 
 
 let groundReady = false;
 let groundFailed = 0;
-createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms })
+createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms })
   .then(({ group, failed }) => {
     scene.add(group);
     groundFailed = failed;

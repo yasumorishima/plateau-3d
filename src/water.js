@@ -1,7 +1,7 @@
 import { Color, DataTexture, LinearFilter, RedFormat } from 'three';
 import { SKY_GLSL } from './sky.js';
 
-export const createWaterUniforms = () => ({ waterColor: { value: new Color() }, waterSun: { value: new Color() } });
+export const createWaterUniforms = () => ({ waterColor: { value: new Color() }, waterSun: { value: new Color() }, shoreGlow: { value: new Color() } });
 
 // 水面なら 255、陸なら 0 の絵
 export function createWaterMask(isWater, size) {
@@ -21,7 +21,9 @@ export function createWaterMask(isWater, size) {
 // 地面の材質に、水面の色・空の映り込み・太陽の照り返しを足す。
 // 写真の海は、つなぎ目や波の写り方がばらばらなので、薄く残すだけにする。
 export function addWater(material, mask, uniforms) {
+  const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader) => {
+    before.call(material, shader); // 水面で上書きするので、地面の処理を先に差し込む
     Object.assign(shader.uniforms, uniforms, { waterMask: { value: mask } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPosition;')
@@ -33,6 +35,7 @@ export function addWater(material, mask, uniforms) {
         uniform sampler2D waterMask;
         uniform vec3 waterColor;
         uniform vec3 waterSun;
+        uniform vec3 shoreGlow;
         varying vec3 vWaterPosition;
         float waterHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float waterNoise(vec2 p) {
@@ -63,7 +66,9 @@ export function addWater(material, mask, uniforms) {
           mirrored.y = abs(mirrored.y);
           // 水の色は、光の強さによらず waterColor が見えるようにする
           vec3 body = waterColor * (0.8 + 0.6 * dot(diffuseColor.rgb, vec3(0.33)));
-          vec3 surface = mix(body, skyColor(mirrored), clamp(fresnel, 0.0, 0.75));
+          // 夜は、岸の街明かりが低い角度で映る
+          vec3 sky = skyColor(mirrored) + shoreGlow * exp(-mirrored.y * 7.0) * (0.6 + 0.8 * waterNoise(p / vec2(9.0, 9.0)));
+          vec3 surface = mix(body, sky, clamp(fresnel, 0.0, 0.75));
           surface += waterSun * pow(max(dot(mirrored, sunDirection), 0.0), 180.0);
           outgoingLight = mix(outgoingLight, surface, water);
         }
