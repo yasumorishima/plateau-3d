@@ -48,7 +48,7 @@ export function createSky(uniforms, radius) {
       }`,
   });
   const sky = new Mesh(new SphereGeometry(radius, 32, 24), material);
-  sky.renderOrder = -1;
+  sky.renderOrder = 2;
   sky.frustumCulled = false;
   sky.onBeforeRender = (renderer, scene, camera) => {
     sky.position.setFromMatrixPosition(camera.matrixWorld);
