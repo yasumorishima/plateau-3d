@@ -154,7 +154,8 @@ function setView(view) {
 }
 
 // 建物の写真は日陰が黒くつぶれているので、白い所を変えずに暗い所だけ起こす
-const BRIGHTEN_DARKS = 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.78));';
+// （街によって写真の暗さが違う。1 より小さいほど明るい）
+const BRIGHTEN_DARKS = `diffuseColor.rgb = pow(diffuseColor.rgb, vec3(${(area.photo_gamma ?? 0.78).toFixed(2)}));`;
 
 // 木の緑（頂点の色）は鮮やかすぎて浮くので、灰色に寄せて少し暗くする
 function calmGreens(shader) {

@@ -1,0 +1,39 @@
+{
+  "title": "京都・京都駅と東山",
+  "name": "京都駅・東山",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "26106_bldg_lod2", "26105_bldg_lod2", "26107_bldg_lod2", "26104_bldg_lod2",
+    "26100_brid_lod3", "26100_veg_SolitaryVegetationObject_lod3", "26100_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 34.99, "lon": 135.768 },
+  "geoid_height": 37.47,
+  "tile_error": 32,
+  "texture_detail": 0.45,
+  "photo_gamma": 0.6,
+  "floodlit": [{ "name": "京都タワー", "center": [135.75926, 34.98752], "radius": 12 }],
+  "credit": {
+    "text": "3D都市モデル（Project PLATEAU）京都市（2025年度）（国土交通省）",
+    "url": "https://www.geospatial.jp/ckan/dataset/plateau-26100-kyoto-shi-2025"
+  },
+  "flight": {
+    "speed": 55,
+    "focus": [135.769, 34.9915, 50],
+    "points": [
+      [135.7575, 34.982, 190, 1],
+      [135.751, 34.987, 190, 1],
+      [135.753, 34.994, 180, 1],
+      [135.761, 35.0, 170, 1],
+      [135.77, 35.0035, 180, 1],
+      [135.778, 35.002, 210, 1],
+      [135.78, 34.996, 250, 0.9],
+      [135.777, 34.988, 240, 0.9],
+      [135.768, 34.982, 200, 1]
+    ]
+  },
+  "views": [
+    { "name": "京都駅の南から", "camera": [135.7575, 34.9785, 200], "target": [135.76, 34.989, 50] },
+    { "name": "鴨川の上から", "camera": [135.77, 34.999, 190], "target": [135.785, 34.9945, 100] },
+    { "name": "真上に近い全体", "camera": [135.769, 34.977, 1350], "target": [135.7685, 34.9905, 30] }
+  ]
+}
