@@ -338,7 +338,8 @@ function updateStatus() {
   if ($('status').textContent !== text) $('status').textContent = text;
 }
 
-const SHADOW_INTERVAL = 1500; // ms。飛んでいる間は建物の出入りが続くので、影の描き直しをまとめる
+// ms。建物の出入りが続く間は、影の描き直しをまとめる。1 回が重いので、飛んでいる間は長めに空けて引っかかりを減らす
+const SHADOW_INTERVAL = { still: 1500, flying: 4000 };
 let shadowTime = -Infinity;
 
 // 画面が動いていない間は、描く回数を減らす。描画が軽くなるぶん、建物の解凍（1 コマごとに少しずつ進む）が早く終わる
@@ -364,7 +365,7 @@ function renderFrame(now) {
   }
   drawnLastFrame = false;
   if (isStill(now)) return;
-  if (shadowsDirty && now - shadowTime > SHADOW_INTERVAL) {
+  if (shadowsDirty && now - shadowTime > (flight?.active ? SHADOW_INTERVAL.flying : SHADOW_INTERVAL.still)) {
     renderer.shadowMap.needsUpdate = true;
     shadowsDirty = false;
     shadowTime = now;
