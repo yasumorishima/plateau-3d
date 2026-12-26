@@ -1,0 +1,42 @@
+{
+  "title": "東京・浅草とスカイツリー",
+  "name": "浅草",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "13106_bldg_lod2", "13107_bldg_lod2", "13107_brid_lod2",
+    "13106_veg_SolitaryVegetationObject_lod2", "13106_veg_PlantCover_lod2"
+  ],
+  "origin": { "lat": 35.712, "lon": 139.803 },
+  "geoid_height": 36.87,
+  "tile_error": 32,
+  "floodlit": [{ "name": "東京スカイツリー", "center": [139.8107, 35.71006], "radius": 45 }],
+  "credit": [
+    {
+      "text": "3D都市モデル（Project PLATEAU）台東区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13106-taito-ku-2025"
+    },
+    {
+      "text": "墨田区（2025年度）（国土交通省）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13107-sumida-ku-2025"
+    }
+  ],
+  "flight": {
+    "speed": 55,
+    "focus": [139.808, 35.711, 200],
+    "points": [
+      [139.8146, 35.7115, 260, 1],
+      [139.8112, 35.7182, 260, 1],
+      [139.803, 35.721, 260, 1],
+      [139.7948, 35.7182, 260, 1],
+      [139.7914, 35.7115, 260, 1],
+      [139.7948, 35.7048, 260, 1],
+      [139.803, 35.702, 260, 1],
+      [139.8112, 35.7048, 260, 1]
+    ]
+  },
+  "views": [
+    { "name": "浅草寺側から", "camera": [139.7905, 35.7165, 260], "target": [139.809, 35.71, 200] },
+    { "name": "隅田川の下流から", "camera": [139.793, 35.7, 250], "target": [139.808, 35.712, 190] },
+    { "name": "真上に近い全体", "camera": [139.803, 35.699, 1300], "target": [139.803, 35.7115, 0] }
+  ]
+}
