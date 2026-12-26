@@ -40,13 +40,58 @@ async function loadDem(x, y) {
     const noValue = new Uint8Array(heights.length);
     for (let i = 0; i < heights.length; i++) {
       const v = data[i * n] * 65536 + data[i * n + 1] * 256 + data[i * n + 2];
-      // 2^23 は「値なし」（ここでは水面）。0 m として扱う
+      // 2^23 は「値なし」（ここでは水面）。海は 0 m、内陸の川や池は fillInland で岸の高さにする
       noValue[i] = v === 2 ** 23;
       heights[i] = noValue[i] ? 0 : (v < 2 ** 23 ? v : v - 2 ** 24) * 0.01;
     }
+    fillInland(heights, noValue);
     return { heights, isWater: (i) => noValue[i] === 1 };
   }
   return { heights: null, isWater: () => true };
+}
+
+// つながった「値なし」の周りがどこも高いとき（内陸の川や池）は、いちばん近い岸の高さで埋める。
+// 0 m のままだと、街の中に深い穴ができる
+const INLAND = 5; // m。岸の最低がこれより低い所は、海や海に近い川とみなして 0 m のままにする
+function fillInland(heights, noValue) {
+  const seen = new Uint8Array(heights.length);
+  const neighbors = (i) => {
+    const x = i % DEM_SIZE, list = [];
+    if (x > 0) list.push(i - 1);
+    if (x < DEM_SIZE - 1) list.push(i + 1);
+    if (i >= DEM_SIZE) list.push(i - DEM_SIZE);
+    if (i < heights.length - DEM_SIZE) list.push(i + DEM_SIZE);
+    return list;
+  };
+  for (let start = 0; start < heights.length; start++) {
+    if (!noValue[start] || seen[start]) continue;
+    seen[start] = 1;
+    const cells = [start];
+    const bank = new Set();
+    let lowest = Infinity;
+    for (let k = 0; k < cells.length; k++) {
+      for (const n of neighbors(cells[k])) {
+        if (!noValue[n]) {
+          bank.add(n);
+          lowest = Math.min(lowest, heights[n]);
+        } else if (!seen[n]) {
+          seen[n] = 1;
+          cells.push(n);
+        }
+      }
+    }
+    if (!bank.size || lowest < INLAND) continue;
+    const rest = new Set(cells);
+    const queue = [...bank];
+    for (let k = 0; k < queue.length; k++) {
+      for (const n of neighbors(queue[k])) {
+        if (rest.delete(n)) {
+          heights[n] = heights[queue[k]];
+          queue.push(n);
+        }
+      }
+    }
+  }
 }
 
 async function loadPhoto(x, y, zoom) {
