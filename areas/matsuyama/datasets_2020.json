@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 38201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "38201_bldg_lod1",
+      "name": "建築物モデル（松山市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 176318910,
+      "url": "https://assets.cms.plateau.reearth.io/assets/25/f75835-7b20-400a-8af9-fb54403e907b/38201_matsuyama-shi_city_2020_citygml_7_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "38201_bldg_lod2",
+      "name": "建築物モデル（松山市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 324864600,
+      "url": "https://assets.cms.plateau.reearth.io/assets/2a/95b8c4-d747-4f3d-88f4-d33d57157657/38201_matsuyama-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "38201_bldg_lod2_no_texture",
+      "name": "建築物モデル（松山市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 221173220,
+      "url": "https://assets.cms.plateau.reearth.io/assets/4c/21d834-aaaa-44d3-999b-0f11ec13063d/38201_matsuyama-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

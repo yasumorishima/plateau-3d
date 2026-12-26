@@ -274,7 +274,8 @@ labelLook();
 $('views').append(lookButton);
 
 // ほかの場所へ。時間帯はそのまま引き継ぐ
-const areaIds = Object.keys(scenes).map((path) => path.match(/areas\/(.+)\/scenes\/(.+)\.json$/).slice(1).join('/'));
+const areaIds = Object.keys(scenes).map((path) => path.match(/areas\/(.+)\/scenes\/(.+)\.json$/).slice(1).join('/'))
+  .sort((a, b) => scenes[scenePath(b)].origin.lat - scenes[scenePath(a)].origin.lat); // 北から南へ
 if (areaIds.length > 1) {
   const place = document.createElement('select');
   place.id = 'place';
