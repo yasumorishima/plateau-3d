@@ -8,6 +8,7 @@
   ],
   "origin": { "lat": 35.712, "lon": 139.803 },
   "geoid_height": 36.87,
+  "texture_detail": 0.6,
   "tile_error": 32,
   "floodlit": [{ "name": "東京スカイツリー", "center": [139.8107, 35.71006], "radius": 45 }],
   "credit": [
