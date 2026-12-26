@@ -216,7 +216,8 @@ export async function createGround({ origin, ground_balance: balance = [1, 1, 1]
     material.color.setRGB(...balance.map((gain) => gain ** 2.2)); // 写真の値への倍率を、計算に使う明るさへの倍率に直す
     material.onBeforeCompile = (shader) => addStreetGlow(shader, nightUniforms);
     const isWater = dem.get(`${x}/${y}`)?.isWater;
-    if (isWater) addWater(material, createWaterMask(isWater, DEM_SIZE), waterUniforms);
+    const waterMask = isWater && createWaterMask(isWater, DEM_SIZE);
+    if (waterMask) addWater(material, waterMask, waterUniforms);
     const mesh = new Mesh(buildGeometry(x, y, heightAt, toLocal), material);
     mesh.receiveShadow = true;
     group.add(mesh);

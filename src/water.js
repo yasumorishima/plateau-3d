@@ -3,13 +3,33 @@ import { SKY_GLSL } from './sky.js';
 
 export const createWaterUniforms = () => ({ waterColor: { value: new Color() }, waterSun: { value: new Color() }, shoreGlow: { value: new Color() } });
 
-// 水面なら 255、陸なら 0 の絵
+// 水面なら 255、陸なら 0 の絵。岸の階段状のぎざぎざが目立たないよう、まわりとならしておく。水面が無ければ null。
+// ならすのは、自分と、まわりの 4 か所（1 マスと半マスずれた所。半マスは両どなりの平均）
+const BLUR = [[0, 0], [0, 0], [1, 0], [1, 1], [-1, 1], [0, 1], [-1, -1], [-1, 0], [0, -1], [1, -1]];
 export function createWaterMask(isWater, size) {
+  const wide = size + 2; // 縁の外も読めるよう、1 マスずつ広げておく
+  const sharp = new Uint8Array(wide * wide);
+  let any = false;
+  for (let y = 0; y < wide; y++) {
+    const row = Math.min(Math.max(y - 1, 0), size - 1);
+    for (let x = 0; x < wide; x++) {
+      const column = Math.min(Math.max(x - 1, 0), size - 1);
+      // 写真（CanvasTexture）と同じ向きになるよう、上下を入れかえる
+      if (!isWater((size - 1 - row) * size + column)) continue;
+      any = true;
+      sharp[y * wide + x] = 1;
+    }
+  }
+  if (!any) return null;
+
+  const [a, b, c, d, e, f, g, h, i, j] = BLUR.map(([dx, dy]) => dy * wide + dx);
   const data = new Uint8Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      // 写真（CanvasTexture）と同じ向きになるよう、上下を入れかえる
-      data[(size - 1 - y) * size + x] = isWater(y * size + x) ? 255 : 0;
+      const k = (y + 1) * wide + x + 1;
+      const sum = sharp[k + a] + sharp[k + b] + sharp[k + c] + sharp[k + d] + sharp[k + e]
+        + sharp[k + f] + sharp[k + g] + sharp[k + h] + sharp[k + i] + sharp[k + j];
+      data[y * size + x] = sum * 25.5;
     }
   }
   const texture = new DataTexture(data, size, size, RedFormat);
@@ -45,12 +65,7 @@ export function addWater(material, mask, uniforms) {
             mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x), f.y);
         }`)
       .replace('#include <opaque_fragment>', /* glsl */`
-        // まわりとならして、岸の階段状のぎざぎざを目立たなくする
-        vec2 texel = 1.0 / vec2(textureSize(waterMask, 0));
-        float water = 0.2 * (texture2D(waterMask, vMapUv).r
-          + texture2D(waterMask, vMapUv + texel * vec2(1.0, 0.5)).r + texture2D(waterMask, vMapUv + texel * vec2(-0.5, 1.0)).r
-          + texture2D(waterMask, vMapUv + texel * vec2(-1.0, -0.5)).r + texture2D(waterMask, vMapUv + texel * vec2(0.5, -1.0)).r);
-        water = smoothstep(0.4, 0.6, water);
+        float water = smoothstep(0.4, 0.6, texture2D(waterMask, vMapUv).r);
         if (water > 0.0) {
           vec3 toEye = cameraPosition - vWaterPosition;
           float distanceToEye = length(toEye);

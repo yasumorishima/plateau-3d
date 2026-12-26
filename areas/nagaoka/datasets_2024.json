@@ -1,0 +1,98 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 15202, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "15202_bldg_lod1",
+      "name": "建築物モデル（長岡市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 153647970,
+      "url": "https://assets.cms.plateau.reearth.io/assets/70/534272-a0d5-4f49-b0be-482a5e27d710/15202_nagaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "15202_bldg_lod1_no_texture",
+      "name": "建築物モデル（長岡市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": false,
+      "file_size": 95091170,
+      "url": "https://assets.cms.plateau.reearth.io/assets/d6/2cf2a3-0634-47f1-8e5c-de0f0a88b229/15202_nagaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod1_no_texture/tileset.json"
+    },
+    {
+      "id": "15202_bldg_lod2",
+      "name": "建築物モデル（長岡市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 170120620,
+      "url": "https://assets.cms.plateau.reearth.io/assets/98/4ab0a8-976f-45e8-92de-917fbe9a9058/15202_nagaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "15202_bldg_lod2_no_texture",
+      "name": "建築物モデル（長岡市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 95607384,
+      "url": "https://assets.cms.plateau.reearth.io/assets/98/c9c4e7-4546-4294-869b-934b4edea699/15202_nagaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    },
+    {
+      "id": "15202_brid_lod2",
+      "name": "橋梁モデル（長岡市）",
+      "type": "橋梁モデル",
+      "type_en": "brid",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 37703,
+      "url": "https://assets.cms.plateau.reearth.io/assets/79/df5187-2d32-4124-934e-942dcb95f995/15202_nagaoka-shi_city_2024_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "15202_veg_PlantCover_lod2",
+      "name": "植生モデル 植被（長岡市）",
+      "type": "植生モデル",
+      "type_en": "veg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 20441704,
+      "url": "https://assets.cms.plateau.reearth.io/assets/57/deedf3-1a11-46dd-aa7b-8610219c619c/15202_nagaoka-shi_city_2024_citygml_1_op_veg_PlantCover_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "15202_veg_SolitaryVegetationObject_lod3",
+      "name": "植生モデル 単独木（長岡市）",
+      "type": "植生モデル",
+      "type_en": "veg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "3",
+      "texture": true,
+      "file_size": 190995,
+      "url": "https://assets.cms.plateau.reearth.io/assets/e9/c470e5-4ded-4cce-a3fb-307a31fea95e/15202_nagaoka-shi_city_2024_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+    }
+  ]
+}

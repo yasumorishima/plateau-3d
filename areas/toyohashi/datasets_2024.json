@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 23201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "23201_bldg_lod1",
+      "name": "建築物モデル（豊橋市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 114864960,
+      "url": "https://assets.cms.plateau.reearth.io/assets/ab/4a7e2c-6565-46e0-a515-f8967267f87b/23201_toyohashi-shi_city_2024_citygml_2_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "23201_bldg_lod2",
+      "name": "建築物モデル（豊橋市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 163506180,
+      "url": "https://assets.cms.plateau.reearth.io/assets/d0/913540-3985-48d1-9c38-814ca0e85e88/23201_toyohashi-shi_city_2024_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "23201_bldg_lod2_no_texture",
+      "name": "建築物モデル（豊橋市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 115295210,
+      "url": "https://assets.cms.plateau.reearth.io/assets/0e/267a00-1a3a-4886-ac6d-a52f2092f722/23201_toyohashi-shi_city_2024_citygml_2_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

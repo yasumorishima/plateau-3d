@@ -1,0 +1,37 @@
+{
+  "title": "長岡・長岡駅と信濃川",
+  "name": "長岡",
+  "datasets_file": "datasets_2024.json",
+  "dataset_ids": [
+    "15202_bldg_lod2", "15202_brid_lod2", "15202_veg_PlantCover_lod2",
+    "15202_veg_SolitaryVegetationObject_lod3"
+  ],
+  "origin": { "lat": 37.447, "lon": 138.85 },
+  "geoid_height": 39.76,
+  "photo_gamma": 0.65,
+  "ground_balance": [0.95, 1, 1],
+  "tile_error": 32,
+  "credit": {
+    "text": "3D都市モデル（Project PLATEAU）長岡市（2024年度）（国土交通省）",
+    "url": "https://www.geospatial.jp/ckan/dataset/plateau-15202-nagaoka-shi-2024"
+  },
+  "flight": {
+    "speed": 55,
+    "focus": [138.8505, 37.447, 40],
+    "points": [
+      [138.8601, 37.447, 215, 1],
+      [138.8573, 37.4524, 215, 1],
+      [138.8505, 37.4547, 215, 1],
+      [138.8437, 37.4524, 215, 1],
+      [138.8409, 37.447, 215, 1],
+      [138.8437, 37.4416, 215, 1],
+      [138.8505, 37.4393, 215, 1],
+      [138.8573, 37.4416, 215, 1]
+    ]
+  },
+  "views": [
+    { "name": "長岡駅の東から", "camera": [138.862, 37.443, 210], "target": [138.8495, 37.4475, 35] },
+    { "name": "信濃川の側から", "camera": [138.839, 37.45, 220], "target": [138.851, 37.4465, 35] },
+    { "name": "真上に近い全体", "camera": [138.8505, 37.4345, 1300], "target": [138.8505, 37.447, 0] }
+  ]
+}

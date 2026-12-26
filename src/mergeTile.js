@@ -46,7 +46,7 @@ function mergeParts(parts, map, photoColor, plainColor) {
   const normal = new Int8Array(vertices * 4);
   const color = new Uint16Array(vertices * 4);
   const uv = map && new Float32Array(vertices * 2);
-  const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  const index = new Uint32Array(indices);
 
   const point = new Vector3(), facing = new Vector3(), turn = new Matrix3();
   let v = 0, i = 0;
@@ -78,13 +78,51 @@ function mergeParts(parts, map, photoColor, plainColor) {
     i += total;
   }
 
+  const kept = shareCorners([position, normal, color, uv], index, vertices);
   const merged = new BufferGeometry();
-  merged.setAttribute('position', new BufferAttribute(position, 3));
-  merged.setAttribute('normal', new BufferAttribute(normal, 4, true));
-  merged.setAttribute('color', new BufferAttribute(color, 4, true));
-  if (uv) merged.setAttribute('uv', new BufferAttribute(uv, 2));
-  merged.setIndex(new BufferAttribute(index, 1));
+  // slice は、使わなくなった後ろの部分を手放すため
+  merged.setAttribute('position', new BufferAttribute(position.slice(0, kept * 3), 3));
+  merged.setAttribute('normal', new BufferAttribute(normal.slice(0, kept * 4), 4, true));
+  merged.setAttribute('color', new BufferAttribute(color.slice(0, kept * 4), 4, true));
+  if (uv) merged.setAttribute('uv', new BufferAttribute(uv.slice(0, kept * 2), 2));
+  merged.setIndex(new BufferAttribute(kept > 65535 ? index : new Uint16Array(index), 1));
   return merged;
+}
+
+// 元のデータは、隣り合う三角形が角の点を共有せず、同じ点を何度も持っている。
+// 位置・向き・色・写真の座標がすべて同じ点を 1 つにして、点の計算とメモリを減らす（見た目は変わらない）。
+// 配列は前に詰めて書き換える。戻り値は、残った点の数
+function shareCorners([position, normal, color, uv], index, vertices) {
+  const p = new Uint32Array(position.buffer), n = new Uint32Array(normal.buffer), c = new Uint32Array(color.buffer);
+  const t = uv ? new Uint32Array(uv.buffer) : new Uint32Array(vertices * 2);
+  const mask = 2 ** Math.ceil(Math.log2(Math.max(vertices, 1) * 2)) - 1;
+  const table = new Int32Array(mask + 1).fill(-1); // 残した点の番号
+  const renamed = new Uint32Array(vertices);
+  let kept = 0;
+  for (let v = 0; v < vertices; v++) {
+    const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2], facing = n[v];
+    const c0 = c[v * 2], c1 = c[v * 2 + 1], t0 = t[v * 2], t1 = t[v * 2 + 1];
+    let hash = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca6b) ^ Math.imul(z, 0xc2b2ae35)
+      ^ Math.imul(facing, 0x27d4eb2f) ^ Math.imul(t0, 0x165667b1) ^ Math.imul(t1, 0xd3a2646d);
+    hash = Math.imul(hash ^ (hash >>> 15), 0x2c1b3c6d);
+    let slot = (hash ^ (hash >>> 13)) & mask;
+    let same = table[slot];
+    while (same >= 0 && !(p[same * 3] === x && p[same * 3 + 1] === y && p[same * 3 + 2] === z && n[same] === facing
+      && c[same * 2] === c0 && c[same * 2 + 1] === c1 && t[same * 2] === t0 && t[same * 2 + 1] === t1)) {
+      slot = (slot + 1) & mask;
+      same = table[slot];
+    }
+    if (same < 0) {
+      same = table[slot] = kept++;
+      p[same * 3] = x; p[same * 3 + 1] = y; p[same * 3 + 2] = z;
+      n[same] = facing;
+      c[same * 2] = c0; c[same * 2 + 1] = c1;
+      t[same * 2] = t0; t[same * 2 + 1] = t1;
+    }
+    renamed[v] = same;
+  }
+  for (let i = 0; i < index.length; i++) index[i] = renamed[index[i]];
+  return kept;
 }
 
 // 写真の無い面では写真を読まない。adjust は、写真を読んだ後の色の直し
