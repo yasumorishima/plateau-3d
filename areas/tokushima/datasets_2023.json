@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 36201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "36201_bldg_lod1",
+      "name": "建築物モデル（徳島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 97432370,
+      "url": "https://assets.cms.plateau.reearth.io/assets/7e/9aa38f-6b41-4e56-bd52-1ba727fd81f6/36201_tokushima-shi_city_2023_citygml_2_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "36201_bldg_lod2",
+      "name": "建築物モデル（徳島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 127923220,
+      "url": "https://assets.cms.plateau.reearth.io/assets/38/7256b1-e34d-40c3-992f-a2b98c1a80c8/36201_tokushima-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "36201_bldg_lod2_no_texture",
+      "name": "建築物モデル（徳島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 98565230,
+      "url": "https://assets.cms.plateau.reearth.io/assets/b2/8844ca-69b2-43d6-9098-9aeb561adbde/36201_tokushima-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

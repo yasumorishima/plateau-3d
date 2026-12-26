@@ -10,6 +10,7 @@ import { addStreetGlow } from './windows.js';
 const GSI = 'https://cyberjapandata.gsi.go.jp/xyz';
 const DEM_ZOOM = 15;
 const DEM_SIZE = 256;
+const DEM_CELL = 4; // 1 マスのおよその大きさ m
 const SEGMENTS = 64;
 const RADIUS = 4; // 中心から何タイル先まで置くか（1 タイルは約 1 km）
 const photoZoom = (ring) => (ring <= 1 ? 17 : ring === 2 ? 16 : 15);
@@ -44,7 +45,7 @@ async function loadDem(x, y) {
       noValue[i] = v === 2 ** 23;
       heights[i] = noValue[i] ? 0 : (v < 2 ** 23 ? v : v - 2 ** 24) * 0.01;
     }
-    fillInland(heights, noValue);
+    if (fillInland(heights, noValue)) await fillMountain(heights, noValue, x, y);
     return { heights, isWater: (i) => noValue[i] === 1 };
   }
   return { heights: null, isWater: () => true };
@@ -53,7 +54,11 @@ async function loadDem(x, y) {
 // つながった「値なし」の周りがどこも高いとき（内陸の川や池）は、いちばん近い岸の高さで埋める。
 // 0 m のままだと、街の中に深い穴ができる
 const INLAND = 5; // m。岸の最低がこれより低い所は、海や海に近い川とみなして 0 m のままにする
+// 岸の高低差が水面ではありえないほど大きい所は、山の中の測り残しなので陸に戻す（noValue を 2 にする）。
+// 戻り値は、陸に戻した所があるか
+const MOUNTAIN = { rise: 40, slope: 0.08 }; // 岸の高低差 m と、広がりに対する傾き（城の堀は 15 m ほど、谷川は傾きが小さい）
 function fillInland(heights, noValue) {
+  let mountain = false;
   const seen = new Uint8Array(heights.length);
   const neighbors = (i) => {
     const x = i % DEM_SIZE, list = [];
@@ -68,12 +73,13 @@ function fillInland(heights, noValue) {
     seen[start] = 1;
     const cells = [start];
     const bank = new Set();
-    let lowest = Infinity;
+    let lowest = Infinity, highest = -Infinity;
     for (let k = 0; k < cells.length; k++) {
       for (const n of neighbors(cells[k])) {
         if (!noValue[n]) {
           bank.add(n);
           lowest = Math.min(lowest, heights[n]);
+          highest = Math.max(highest, heights[n]);
         } else if (!seen[n]) {
           seen[n] = 1;
           cells.push(n);
@@ -91,6 +97,37 @@ function fillInland(heights, noValue) {
         }
       }
     }
+    const xs = extent(cells, (i) => i % DEM_SIZE), ys = extent(cells, (i) => Math.floor(i / DEM_SIZE));
+    const rise = highest - lowest;
+    if (rise > MOUNTAIN.rise && rise / (Math.max(xs, ys, 1) * DEM_CELL) > MOUNTAIN.slope) {
+      for (const i of cells) noValue[i] = 2;
+      mountain = true;
+    }
+  }
+  return mountain;
+}
+
+function extent(cells, value) {
+  let min = Infinity, max = -Infinity;
+  for (const i of cells) {
+    min = Math.min(min, value(i));
+    max = Math.max(max, value(i));
+  }
+  return max - min;
+}
+
+// 山の中の測り残しを、欠けの無い 10 m メッシュの標高で埋める。取れなければ岸の高さのままにする
+async function fillMountain(heights, noValue, x, y) {
+  const res = await load(`${GSI}/dem_png/${DEM_ZOOM - 1}/${x >> 1}/${y >> 1}.png`).catch(() => null);
+  if (!res) return;
+  const { data, channels: n } = await decodePng(await res.arrayBuffer());
+  const half = DEM_SIZE / 2;
+  for (let i = 0; i < heights.length; i++) {
+    if (noValue[i] !== 2) continue;
+    const cx = (x & 1) * half + ((i % DEM_SIZE) >> 1), cy = (y & 1) * half + (Math.floor(i / DEM_SIZE) >> 1);
+    const k = (cy * DEM_SIZE + cx) * n;
+    const v = data[k] * 65536 + data[k + 1] * 256 + data[k + 2];
+    if (v < 2 ** 23) heights[i] = v * 0.01;
   }
 }
 
@@ -138,7 +175,7 @@ function buildGeometry(x, y, heightAt, toLocal) {
 }
 
 // 戻り値の failed は、読み込みに失敗したタイルの数（提供範囲の外は数えない）
-export async function createGround({ origin }, toLocal, { anisotropy, waterUniforms, nightUniforms, trees }) {
+export async function createGround({ origin, ground_balance: balance = [1, 1, 1] }, toLocal, { anisotropy, waterUniforms, nightUniforms, trees }) {
   const cx = Math.floor(lonToX(origin.lon, DEM_ZOOM));
   const cy = Math.floor(latToY(origin.lat, DEM_ZOOM));
   const tiles = [];
@@ -176,6 +213,7 @@ export async function createGround({ origin }, toLocal, { anisotropy, waterUnifo
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = anisotropy;
     const material = new MeshLambertMaterial({ map });
+    material.color.setRGB(...balance.map((gain) => gain ** 2.2)); // 写真の値への倍率を、計算に使う明るさへの倍率に直す
     material.onBeforeCompile = (shader) => addStreetGlow(shader, nightUniforms);
     const isWater = dem.get(`${x}/${y}`)?.isWater;
     if (isWater) addWater(material, createWaterMask(isWater, DEM_SIZE), waterUniforms);

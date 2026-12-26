@@ -1,0 +1,36 @@
+{
+  "title": "甲府・甲府城と甲府駅",
+  "name": "甲府",
+  "datasets_file": "datasets_2023.json",
+  "dataset_ids": [
+    "19201_bldg_lod2", "19201_veg_SolitaryVegetationObject_lod3", "19201_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 35.664, "lon": 138.569 },
+  "geoid_height": 42.71,
+  "ground_balance": [0.84, 0.82, 0.79],
+  "tile_error": 32,
+  "ground_height": 272,
+  "credit": {
+    "text": "3D都市モデル（Project PLATEAU）甲府市（2023年度）（国土交通省）",
+    "url": "https://www.geospatial.jp/ckan/dataset/plateau-19201-kofu-shi-2023"
+  },
+  "flight": {
+    "speed": 55,
+    "focus": [138.57, 35.665, 295],
+    "points": [
+      [138.5783, 35.6645, 450, 1],
+      [138.5758, 35.6696, 450, 1],
+      [138.5695, 35.6717, 450, 1],
+      [138.5632, 35.6696, 450, 1],
+      [138.5607, 35.6645, 450, 1],
+      [138.5632, 35.6594, 450, 1],
+      [138.5695, 35.6573, 450, 1],
+      [138.5758, 35.6594, 450, 1]
+    ]
+  },
+  "views": [
+    { "name": "甲府城の南から", "camera": [138.571, 35.656, 430], "target": [138.57, 35.6665, 290] },
+    { "name": "甲府駅の北から", "camera": [138.565, 35.674, 440], "target": [138.57, 35.664, 285] },
+    { "name": "真上に近い全体", "camera": [138.5695, 35.6515, 1572], "target": [138.5695, 35.664, 272] }
+  ]
+}

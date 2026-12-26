@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 09201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "09201_bldg_lod1",
+      "name": "建築物モデル（宇都宮市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 155478620,
+      "url": "https://assets.cms.plateau.reearth.io/assets/31/ab1f43-9725-4679-b215-45493c67c241/09201_utsunomiya-shi_city_2023_citygml_2_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "09201_bldg_lod2",
+      "name": "建築物モデル（宇都宮市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 198364100,
+      "url": "https://assets.cms.plateau.reearth.io/assets/a9/d11fa4-af62-44ba-a221-c60761e5c884/09201_utsunomiya-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "09201_bldg_lod2_no_texture",
+      "name": "建築物モデル（宇都宮市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 156754910,
+      "url": "https://assets.cms.plateau.reearth.io/assets/37/26f560-ce23-4faf-9ce9-4d185946bc98/09201_utsunomiya-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

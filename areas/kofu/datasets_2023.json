@@ -1,0 +1,98 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 19201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "19201_bldg_lod1",
+      "name": "建築物モデル（甲府市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 69575150,
+      "url": "https://assets.cms.plateau.reearth.io/assets/74/ef427d-f48f-460f-9163-aebcc948a242/19201_kofu-shi_city_2023_citygml_2_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "19201_bldg_lod2",
+      "name": "建築物モデル（甲府市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 101759900,
+      "url": "https://assets.cms.plateau.reearth.io/assets/a7/9a1496-bf6f-4f13-8e1c-43b6c6e88c6f/19201_kofu-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "19201_bldg_lod2_no_texture",
+      "name": "建築物モデル（甲府市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 72284510,
+      "url": "https://assets.cms.plateau.reearth.io/assets/f2/032d31-0149-4642-9f0f-a851c0a2ad82/19201_kofu-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    },
+    {
+      "id": "19201_bldg_lod3",
+      "name": "建築物モデル（甲府市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "3",
+      "texture": true,
+      "file_size": 202695870,
+      "url": "https://assets.cms.plateau.reearth.io/assets/9d/c41f21-00b4-4aa3-ad1c-b0e5fb69e625/19201_kofu-shi_city_2023_citygml_2_op_bldg_3dtiles_lod3/tileset.json"
+    },
+    {
+      "id": "19201_bldg_lod3_no_texture",
+      "name": "建築物モデル（甲府市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "3",
+      "texture": false,
+      "file_size": 164079040,
+      "url": "https://assets.cms.plateau.reearth.io/assets/93/da6a89-0674-4fdf-874a-02abc88f8310/19201_kofu-shi_city_2023_citygml_2_op_bldg_3dtiles_lod3_no_texture/tileset.json"
+    },
+    {
+      "id": "19201_veg_PlantCover_lod3",
+      "name": "植生モデル 植被（甲府市）",
+      "type": "植生モデル",
+      "type_en": "veg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "3",
+      "texture": true,
+      "file_size": 81535,
+      "url": "https://assets.cms.plateau.reearth.io/assets/26/e2e182-f9e5-4637-b5e1-19472d1bcebe/19201_kofu-shi_city_2023_citygml_2_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+    },
+    {
+      "id": "19201_veg_SolitaryVegetationObject_lod3",
+      "name": "植生モデル 単独木（甲府市）",
+      "type": "植生モデル",
+      "type_en": "veg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "3",
+      "texture": true,
+      "file_size": 416679,
+      "url": "https://assets.cms.plateau.reearth.io/assets/27/be7e1d-c620-4122-93b5-b6d76b0b8736/19201_kofu-shi_city_2023_citygml_2_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+    }
+  ]
+}
