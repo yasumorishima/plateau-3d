@@ -34,8 +34,8 @@ const $ = (id) => document.getElementById(id);
 // スマホなどは、画像・影・画面の細かさを抑えて軽くする
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
-  ? { textures: { minSize: 256, maxSize: 1024, pixelsPerMeter: 2 }, cacheBytes: 0.5e9, pixelRatio: 1.5, shadowSize: 2048, treeDensity: 0.3 }
-  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 3.5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096, treeDensity: 0.55 };
+  ? { textures: { minSize: 256, maxSize: 2048, pixelsPerMeter: 3.2 }, cacheBytes: 0.5e9, pixelRatio: 1.5, shadowSize: 2048, treeDensity: 0.3 }
+  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096, treeDensity: 0.55 };
 
 function createRenderer() {
   try {

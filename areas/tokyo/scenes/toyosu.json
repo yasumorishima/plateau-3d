@@ -1,0 +1,41 @@
+{
+  "title": "東京・豊洲と東京湾岸",
+  "name": "豊洲",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "13108_bldg_lod2", "13102_bldg_lod2", "13108_brid_lod2",
+    "13108_veg_SolitaryVegetationObject_lod2", "13108_veg_PlantCover_lod2"
+  ],
+  "origin": { "lat": 35.653, "lon": 139.794 },
+  "geoid_height": 36.47,
+  "tile_error": 32,
+  "credit": [
+    {
+      "text": "3D都市モデル（Project PLATEAU）江東区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13108-koto-ku-2025"
+    },
+    {
+      "text": "中央区（2025年度）（国土交通省）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13102-chuo-ku-2025"
+    }
+  ],
+  "flight": {
+    "speed": 55,
+    "focus": [139.793, 35.654, 70],
+    "points": [
+      [139.8046, 35.653, 270, 1],
+      [139.8013, 35.6594, 270, 1],
+      [139.7935, 35.662, 270, 1],
+      [139.7857, 35.6594, 270, 1],
+      [139.7824, 35.653, 270, 1],
+      [139.7857, 35.6466, 270, 1],
+      [139.7935, 35.644, 270, 1],
+      [139.8013, 35.6466, 270, 1]
+    ]
+  },
+  "views": [
+    { "name": "晴海運河の上から", "camera": [139.788, 35.645, 240], "target": [139.795, 35.655, 60] },
+    { "name": "レインボーブリッジ側から", "camera": [139.777, 35.644, 280], "target": [139.793, 35.654, 60] },
+    { "name": "真上に近い全体", "camera": [139.7935, 35.6405, 1300], "target": [139.7935, 35.653, 0] }
+  ]
+}

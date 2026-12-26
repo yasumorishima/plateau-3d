@@ -1,0 +1,85 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 32201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "32201_bldg_lod1",
+      "name": "建築物モデル（松江市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 76591970,
+      "url": "https://assets.cms.plateau.reearth.io/assets/7c/dc2d40-7b0d-434c-ae5d-cb17fd8b59e6/32201_matsue-shi_city_2024_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "32201_bldg_lod2",
+      "name": "建築物モデル（松江市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 120129790,
+      "url": "https://assets.cms.plateau.reearth.io/assets/f9/02807f-2639-4ba2-9d49-1f4bfbe2566c/32201_matsue-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "32201_bldg_lod2_no_texture",
+      "name": "建築物モデル（松江市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 79723150,
+      "url": "https://assets.cms.plateau.reearth.io/assets/24/62f07c-7f6f-4451-a458-59abf46ac547/32201_matsue-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    },
+    {
+      "id": "32201_bldg_lod3",
+      "name": "建築物モデル（松江市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "3",
+      "texture": true,
+      "file_size": 155349120,
+      "url": "https://assets.cms.plateau.reearth.io/assets/28/22fc8e-efab-4510-bf95-8d338d9169bb/32201_matsue-shi_city_2024_citygml_1_op_bldg_3dtiles_lod3/tileset.json"
+    },
+    {
+      "id": "32201_bldg_lod3_no_texture",
+      "name": "建築物モデル（松江市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "3",
+      "texture": false,
+      "file_size": 101893130,
+      "url": "https://assets.cms.plateau.reearth.io/assets/e5/3e46b3-39ac-4160-b528-6072893d6243/32201_matsue-shi_city_2024_citygml_1_op_bldg_3dtiles_lod3_no_texture/tileset.json"
+    },
+    {
+      "id": "32201_brid_lod2",
+      "name": "橋梁モデル（松江市）",
+      "type": "橋梁モデル",
+      "type_en": "brid",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 423427,
+      "url": "https://assets.cms.plateau.reearth.io/assets/dd/8cf072-3327-45d7-9c9f-fe8c4d301c35/32201_matsue-shi_city_2024_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+    }
+  ]
+}

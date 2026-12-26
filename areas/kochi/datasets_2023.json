@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 39201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "39201_bldg_lod1",
+      "name": "建築物モデル（高知市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 50820310,
+      "url": "https://assets.cms.plateau.reearth.io/assets/44/c74c8d-90b5-4668-af36-60fd131a4b91/39201_kouchi-shi_pref_2023_citygml_2_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "39201_bldg_lod2",
+      "name": "建築物モデル（高知市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 135950670,
+      "url": "https://assets.cms.plateau.reearth.io/assets/fd/54bb5f-3a2a-4ca2-b360-961bf2c0848a/39201_kouchi-shi_pref_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "39201_bldg_lod2_no_texture",
+      "name": "建築物モデル（高知市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 51734960,
+      "url": "https://assets.cms.plateau.reearth.io/assets/e3/cfc53c-b62b-4a80-a8ae-c616b2a4f354/39201_kouchi-shi_pref_2023_citygml_2_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

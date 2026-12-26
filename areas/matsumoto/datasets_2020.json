@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 20202, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "20202_bldg_lod1",
+      "name": "建築物モデル（松本市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 114215000,
+      "url": "https://assets.cms.plateau.reearth.io/assets/a3/c54f9c-6f6b-47dd-837e-dbc20b581a8d/20202_matsumoto-shi_city_2020_citygml_7_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "20202_bldg_lod2",
+      "name": "建築物モデル（松本市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 163692300,
+      "url": "https://assets.cms.plateau.reearth.io/assets/4a/e01f60-24e9-4933-8cc6-3e4b5230f7aa/20202_matsumoto-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "20202_bldg_lod2_no_texture",
+      "name": "建築物モデル（松本市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 119915080,
+      "url": "https://assets.cms.plateau.reearth.io/assets/ac/e66991-e235-457a-9e1f-a5815154c5e8/20202_matsumoto-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

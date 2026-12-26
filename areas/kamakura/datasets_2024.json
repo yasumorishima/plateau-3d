@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 14204, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "14204_bldg_lod1",
+      "name": "建築物モデル（鎌倉市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 41943570,
+      "url": "https://assets.cms.plateau.reearth.io/assets/df/c163a1-13a3-4d1b-a8b0-4e07f949e091/14204_kamakura-shi_city_2024_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "14204_bldg_lod2",
+      "name": "建築物モデル（鎌倉市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 113370400,
+      "url": "https://assets.cms.plateau.reearth.io/assets/fe/641541-cf5c-42a9-bcb8-532d159db8c9/14204_kamakura-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "14204_bldg_lod2_no_texture",
+      "name": "建築物モデル（鎌倉市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 46183092,
+      "url": "https://assets.cms.plateau.reearth.io/assets/0b/89cea0-eaae-40c2-9707-84c01ef3a6c9/14204_kamakura-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}
