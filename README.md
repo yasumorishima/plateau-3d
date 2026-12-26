@@ -6,15 +6,15 @@
 
 [![空から見たみなとみらいの 3D 画面](docs/images/minatomirai.jpg)](https://yasumorishima.github.io/plateau-3d/)
 
-**[▶ ブラウザで見る（みなとみらい）](https://yasumorishima.github.io/plateau-3d/)**　**[山下町・元町](https://yasumorishima.github.io/plateau-3d/?area=yokohama/yamashita)**　**[横浜駅](https://yasumorishima.github.io/plateau-3d/?area=yokohama/station)**　**[東京駅・丸の内](https://yasumorishima.github.io/plateau-3d/?area=tokyo/marunouchi)**　**[東京タワー](https://yasumorishima.github.io/plateau-3d/?area=tokyo/tower)**　**[新宿](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shinjuku)**　**[渋谷](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shibuya)**　**[名古屋駅](https://yasumorishima.github.io/plateau-3d/?area=nagoya/station)**　**[京都駅・東山](https://yasumorishima.github.io/plateau-3d/?area=kyoto/station)**　**[大阪城](https://yasumorishima.github.io/plateau-3d/?area=osaka/castle)**　建物の写真を読み込むので、Wi-Fi をおすすめします。
+**[▶ ブラウザで見る（みなとみらい）](https://yasumorishima.github.io/plateau-3d/)**　**[山下町・元町](https://yasumorishima.github.io/plateau-3d/?area=yokohama/yamashita)**　**[横浜駅](https://yasumorishima.github.io/plateau-3d/?area=yokohama/station)**　**[東京駅・丸の内](https://yasumorishima.github.io/plateau-3d/?area=tokyo/marunouchi)**　**[東京タワー](https://yasumorishima.github.io/plateau-3d/?area=tokyo/tower)**　**[新宿](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shinjuku)**　**[渋谷](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shibuya)**　**[名古屋駅](https://yasumorishima.github.io/plateau-3d/?area=nagoya/station)**　**[京都駅・東山](https://yasumorishima.github.io/plateau-3d/?area=kyoto/station)**　**[大阪城](https://yasumorishima.github.io/plateau-3d/?area=osaka/castle)**　**[札幌](https://yasumorishima.github.io/plateau-3d/?area=sapporo/odori)**　**[仙台駅](https://yasumorishima.github.io/plateau-3d/?area=sendai/station)**　**[広島](https://yasumorishima.github.io/plateau-3d/?area=hiroshima/peace)**　建物の写真を読み込むので、Wi-Fi をおすすめします。
 
-**いまの状態**：横浜の「みなとみらい」「山下町・元町」「横浜駅」と、東京の「東京駅・丸の内」「東京タワー」「新宿」「渋谷」、「名古屋駅」、京都の「京都駅・東山」、「大阪城」の試作で、画面の一覧から場所を選べます。昼・夕景・夜景を切り替えられます（夜の窓明かりは計算で付けたもので、実際の灯りではありません）。公園や街路の木の多くは、航空写真の緑の所に計算で置いたもので、実際の木の位置や大きさではありません。「空を飛ぶ」を押すと、街の上を自動で飛びます。画面に触れると、その場で止まって自由に見回せます。
+**いまの状態**：横浜の「みなとみらい」「山下町・元町」「横浜駅」と、東京の「東京駅・丸の内」「東京タワー」「新宿」「渋谷」、「名古屋駅」、京都の「京都駅・東山」、「大阪城」、「札幌」「仙台駅」「広島」の試作で、画面の一覧から場所を選べます。昼・夕景・夜景を切り替えられます（夜の窓明かりは計算で付けたもので、実際の灯りではありません）。公園や街路の木の多くは、航空写真の緑の所に計算で置いたもので、実際の木の位置や大きさではありません。「空を飛ぶ」を押すと、街の上を自動で飛びます。画面に触れると、その場で止まって自由に見回せます。
 
 ## フォルダ
 
 | 場所 | 中身 |
 | --- | --- |
-| [`areas/`](areas/) | 街ごとのデータの一覧・場所の設定・分かっていること（[横浜](areas/yokohama/)・[東京](areas/tokyo/)・[名古屋](areas/nagoya/)・[京都](areas/kyoto/)・[大阪](areas/osaka/)） |
+| [`areas/`](areas/) | 街ごとのデータの一覧・場所の設定・分かっていること（[横浜](areas/yokohama/)・[東京](areas/tokyo/)・[名古屋](areas/nagoya/)・[京都](areas/kyoto/)・[大阪](areas/osaka/)・[札幌](areas/sapporo/)・[仙台](areas/sendai/)・[広島](areas/hiroshima/)） |
 | [`src/`](src/) | 描画のコード |
 | [`scripts/`](scripts/) | 画面を撮る・操作して確かめる道具 |
 | [`docs/`](docs/) | [次にやること](docs/next.md)・[作業の記録](docs/worklog.md)・[作りと、つまずいた所](docs/how-it-works.md) |
@@ -34,6 +34,6 @@ npm run dev
 
 ## 出典とライセンス
 
-- データ：3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省・横浜市）、千代田区・中央区・港区・新宿区・渋谷区・京都市・大阪市（いずれも 2025年度）、名古屋市（2022年度）（国土交通省）。[PLATEAU のサイトポリシー](https://www.mlit.go.jp/plateau/site-policy/)に従って使います（公共データ利用規約 PDL1.0、CC BY 4.0 と互換）。ここで作る絵や画面は、このデータを加工したものです。国や市・区が作ったものではありません。
+- データ：3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省・横浜市）、千代田区・中央区・港区・新宿区・渋谷区・京都市・大阪市（いずれも 2025年度）、仙台市・広島市（いずれも 2024年度）、名古屋市（2022年度）、札幌市（2020年度）（国土交通省）。[PLATEAU のサイトポリシー](https://www.mlit.go.jp/plateau/site-policy/)に従って使います（公共データ利用規約 PDL1.0、CC BY 4.0 と互換）。ここで作る絵や画面は、このデータを加工したものです。国や市・区が作ったものではありません。
 - 地面：[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（全国最新写真・標高タイル）を加工して使います。ウェブ上でリアルタイムに読み込む使い方なので、出典とリンクを示せば申請は要りません（2026-12-24 に上のページで確認）。タイルを保存して配るときは条件が変わることがあります。
 - コード：[MIT](LICENSE)

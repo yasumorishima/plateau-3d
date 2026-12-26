@@ -8,7 +8,7 @@
   ],
   "origin": { "lat": 34.99, "lon": 135.768 },
   "geoid_height": 37.47,
-  "tile_error": 32,
+  "tile_error": 48,
   "texture_detail": 0.45,
   "photo_gamma": 0.6,
   "floodlit": [{ "name": "京都タワー", "center": [135.75926, 34.98752], "radius": 12 }],
