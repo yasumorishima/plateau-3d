@@ -1,0 +1,59 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 37201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "37201_bldg_lod1",
+      "name": "建築物モデル（高松市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 174376260,
+      "url": "https://assets.cms.plateau.reearth.io/assets/8d/b7efea-06e3-423a-8148-00e877381066/37201_takamatsu-shi_city_2022_citygml_4_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "37201_bldg_lod2",
+      "name": "建築物モデル（高松市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 191812720,
+      "url": "https://assets.cms.plateau.reearth.io/assets/c9/c62023-a95e-4c78-b1cf-9abe576fb820/37201_takamatsu-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "37201_bldg_lod2_no_texture",
+      "name": "建築物モデル（高松市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 175045820,
+      "url": "https://assets.cms.plateau.reearth.io/assets/c5/1682ca-c3b2-42de-9827-c1fc3f75d983/37201_takamatsu-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    },
+    {
+      "id": "37201_veg_SolitaryVegetationObject_lod1",
+      "name": "植生モデル 単独木（高松市）",
+      "type": "植生モデル",
+      "type_en": "veg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 25707,
+      "url": "https://assets.cms.plateau.reearth.io/assets/9c/4b442c-37fb-4626-a4d3-f03b8ef40514/37201_takamatsu-shi_city_2022_citygml_4_op_veg_SolitaryVegetationObject_3dtiles_lod1/tileset.json"
+    }
+  ]
+}
