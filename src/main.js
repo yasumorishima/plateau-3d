@@ -114,6 +114,19 @@ function setLook(id) {
 setLook(Object.hasOwn(LOOKS, params.get('look') ?? '') ? params.get('look') : DEFAULT_LOOK);
 
 const camera = new PerspectiveCamera(45, innerWidth / innerHeight, 2, 12000);
+// 画面より少し広い範囲を写すカメラ。向きを変えたときに端の建物が欠けないよう、タイルはこの範囲で読む
+const LOAD_MARGIN = 1.2;
+const loadCamera = new PerspectiveCamera();
+function followCamera() {
+  loadCamera.copy(camera, false);
+  loadCamera.zoom = camera.zoom / LOAD_MARGIN;
+  loadCamera.updateProjectionMatrix();
+  loadCamera.updateMatrixWorld();
+}
+// 広く写す分だけ画素も多いとみなし、建物の細かさは画面と同じにする
+function setLoadResolution(tiles) {
+  tiles.setResolution(loadCamera, innerWidth * LOAD_MARGIN, innerHeight * LOAD_MARGIN);
+}
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.minDistance = 30;
@@ -210,8 +223,11 @@ const tilesets = area.dataset_ids.map((id) => {
   tiles.displayActiveTiles = true;
   // 残したぶんを画面には描かないよう、three.js 側で画面の外を省く
   tiles.autoDisableRendererCulling = false;
-  tiles.setCamera(camera);
-  tiles.setResolutionFromRenderer(camera, renderer);
+  // 画面に出すタイルだけを読む。標準では、途中の粗いタイルと画面の外の隣も全部読み、通信量が 2 倍近くになる
+  tiles.loadAncestors = false;
+  tiles.loadSiblings = false;
+  tiles.setCamera(loadCamera);
+  setLoadResolution(tiles);
   frame.ecefToLocal.decompose(tiles.group.position, tiles.group.quaternion, tiles.group.scale);
   tiles.addEventListener('tile-visibility-change', () => { shadowsDirty = true; });
   tiles.addEventListener('load-error', ({ error }) => {
@@ -302,7 +318,7 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   tilesets.forEach((tiles) => {
-    tiles.setResolutionFromRenderer(camera, renderer);
+    setLoadResolution(tiles);
     drawnTime = -Infinity; // 大きさが変わると画面が消えるので、すぐ描き直す
     if (flight?.active) tiles.setResolutionFromRenderer(flight.scout, renderer);
   });
@@ -340,6 +356,7 @@ function isStill(now) {
 
 function renderFrame(now) {
   camera.updateMatrixWorld();
+  followCamera();
   tilesets.forEach((tiles) => tiles.update());
   updateStatus();
   if (drawnLastFrame) { // 描いた直後のコマが来るまでの時間を、描くのにかかった時間とみなす
