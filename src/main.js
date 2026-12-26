@@ -13,6 +13,7 @@ import { createGround } from './ground.js';
 import { createMeasure } from './measure.js';
 import { mergeTile, skipPhotoOnPlain } from './mergeTile.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
+import { createResolution } from './resolution.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
 import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
@@ -377,11 +378,13 @@ if (flight && params.has('capture')) {
   };
 } else {
   let last = performance.now();
+  const fitResolution = createResolution(renderer);
   renderer.setAnimationLoop((now) => {
     const seconds = Math.min((now - last) / 1000, 0.1); // 重いときは、飛ばずにゆっくり進む
     last = now;
     if (flight?.active) flight.update(seconds, camera);
     else controls.update();
+    if (fitResolution(now, Boolean(flight?.active))) drawnTime = -Infinity;
     renderFrame(now);
     measure?.(now, {
       loading: isLoading(),
