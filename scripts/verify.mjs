@@ -72,7 +72,7 @@ try {
   check('出典が見える', /PLATEAU.*地理院タイル/.test(await page.locator('#credit').textContent()) && await page.locator('#credit').isVisible());
 
   // 開いた直後は 1 つ目の視点なので、それは最後に回して、毎回ちがう景色と比べる
-  const [initial, ...others] = await page.locator('#views button:not(#fly, #look, #place)').all();
+  const [initial, ...others] = await page.locator('#views button:not(#fly, #look)').all();
   let before = await picture();
   let peak = 0;
   for (const button of [...others, initial]) {
@@ -128,7 +128,9 @@ try {
   // ほかの場所へ移る。題名が変わり、時間帯は引き継がれる
   const title = await page.title();
   const nextLook = await look.textContent();
-  await page.locator('#place').click();
+  const place = page.locator('#place');
+  const current = await place.inputValue();
+  await place.selectOption(await place.evaluate(({ options }, now) => [...options].find((o) => o.value !== now).value, current));
   await page.waitForFunction((old) => document.title && document.title !== old, title);
   await page.waitForFunction(() => document.querySelector('#look'));
   check('場所の切り替え：題名が変わり、時間帯を引き継ぐ', await look.textContent() === nextLook, await page.title());

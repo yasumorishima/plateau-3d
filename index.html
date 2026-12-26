@@ -8,9 +8,11 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #c9dcea; font: 14px/1.5 system-ui, sans-serif; color: #17232e; }
   canvas { display: block; touch-action: none; }
   #panel { position: fixed; left: 12px; top: 12px; padding: 10px 14px; background: #fffffff0; border-radius: 8px; max-width: calc(100vw - 52px); }
-  h1 { font-size: 16px; margin: 0 0 6px; }
+  #heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 6px; }
+  h1 { font-size: 16px; margin: 0; }
   #views { display: flex; flex-wrap: wrap; gap: 6px; }
-  button { font: inherit; min-height: 36px; padding: 4px 12px; border: 1px solid #9fb0bd; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
+  button, select { font: inherit; min-height: 36px; padding: 4px 12px; border: 1px solid #9fb0bd; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
+  select { font-size: 16px; } /* これより小さいと、iPhone で選ぶときに画面が拡大される */
   #fly { background: #0b4f86; border-color: #0b4f86; color: #fff; }
   #fly:hover { background: #0d609f; }
   button:hover { background: #e8f0f6; }
@@ -21,7 +23,7 @@
 </head>
 <body>
 <div id="panel">
-  <h1 id="title"></h1>
+  <div id="heading"><h1 id="title"></h1></div>
   <div id="views"></div>
   <div id="status" role="status"></div>
   <div id="measure" hidden></div>

@@ -9,6 +9,7 @@
   "origin": { "lat": 35.6812, "lon": 139.7671 },
   "geoid_height": 36.76,
   "texture_detail": 0.7,
+  "tile_error": 32,
   "credit": [
     {
       "text": "3D都市モデル（Project PLATEAU）千代田区（2025年度）",

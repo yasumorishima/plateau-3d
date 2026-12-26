@@ -1,6 +1,21 @@
 // 夜の窓明かり。建物の壁に、階と柱の間隔で区切った窓を計算で光らせる。
 // 実際の窓の位置や、灯りがついているかを表すものではない。
-export const createNightUniforms = () => ({ windowLight: { value: 0 }, streetGlow: { value: 0 } });
+import { Vector3 } from 'three';
+
+const FLOODLIT_MAX = 4;
+
+export const createNightUniforms = () => ({
+  windowLight: { value: 0 },
+  streetGlow: { value: 0 },
+  // 塔のように、窓ではなく全体を照らす建物。x・z は画面の座標、y は半径（0 なら使わない）
+  floodlit: { value: Array.from({ length: FLOODLIT_MAX }, () => new Vector3()) },
+});
+
+export function setFloodlit(uniforms, towers, toLocal) {
+  towers.slice(0, FLOODLIT_MAX).forEach(({ center, radius }, i) => {
+    toLocal(...center, 0, uniforms.floodlit.value[i]).y = radius;
+  });
+}
 
 export function addWindows(shader, uniforms) {
   Object.assign(shader.uniforms, uniforms);
@@ -12,6 +27,7 @@ export function addWindows(shader, uniforms) {
       #include <common>
       uniform float windowLight;
       uniform float streetGlow;
+      uniform vec3 floodlit[${FLOODLIT_MAX}];
       varying vec3 vWallPosition;
       float windowHash(vec3 p) {
         p = fract(p * 0.1031);
@@ -32,9 +48,12 @@ export function addWindows(shader, uniforms) {
       }`)
     .replace('#include <opaque_fragment>', /* glsl */`
       if (windowLight > 0.0) {
+        float flood = 0.0;
+        for (int i = 0; i < ${FLOODLIT_MAX}; i++) flood = max(flood, step(distance(vWallPosition.xz, floodlit[i].xz), floodlit[i].y - 0.01));
+        outgoingLight += (diffuseColor.rgb * 0.75 + 0.12) * vec3(1.0, 0.5, 0.18) * flood * windowLight;
         vec3 wall = normalize(cross(dFdx(vWallPosition), dFdy(vWallPosition)));
         float upright = 1.0 - smoothstep(0.2, 0.4, abs(wall.y));
-        if (upright > 0.0 && vWallPosition.y > 2.0) {
+        if (flood == 0.0 && upright > 0.0 && vWallPosition.y > 2.0) {
           // 面の向きを細かく区切り、同じ壁の中で窓の並びがずれないようにする
           float angle = floor(atan(wall.z, wall.x) * 36.0 / 3.14159265 + 0.5) * 3.14159265 / 36.0;
           vec2 cell = vec2(dot(vWallPosition.xz, vec2(-sin(angle), cos(angle))) / 3.2, vWallPosition.y / 3.8);

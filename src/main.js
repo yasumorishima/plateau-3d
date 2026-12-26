@@ -14,7 +14,7 @@ import { createMeasure } from './measure.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
-import { addWindows, createNightUniforms } from './windows.js';
+import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
 
 const treeFiles = import.meta.glob('../areas/*/trees/*.bin', { eager: true, query: '?url', import: 'default' });
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
@@ -119,6 +119,7 @@ controls.maxDistance = 4000;
 controls.maxPolarAngle = Math.PI / 2 - 0.03;
 
 const frame = createFrame(area);
+setFloodlit(nightUniforms, area.floodlit ?? [], frame.toLocal);
 
 const flight = area.flight && createFlight(area.flight, frame.toLocal);
 
@@ -202,6 +203,7 @@ const tilesets = area.dataset_ids.map((id) => {
     });
   } });
   // キャッシュは全 tileset で共有される
+  tiles.errorTarget = area.tile_error ?? 16; // 画面での粗さの目安（px）。大きいほど、遠くの建物を粗いまま使う
   tiles.lruCache.maxBytesSize = quality.cacheBytes;
   tiles.lruCache.minBytesSize = quality.cacheBytes * 0.75;
   // 画面の外の建物も残し、その影が消えないようにする
@@ -274,17 +276,17 @@ $('views').append(lookButton);
 // ほかの場所へ。時間帯はそのまま引き継ぐ
 const areaIds = Object.keys(scenes).map((path) => path.match(/areas\/(.+)\/scenes\/(.+)\.json$/).slice(1).join('/'));
 if (areaIds.length > 1) {
-  const nextArea = areaIds[(areaIds.indexOf(areaId) + 1) % areaIds.length];
-  const placeButton = document.createElement('button');
-  placeButton.id = 'place';
-  placeButton.textContent = `${scenes[scenePath(nextArea)].name}へ`;
-  placeButton.addEventListener('click', () => {
+  const place = document.createElement('select');
+  place.id = 'place';
+  place.ariaLabel = '場所';
+  place.append(...areaIds.map((id) => new Option(scenes[scenePath(id)].name, id, id === areaId, id === areaId)));
+  place.addEventListener('change', () => {
     const next = new URL(location.href);
-    next.searchParams.set('area', nextArea);
+    next.searchParams.set('area', place.value);
     next.searchParams.set('look', lookId);
     location.assign(next);
   });
-  $('views').append(placeButton);
+  $('heading').append(place);
 }
 
 const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
