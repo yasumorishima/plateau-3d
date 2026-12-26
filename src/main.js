@@ -11,7 +11,9 @@ import { createFrame } from './frame.js';
 import { ShrinkTexturesPlugin } from './ShrinkTexturesPlugin.js';
 import { createGround } from './ground.js';
 import { createMeasure } from './measure.js';
+import { mergeTile, skipPhotoOnPlain } from './mergeTile.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
+import { createResolution } from './resolution.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
 import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
@@ -152,12 +154,7 @@ function setView(view) {
 }
 
 // 建物の写真は日陰が黒くつぶれているので、白い所を変えずに暗い所だけ起こす
-function brightenDarks(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace(
-    '#include <map_fragment>',
-    '#include <map_fragment>\ndiffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.78));',
-  );
-}
+const BRIGHTEN_DARKS = 'diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.78));';
 
 // 木の緑（頂点の色）は鮮やかすぎて浮くので、灰色に寄せて少し暗くする
 function calmGreens(shader) {
@@ -183,23 +180,25 @@ const tilesets = area.dataset_ids.map((id) => {
     minSize: quality.textures.minSize * (detail < 1 ? 0.5 : 1),
     pixelsPerMeter: quality.textures.pixelsPerMeter * detail,
   }));
-  // 読み込みの途中で材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
+  // 読み込みの途中で、部品をまとめて材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
   tiles.registerPlugin({ name: 'MATERIAL_PLUGIN', async processTileModel(model) {
-    model.traverse((mesh) => {
-      if (!mesh.isMesh) return;
+    mergeTile(model, {
+      photoColor: '#fff',
+      plainColor: isPlant ? '#fff' : '#cfc9be', // 灰色は画像の無い建物
       // 元の材質は金属の反射つきで、映り込む景色が無いと黒く沈み、計算も重い
-      const { map, side, vertexColors } = mesh.material;
-      const hasMap = Boolean(map);
-      const color = hasMap || isPlant ? '#fff' : '#cfc9be'; // 灰色は画像の無い建物
-      mesh.material.dispose();
-      mesh.material = new MeshLambertMaterial({ map, side, vertexColors, color });
-      mesh.material.onBeforeCompile = (shader) => {
-        if (isPlant) calmGreens(shader);
-        else if (hasMap) brightenDarks(shader);
-        if (isBuilding) addWindows(shader, nightUniforms);
-      };
-      mesh.material.customProgramCacheKey = () => `${hasMap}/${isBuilding}/${isPlant}`;
-      mesh.castShadow = mesh.receiveShadow = true;
+      createMaterial(map, side) {
+        const material = new MeshLambertMaterial({ map, side, vertexColors: true });
+        material.onBeforeCompile = (shader) => {
+          skipPhotoOnPlain(shader, isPlant ? '' : BRIGHTEN_DARKS);
+          if (isPlant) calmGreens(shader);
+          if (isBuilding) addWindows(shader, nightUniforms);
+        };
+        material.customProgramCacheKey = () => `${Boolean(map)}/${isBuilding}/${isPlant}`;
+        return material;
+      },
+    });
+    model.traverse((mesh) => {
+      if (mesh.isMesh) mesh.castShadow = mesh.receiveShadow = true;
     });
   } });
   // キャッシュは全 tileset で共有される
@@ -379,11 +378,13 @@ if (flight && params.has('capture')) {
   };
 } else {
   let last = performance.now();
+  const fitResolution = createResolution(renderer);
   renderer.setAnimationLoop((now) => {
     const seconds = Math.min((now - last) / 1000, 0.1); // 重いときは、飛ばずにゆっくり進む
     last = now;
     if (flight?.active) flight.update(seconds, camera);
     else controls.update();
+    if (fitResolution(now, Boolean(flight?.active))) drawnTime = -Infinity;
     renderFrame(now);
     measure?.(now, {
       loading: isLoading(),
