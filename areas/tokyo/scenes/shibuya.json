@@ -1,0 +1,41 @@
+{
+  "title": "東京・渋谷駅のまわり",
+  "name": "渋谷",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "13113_bldg_lod2", "13103_bldg_lod2", "13113_brid_lod2",
+    "13113_veg_SolitaryVegetationObject_lod3", "13113_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 35.6588, "lon": 139.7018 },
+  "geoid_height": 36.87,
+  "tile_error": 32,
+  "credit": [
+    {
+      "text": "3D都市モデル（Project PLATEAU）渋谷区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13113-shibuya-ku-2025"
+    },
+    {
+      "text": "港区（2025年度）（国土交通省）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13103-minato-ku-2025"
+    }
+  ],
+  "flight": {
+    "speed": 55,
+    "focus": [139.7015, 35.6588, 70],
+    "points": [
+      [139.695, 35.656, 240, 1],
+      [139.699, 35.653, 270, 0.9],
+      [139.705, 35.6535, 280, 0.9],
+      [139.7095, 35.6575, 260, 1],
+      [139.7085, 35.663, 240, 1],
+      [139.703, 35.666, 230, 1],
+      [139.697, 35.6645, 230, 1],
+      [139.694, 35.6605, 230, 1]
+    ]
+  },
+  "views": [
+    { "name": "代々木公園側から", "camera": [139.6965, 35.6665, 230], "target": [139.7015, 35.659, 80] },
+    { "name": "恵比寿側から", "camera": [139.7065, 35.651, 260], "target": [139.7018, 35.659, 70] },
+    { "name": "真上に近い全体", "camera": [139.702, 35.6455, 1300], "target": [139.7018, 35.6578, 0] }
+  ]
+}

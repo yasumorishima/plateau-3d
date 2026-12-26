@@ -1,0 +1,41 @@
+{
+  "title": "東京・新宿の高層ビル",
+  "name": "新宿",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "13104_bldg_lod2", "13113_bldg_lod2", "13104_brid_lod2",
+    "13104_veg_SolitaryVegetationObject_lod3", "13104_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 35.6905, "lon": 139.695 },
+  "geoid_height": 37.09,
+  "tile_error": 32,
+  "credit": [
+    {
+      "text": "3D都市モデル（Project PLATEAU）新宿区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13104-shinjuku-ku-2025"
+    },
+    {
+      "text": "渋谷区（2025年度）（国土交通省）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13113-shibuya-ku-2025"
+    }
+  ],
+  "flight": {
+    "speed": 55,
+    "focus": [139.6945, 35.6905, 90],
+    "points": [
+      [139.688, 35.6855, 320, 1],
+      [139.6945, 35.684, 310, 0.9],
+      [139.701, 35.686, 260, 0.8],
+      [139.706, 35.69, 240, 1],
+      [139.7045, 35.695, 240, 1],
+      [139.699, 35.6975, 270, 0.9],
+      [139.693, 35.6965, 290, 0.9],
+      [139.6875, 35.693, 300, 1]
+    ]
+  },
+  "views": [
+    { "name": "新宿駅の東から", "camera": [139.7065, 35.6915, 250], "target": [139.6945, 35.69, 110] },
+    { "name": "新宿中央公園から", "camera": [139.6855, 35.6885, 280], "target": [139.695, 35.6908, 90] },
+    { "name": "真上に近い全体", "camera": [139.696, 35.677, 1300], "target": [139.6955, 35.6895, 0] }
+  ]
+}

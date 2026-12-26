@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Mesh } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Matrix3, Mesh, Vector3 } from 'three';
 
 // 1 つのタイルは、写真つきの部品と、色だけの部品に分かれている（東京は 1 タイルに 3〜4 個）。
 // 同じ写真を使う部品と、色だけの部品を 1 つにまとめて、描画の呼び出しを減らす。
@@ -48,21 +48,22 @@ function mergeParts(parts, map, photoColor, plainColor) {
   const uv = map && new Float32Array(vertices * 2);
   const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
 
+  const point = new Vector3(), facing = new Vector3(), turn = new Matrix3();
   let v = 0, i = 0;
   for (const mesh of parts) {
     const { geometry, material } = mesh;
     mesh.updateMatrix();
-    geometry.applyMatrix4(mesh.matrix);
+    turn.getNormalMatrix(mesh.matrix);
     const from = geometry.attributes;
     const { count } = from.position;
     const tint = material.map ? photoColor : plainColor;
     const vertexColor = material.vertexColors && from.color;
-    position.set(from.position.array, v * 3);
     for (let k = 0; k < count; k++) {
+      // データによって並べ方や数の形式が違うので、配列をそのまま写さず 1 点ずつ読む
+      point.fromBufferAttribute(from.position, k).applyMatrix4(mesh.matrix).toArray(position, (v + k) * 3);
+      facing.fromBufferAttribute(from.normal, k).applyMatrix3(turn).normalize().multiplyScalar(127);
       const n = (v + k) * 4;
-      normal[n] = from.normal.getX(k) * 127;
-      normal[n + 1] = from.normal.getY(k) * 127;
-      normal[n + 2] = from.normal.getZ(k) * 127;
+      facing.toArray(normal, n);
       color[n] = tint.r * (vertexColor ? vertexColor.getX(k) : 1) * 65535;
       color[n + 1] = tint.g * (vertexColor ? vertexColor.getY(k) : 1) * 65535;
       color[n + 2] = tint.b * (vertexColor ? vertexColor.getZ(k) : 1) * 65535;
