@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 16202, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "16202_bldg_lod1",
+      "name": "建築物モデル（高岡市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 98178080,
+      "url": "https://assets.cms.plateau.reearth.io/assets/87/de16b9-f897-4f93-a9fa-3d922737ce80/16202_takaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "16202_bldg_lod2",
+      "name": "建築物モデル（高岡市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 231537400,
+      "url": "https://assets.cms.plateau.reearth.io/assets/f4/7e0ed7-43b1-4a86-b21e-2c29bf2daf79/16202_takaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "16202_bldg_lod2_no_texture",
+      "name": "建築物モデル（高岡市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 102234960,
+      "url": "https://assets.cms.plateau.reearth.io/assets/64/e75e8c-c732-4912-91a2-04d874ebb607/16202_takaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

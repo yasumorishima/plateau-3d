@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 
 const id = process.argv[2] ?? 'yokohama/minatomirai';
 const [area, name] = id.split('/');
-const { origin, no_trees: noTrees = [] } = JSON.parse(await readFile(`areas/${area}/scenes/${name}.json`, 'utf8'));
+const { origin, no_trees: noTrees = [], ground_balance: balance = [1, 1, 1] } = JSON.parse(await readFile(`areas/${area}/scenes/${name}.json`, 'utf8'));
 
 const ZOOM = 15;
 const PHOTO_ZOOM = 17;
@@ -34,7 +34,7 @@ let total = 0;
 for (let dy = -RADIUS; dy <= RADIUS; dy++) {
   for (let dx = -RADIUS; dx <= RADIUS; dx++) {
     const x = cx + dx, y = cy + dy, far = Math.max(Math.abs(dx), Math.abs(dy)) > 1;
-    const found = await page.evaluate(async ({ x, y, far, n, zoom, maxDensity }) => {
+    const found = await page.evaluate(async ({ x, y, far, n, zoom, maxDensity, balance }) => {
       const CELLS = 256;
       const canvas = new OffscreenCanvas(CELLS, CELLS);
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -48,6 +48,7 @@ for (let dy = -RADIUS; dy <= RADIUS; dy++) {
         ctx.drawImage(await createImageBitmap(await res.blob()), i * size, j * size, size, size);
       }));
       const { data } = ctx.getImageData(0, 0, CELLS, CELLS);
+      for (let i = 0; i < data.length; i++) if (i % 4 < 3) data[i] *= balance[i % 4]; // 写真の色の偏りを直す
       const light = (i) => data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
       const leafy = (cx, cy) => {
         if (cx < 0 || cy < 0 || cx >= CELLS || cy >= CELLS) return false;
@@ -77,7 +78,7 @@ for (let dy = -RADIUS; dy <= RADIUS; dy++) {
         }
       }
       return out;
-    }, { x, y, far, n: 2 ** (PHOTO_ZOOM - ZOOM), zoom: PHOTO_ZOOM, maxDensity: MAX_DENSITY });
+    }, { x, y, far, n: 2 ** (PHOTO_ZOOM - ZOOM), zoom: PHOTO_ZOOM, maxDensity: MAX_DENSITY, balance });
     const bytes = [];
     for (let i = 0; i < found.length; i += 4) {
       if (!isExcluded(x + (found[i] + 0.5) / 256, y + (found[i + 1] + 0.5) / 256)) bytes.push(...found.slice(i, i + 4));

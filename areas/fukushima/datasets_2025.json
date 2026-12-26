@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 07201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "07201_bldg_lod1",
+      "name": "建築物モデル（福島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 95869224,
+      "url": "https://assets.cms.plateau.reearth.io/assets/cd/54d857-d709-485a-be3a-6225ca790a09/07201_fukushima-shi_city_2025_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "07201_bldg_lod2",
+      "name": "建築物モデル（福島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 191502400,
+      "url": "https://assets.cms.plateau.reearth.io/assets/5d/b7d2dc-415b-42ea-989e-1893f59c6c2a/07201_fukushima-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "07201_bldg_lod2_no_texture",
+      "name": "建築物モデル（福島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 98433736,
+      "url": "https://assets.cms.plateau.reearth.io/assets/3f/09b9d8-5607-442a-915c-bea5dbe9e83d/07201_fukushima-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}
