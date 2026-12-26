@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 47201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "47201_bldg_lod1",
+      "name": "建築物モデル（那覇市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 38012836,
+      "url": "https://assets.cms.plateau.reearth.io/assets/47/475c4c-bc8a-46aa-a443-332d4be8d1bb/47201_naha-shi_city_2020_citygml_7_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "47201_bldg_lod2",
+      "name": "建築物モデル（那覇市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 79833970,
+      "url": "https://assets.cms.plateau.reearth.io/assets/4c/53c8dd-e920-48f6-a493-f52155496a57/47201_naha-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "47201_bldg_lod2_no_texture",
+      "name": "建築物モデル（那覇市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 44286080,
+      "url": "https://assets.cms.plateau.reearth.io/assets/c7/efa2db-6f03-4eea-bb3c-d42b3a2c7af3/47201_naha-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}
