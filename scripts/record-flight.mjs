@@ -20,8 +20,10 @@ try {
   target.searchParams.set('capture', '');
   await page.goto(target.href);
   await page.waitForFunction(() => globalThis.capture);
-  // ボタンは動画に要らない。題名と出典は残す
-  await page.addStyleTag({ content: '#views, #status { display: none !important; }' });
+  // 場所の一覧とボタンは動画に要らない。題名と出典は残す
+  await page.addStyleTag({ content: '#places, #status, #fly, .group { display: none !important; }' });
+  // 3D の枠が広がり、描く大きさが変わるのを待つ
+  await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
 
   const loop = await page.evaluate(() => globalThis.capture.seconds) / rate;
   const last = Math.round(Math.min(end ?? loop, loop) * fps);

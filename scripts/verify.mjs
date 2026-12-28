@@ -53,9 +53,8 @@ try {
     }, null, { polling: 250 });
   };
   const shoot = (name) => page.screenshot({ path: `${output}/${device}-${name}.jpg`, type: 'jpeg', quality: 85 });
-  // 地図の部分だけを比べる（左上の枠と下の出典を避ける）
-  const { width, height } = page.viewportSize();
-  const clip = { x: 0, y: Math.round(height * 0.4), width, height: Math.round(height * 0.4) };
+  // 3D の枠の中だけを比べる（一覧とボタン、下に出る読み込みの文を避ける）
+  let clip;
   const picture = async () => (await page.screenshot({ clip })).toString('base64');
   const healthy = async (name) => {
     const text = await status();
@@ -67,12 +66,15 @@ try {
   await page.goto(target.href);
   await page.locator('#fly').waitFor();
   await settle();
+  const stage = await page.locator('#stage').boundingBox();
+  clip = { x: Math.round(stage.x), y: Math.round(stage.y), width: Math.floor(stage.width), height: Math.floor(stage.height * 0.75) };
+  check('3D の枠が、画面の 3 分の 1 より大きい', stage.width * stage.height > page.viewportSize().width * page.viewportSize().height / 3, `${Math.round(stage.width)}×${Math.round(stage.height)}`);
   const { loadSeconds } = await values();
   check('最初の読み込み', loadSeconds !== null && loadSeconds <= LIMITS.loadSeconds, `${loadSeconds} 秒（上限 ${LIMITS.loadSeconds} 秒）`);
   check('出典が見える', /PLATEAU.*地理院タイル/.test(await page.locator('#credit').textContent()) && await page.locator('#credit').isVisible());
 
   // 開いた直後は 1 つ目の視点なので、それは最後に回して、毎回ちがう景色と比べる
-  const [initial, ...others] = await page.locator('#views button:not(#fly, #look)').all();
+  const [initial, ...others] = await page.locator('#views button').all();
   let before = await picture();
   let peak = 0;
   for (const button of [...others, initial]) {
@@ -80,23 +82,24 @@ try {
     await button.click();
     await settle();
     const now = await picture();
-    check(`視点「${name}」：景色が変わる`, now !== before);
+    check(`視点「${name}」：景色が変わり、ボタンが選ばれる`, now !== before && await button.getAttribute('aria-pressed') === 'true');
     before = now;
     await healthy(`視点「${name}」`);
     await shoot(`view-${name}`);
     peak = Math.max(peak, (await values()).memoryGB);
   }
 
-  const look = page.locator('#look');
-  // 昼に戻る手前まで順に押す。飛行は最後の時間帯のまま続ける
-  for (let n = 1; !(await look.textContent()).startsWith('昼'); n++) {
-    const label = await look.textContent();
+  const chosenLook = () => page.locator('#looks button[aria-pressed=true]').textContent();
+  // いまの時間帯のほかを順に押す。飛行は最後の時間帯のまま続ける
+  let n = 0;
+  for (const button of await page.locator('#looks button[aria-pressed=false]').allTextContents()) {
     const previous = await picture();
-    await look.click();
+    await page.locator('#looks').getByRole('button', { name: button, exact: true }).click();
     await settle();
-    check(`時間帯「${label}」：景色とボタンが変わる`, await picture() !== previous && await look.textContent() !== label);
-    await shoot(`look-${n}`);
+    check(`時間帯「${button}」：景色とボタンが変わる`, await picture() !== previous && await chosenLook() === button);
+    await shoot(`look-${++n}`);
   }
+  check('時間帯が 2 つ以上ある', n >= 1, `${n + 1} つ`);
 
   const fly = page.locator('#fly');
   await fly.click();
@@ -110,7 +113,7 @@ try {
   peak = Math.max(peak, flight.memoryGB);
   check('「空を飛ぶ」：コマ数を測れた', flight.fps > 0, `${flight.fps} コマ/秒、いちばん遅いコマ ${flight.slowestMs} ms`);
 
-  const point = [Math.round(width / 2), Math.round(height * 0.6)];
+  const point = [Math.round(stage.x + stage.width / 2), Math.round(stage.y + stage.height * 0.6)];
   if (device === 'phone') await page.touchscreen.tap(...point);
   else await page.mouse.click(...point);
   check('触れて止まる：ボタンが戻る', await fly.textContent() === '空を飛ぶ');
@@ -127,13 +130,16 @@ try {
 
   // ほかの場所へ移る。題名が変わり、時間帯は引き継がれる
   const title = await page.title();
-  const nextLook = await look.textContent();
-  const place = page.locator('#place');
-  const current = await place.inputValue();
-  await place.selectOption(await place.evaluate(({ options }, now) => [...options].find((o) => o.value !== now).value, current));
-  await page.waitForFunction((old) => document.title && document.title !== old, title);
-  await page.waitForFunction(() => document.querySelector('#look'));
-  check('場所の切り替え：題名が変わり、時間帯を引き継ぐ', await look.textContent() === nextLook, await page.title());
+  const look = await chosenLook();
+  if (device === 'phone') await page.locator('#change').click();
+  const placeLinks = page.locator('#regions a');
+  check('場所の一覧：地方ごとに並び、いまの場所が 1 つ選ばれている', await page.locator('#regions h2').count() > 1
+    && await page.locator('#regions a[aria-current]').count() === 1, `${await placeLinks.count()} か所`);
+  await shoot('places');
+  await page.locator('#regions a:not([aria-current])').first().click();
+  await page.waitForFunction((old) => document.title && document.title !== 'plateau-3d' && document.title !== old, title);
+  await page.locator('#looks button[aria-pressed=true]').waitFor();
+  check('場所の切り替え：題名が変わり、時間帯を引き継ぐ', await chosenLook() === look, await page.title());
 
   check('画面のエラーが無い', errors.length === 0, errors.join(' / '));
 
