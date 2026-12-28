@@ -13,6 +13,7 @@ import { createGround } from './ground.js';
 import { createMeasure } from './measure.js';
 import { mergeTile, skipPhotoOnPlain } from './mergeTile.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
+import { createPlaces, describe } from './places.js';
 import { createResolution } from './resolution.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
@@ -31,6 +32,32 @@ const area = scenes[scenePath(areaId)];
 const catalog = catalogs[`../areas/${areaId.split('/')[0]}/${area.datasets_file}`];
 const $ = (id) => document.getElementById(id);
 
+const initialLook = Object.hasOwn(LOOKS, params.get('look') ?? '') ? params.get('look') : DEFAULT_LOOK;
+let lookId = initialLook;
+
+// 3D を出せないブラウザでも、場所の名前と一覧は見せる
+document.title = area.title;
+document.querySelectorAll('.name').forEach((element) => { element.textContent = area.name; });
+document.querySelectorAll('.where').forEach((element) => {
+  element.append(...describe(area).map((text) => Object.assign(document.createElement('span'), { textContent: text })));
+});
+const places = createPlaces({
+  places: Object.fromEntries(Object.entries(scenes).map(([path, value]) => [path.match(/areas\/(.+)\/scenes\/(.+)\.json$/).slice(1).join('/'), value])),
+  currentId: areaId,
+  // ほかの場所へ移っても、時間帯はそのまま引き継ぐ
+  urlOf(id) {
+    const next = new URL(location.href);
+    next.searchParams.set('area', id);
+    next.searchParams.set('look', lookId);
+    return next.href;
+  },
+});
+
+// 3D を描く枠の大きさ。画面の残りは、場所の一覧と操作に使う
+const stage = $('stage');
+const stageSize = () => ({ width: Math.max(1, stage.clientWidth), height: Math.max(1, stage.clientHeight) });
+let size = stageSize();
+
 // スマホなどは、画像・影・画面の細かさを抑えて軽くする
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
@@ -41,19 +68,18 @@ function createRenderer() {
   try {
     return new WebGLRenderer({ antialias: true });
   } catch (error) {
-    $('title').textContent = area.title;
     $('status').textContent = 'このブラウザでは 3D を表示できません（WebGL が使えません）。別のブラウザか端末で開いてください。';
     throw error;
   }
 }
 const renderer = createRenderer();
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio));
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(size.width, size.height);
 renderer.toneMapping = NeutralToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
-document.body.prepend(renderer.domElement);
+stage.prepend(renderer.domElement);
 
 const scene = new Scene();
 scene.fog = new Fog('#fff', 2500, 5500);
@@ -78,7 +104,6 @@ scene.add(createSky(skyUniforms, 10000));
 
 const nightUniforms = createNightUniforms();
 
-let lookId;
 let shadowsDirty = false;
 let drawnTime = -Infinity; // 最後に描いた時刻。-Infinity にすると、すぐ描き直す
 
@@ -111,9 +136,9 @@ function setLook(id) {
   shadowsDirty = true;
   drawnTime = -Infinity;
 }
-setLook(Object.hasOwn(LOOKS, params.get('look') ?? '') ? params.get('look') : DEFAULT_LOOK);
+setLook(initialLook);
 
-const camera = new PerspectiveCamera(45, innerWidth / innerHeight, 2, 12000);
+const camera = new PerspectiveCamera(45, size.width / size.height, 2, 12000);
 // 画面より少し広い範囲を写すカメラ。向きを変えたときに端の建物が欠けないよう、タイルはこの範囲で読む
 const LOAD_MARGIN = 1.2;
 const loadCamera = new PerspectiveCamera();
@@ -125,7 +150,7 @@ function followCamera() {
 }
 // 広く写す分だけ画素も多いとみなし、建物の細かさは画面と同じにする
 function setLoadResolution(tiles) {
-  tiles.setResolution(loadCamera, innerWidth * LOAD_MARGIN, innerHeight * LOAD_MARGIN);
+  tiles.setResolution(loadCamera, size.width * LOAD_MARGIN, size.height * LOAD_MARGIN);
 }
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -145,7 +170,8 @@ function startFlight() {
     tiles.setCamera(flight.scout);
     tiles.setResolutionFromRenderer(flight.scout, renderer);
   });
-  flyButton.textContent = '止まる';
+  labelFly('止まる', 'M7 7h10v10H7z');
+  markView(null);
 }
 
 // 飛んでいる向きのまま、その場から自由に見られるようにする
@@ -156,7 +182,7 @@ function stopFlight() {
   camera.getWorldDirection(controls.target).multiplyScalar(400).add(camera.position);
   controls.target.y = Math.min(controls.target.y, camera.position.y - 20);
   controls.enabled = true;
-  flyButton.textContent = '空を飛ぶ';
+  labelFly('空を飛ぶ', 'M7 5l12 7-12 7z');
 }
 
 function setView(view) {
@@ -164,6 +190,7 @@ function setView(view) {
   frame.toLocal(...view.camera, camera.position);
   frame.toLocal(...view.target, controls.target);
   controls.update();
+  markView(view);
 }
 
 // 建物の写真は日陰が黒くつぶれているので、白い所を変えずに暗い所だけ起こす
@@ -258,53 +285,54 @@ createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms,
   })
   .finally(() => { groundReady = true; });
 
-document.title = $('title').textContent = area.title;
-const flyButton = document.createElement('button');
+const makeButton = (text, onClick) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+  button.addEventListener('click', onClick);
+  return button;
+};
+
+function labelFly(text, icon) {
+  $('fly-label').textContent = text;
+  $('fly-icon').setAttribute('d', icon);
+}
 if (flight) {
-  flyButton.id = 'fly';
-  flyButton.textContent = '空を飛ぶ';
-  flyButton.addEventListener('click', () => (flight.active ? stopFlight() : startFlight()));
-  $('views').append(flyButton);
+  labelFly('空を飛ぶ', 'M7 5l12 7-12 7z');
+  $('fly').addEventListener('click', () => (flight.active ? stopFlight() : startFlight()));
+  $('fly').hidden = false;
   // 画面に触れたら止める。先に止めてから、同じ操作を controls に渡す
   for (const type of ['pointerdown', 'wheel']) {
     renderer.domElement.addEventListener(type, stopFlight, { capture: true, passive: true });
   }
 }
-for (const view of area.views) {
-  const button = document.createElement('button');
-  button.textContent = view.name;
-  button.addEventListener('click', () => setView(view));
-  $('views').append(button);
-}
-// 時間帯を順に切り替える。ボタンには、次に変わる時間帯を書く
-const lookButton = document.createElement('button');
-lookButton.id = 'look';
-const lookIds = Object.keys(LOOKS);
-const nextLook = () => lookIds[(lookIds.indexOf(lookId) + 1) % lookIds.length];
-const labelLook = () => { lookButton.textContent = `${LOOKS[nextLook()].name}にする`; };
-lookButton.addEventListener('click', () => {
-  setLook(nextLook());
-  labelLook();
-});
-labelLook();
-$('views').append(lookButton);
 
-// ほかの場所へ。時間帯はそのまま引き継ぐ
-const areaIds = Object.keys(scenes).map((path) => path.match(/areas\/(.+)\/scenes\/(.+)\.json$/).slice(1).join('/'))
-  .sort((a, b) => scenes[scenePath(b)].origin.lat - scenes[scenePath(a)].origin.lat); // 北から南へ
-if (areaIds.length > 1) {
-  const place = document.createElement('select');
-  place.id = 'place';
-  place.ariaLabel = '場所';
-  place.append(...areaIds.map((id) => new Option(scenes[scenePath(id)].name, id, id === areaId, id === areaId)));
-  place.addEventListener('change', () => {
-    const next = new URL(location.href);
-    next.searchParams.set('area', place.value);
-    next.searchParams.set('look', lookId);
-    location.assign(next);
-  });
-  $('heading').append(place);
+// 見る向き。自分で動かしたり飛んだりしたら、どれも選んでいない状態に戻す
+const viewButtons = area.views.map((view) => {
+  const button = makeButton(view.name.replace(/^真上に近い/, ''), () => setView(view));
+  if (button.textContent !== view.name) { // 短くしたときは、元の名前も読み上げなどに残す
+    button.title = view.name;
+    button.setAttribute('aria-label', view.name);
+  }
+  return button;
+});
+function markView(chosen) {
+  viewButtons.forEach((button, i) => { button.setAttribute('aria-pressed', area.views[i] === chosen); });
 }
+$('views').append(...viewButtons);
+$('view-group').hidden = false;
+controls.addEventListener('start', () => markView(null));
+
+// 時間帯
+const lookButtons = Object.entries(LOOKS).map(([id, look]) => makeButton(look.name, () => {
+  setLook(id);
+  markLook();
+}));
+function markLook() {
+  Object.keys(LOOKS).forEach((id, i) => { lookButtons[i].setAttribute('aria-pressed', id === lookId); });
+  places.refresh();
+}
+markLook();
+$('looks').append(...lookButtons);
+$('look-group').hidden = false;
 
 const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
 $('credit').append(
@@ -313,16 +341,19 @@ $('credit').append(
   'を加工して作成',
 );
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+new ResizeObserver(() => {
+  const next = stageSize();
+  if (next.width === size.width && next.height === size.height) return;
+  size = next;
+  camera.aspect = size.width / size.height;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(size.width, size.height);
   tilesets.forEach((tiles) => {
     setLoadResolution(tiles);
     drawnTime = -Infinity; // 大きさが変わると画面が消えるので、すぐ描き直す
     if (flight?.active) tiles.setResolutionFromRenderer(flight.scout, renderer);
   });
-});
+}).observe(stage);
 
 const countPending = () => tilesets.reduce((sum, { stats }) => sum + stats.queued + stats.downloading + stats.parsing, 0);
 const isLoading = () => countPending() > 0 || !groundReady || tilesets.some((t) => !t.root);
