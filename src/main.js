@@ -15,6 +15,7 @@ import { mergeTile, skipPhotoOnPlain } from './mergeTile.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { createPlaces, describe } from './places.js';
 import { createResolution } from './resolution.js';
+import { createRoam } from './roam.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
 import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
@@ -96,7 +97,7 @@ Object.assign(sun.shadow.camera, {
   left: -SHADOW_RANGE, right: SHADOW_RANGE, top: SHADOW_RANGE, bottom: -SHADOW_RANGE, near: 100, far: 6000,
 });
 const fill = new DirectionalLight();
-scene.add(sun, fill);
+scene.add(sun, sun.target, fill);
 
 const skyUniforms = createSkyUniforms();
 const waterUniforms = { ...skyUniforms, ...createWaterUniforms() };
@@ -107,6 +108,19 @@ const nightUniforms = createNightUniforms();
 let shadowsDirty = false;
 let drawnTime = -Infinity; // 最後に描いた時刻。-Infinity にすると、すぐ描き直す
 
+// 影を描く範囲の中心。中心から離れた所を見て回るときは、付いていく
+const SHADOW_STEP = 500; // m。これより離れたら動かす（影の描き直しは重いので、少しずつは動かさない）
+function placeSun() {
+  sun.position.copy(skyUniforms.sunDirection.value).multiplyScalar(SUN_DISTANCE).add(sun.target.position);
+}
+function followShadow() {
+  const { x, z } = flight?.active ? { x: 0, z: 0 } : controls.target;
+  if (Math.hypot(x - sun.target.position.x, z - sun.target.position.z) < SHADOW_STEP) return;
+  sun.target.position.set(x, 0, z);
+  placeSun();
+  shadowsDirty = true;
+}
+
 function setLook(id) {
   lookId = id;
   const look = LOOKS[id];
@@ -115,7 +129,7 @@ function setLook(id) {
   sun.position.set(Math.sin(azimuth) * Math.cos(altitude), Math.sin(altitude), -Math.cos(azimuth) * Math.cos(altitude));
   skyUniforms.sunDirection.value.copy(sun.position);
   fill.position.set(-sun.position.x, 0.5, -sun.position.z);
-  sun.position.multiplyScalar(SUN_DISTANCE);
+  placeSun();
   sun.color.set(look.sun.color);
   sun.intensity = look.sun.intensity;
   fill.color.set(look.fill.color);
@@ -179,8 +193,7 @@ function stopFlight() {
   if (!flight?.active) return;
   flight.stop();
   tilesets.forEach((tiles) => tiles.deleteCamera(flight.scout));
-  camera.getWorldDirection(controls.target).multiplyScalar(400).add(camera.position);
-  controls.target.y = Math.min(controls.target.y, camera.position.y - 20);
+  roam.anchor();
   controls.enabled = true;
   labelFly('空を飛ぶ', 'M7 5l12 7-12 7z');
 }
@@ -189,6 +202,7 @@ function setView(view) {
   stopFlight();
   frame.toLocal(...view.camera, camera.position);
   frame.toLocal(...view.target, controls.target);
+  roam.holdRange();
   controls.update();
   markView(view);
 }
@@ -267,6 +281,12 @@ const tilesets = area.dataset_ids.map((id) => {
 
 const HINT = isSmallDevice ? '1 本指で回転、2 本指で移動と拡大' : 'ドラッグで回転、右ドラッグで移動、ホイールで拡大';
 
+let ground;
+const roam = createRoam(camera, controls, {
+  solids: () => [...tilesets.map((tiles) => tiles.group), ...(ground?.children ?? []).filter((child) => child.isMesh)],
+  buildings: tilesets.filter((_, i) => area.dataset_ids[i].includes('_bldg_')),
+});
+
 let groundReady = false;
 let groundFailed = 0;
 const treesUrl = treeFiles[`../areas/${areaId.replace('/', '/trees/')}.bin`];
@@ -276,6 +296,7 @@ createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms,
     // 建物で隠れる所を描かずに済むよう、地面は建物の後、空は最後に描く
     group.children.forEach((mesh) => { mesh.renderOrder = 1; });
     scene.add(group);
+    ground = group;
     groundFailed = failed;
     shadowsDirty = true;
   })
@@ -358,7 +379,7 @@ new ResizeObserver(() => {
 const countPending = () => tilesets.reduce((sum, { stats }) => sum + stats.queued + stats.downloading + stats.parsing, 0);
 const isLoading = () => countPending() > 0 || !groundReady || tilesets.some((t) => !t.root);
 
-function updateStatus() {
+function updateStatus(now) {
   const pending = countPending();
   const errors = tilesFailed + groundFailed;
   const memoryFull = tilesets.some(({ stats }) => stats.refused > 0);
@@ -367,6 +388,8 @@ function updateStatus() {
     + (!loading && memoryFull ? '　メモリの上限のため、一部の建物を省いています' : '')
     + (errors ? `　読み込めなかったタイル：${errors}` : '');
   if ($('status').textContent !== text) $('status').textContent = text;
+  const notice = flight?.active ? '' : roam.notice(now, loading);
+  if ($('notice').textContent !== notice) $('notice').textContent = notice;
 }
 
 // ms。建物の出入りが続く間は、影の描き直しをまとめる。1 回が重いので、飛んでいる間は長めに空けて引っかかりを減らす
@@ -390,11 +413,12 @@ function renderFrame(now) {
   camera.updateMatrixWorld();
   followCamera();
   tilesets.forEach((tiles) => tiles.update());
-  updateStatus();
+  updateStatus(now);
   if (drawnLastFrame) { // 描いた直後のコマが来るまでの時間を、描くのにかかった時間とみなす
     stillInterval = MathUtils.clamp((now - drawnTime) * STILL_INTERVAL.perDraw, STILL_INTERVAL.min, STILL_INTERVAL.max);
   }
   drawnLastFrame = false;
+  followShadow();
   if (isStill(now)) return;
   if (shadowsDirty && now - shadowTime > (flight?.active ? SHADOW_INTERVAL.flying : SHADOW_INTERVAL.still)) {
     renderer.shadowMap.needsUpdate = true;
@@ -434,7 +458,7 @@ if (flight && params.has('capture')) {
     const seconds = Math.min((now - last) / 1000, 0.1); // 重いときは、飛ばずにゆっくり進む
     last = now;
     if (flight?.active) flight.update(seconds, camera);
-    else controls.update();
+    else roam.update(now);
     if (fitResolution(now, Boolean(flight?.active))) drawnTime = -Infinity;
     renderFrame(now);
     measure?.(now, {
