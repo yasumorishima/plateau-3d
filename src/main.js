@@ -62,8 +62,8 @@ let size = stageSize();
 // スマホなどは、画像・影・画面の細かさを抑えて軽くする
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
-  ? { textures: { minSize: 256, maxSize: 2048, pixelsPerMeter: 3.2 }, cacheBytes: 0.5e9, pixelRatio: 1.5, shadowSize: 2048, treeDensity: 0.3 }
-  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096, treeDensity: 0.55 };
+  ? { textures: { minSize: 256, maxSize: 2048, pixelsPerMeter: 3.2 }, cacheBytes: 0.5e9, pixelRatio: 1.5, shadowSize: 2048, treeDensity: 0.3, unpackAtOnce: 5 }
+  : { textures: { minSize: 512, maxSize: 2048, pixelsPerMeter: 5 }, cacheBytes: 1.5e9, pixelRatio: 2, shadowSize: 4096, treeDensity: 0.55, unpackAtOnce: 8 };
 
 function createRenderer() {
   try {
@@ -260,6 +260,8 @@ const tilesets = area.dataset_ids.map((id) => {
   tiles.errorTarget = area.tile_error ?? 16; // 画面での粗さの目安（px）。大きいほど、遠くの建物を粗いまま使う
   tiles.lruCache.maxBytesSize = quality.cacheBytes;
   tiles.lruCache.minBytesSize = quality.cacheBytes * 0.75;
+  // 届いた建物を同時に仕上げる数（全 tileset で共有）。増やすと早くそろうが、写真を広げるメモリと引っかかりも増える
+  tiles.parseQueue.maxJobs = quality.unpackAtOnce;
   // 画面の外の建物も残し、その影が消えないようにする
   tiles.displayActiveTiles = true;
   // 残したぶんを画面には描かないよう、three.js 側で画面の外を省く
