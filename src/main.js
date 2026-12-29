@@ -228,14 +228,17 @@ const tilesets = area.dataset_ids.map((id) => {
   const isBuilding = id.includes('_bldg_');
   const isPlant = id.includes('_veg_');
   const tiles = new TilesRenderer(dataset.url);
-  tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false, plugins: [photoLoaderPlugin] }));
   // 橋や木の写真は、空からはほとんど見えないわりに大きいので、建物より粗くする
   const detail = (isBuilding ? 1 : 0.4) * (area.texture_detail ?? 1);
-  tiles.registerPlugin(new ShrinkTexturesPlugin({
+  const shrink = new ShrinkTexturesPlugin({
     ...quality.textures,
     minSize: quality.textures.minSize * (detail < 1 ? 0.5 : 1),
     pixelsPerMeter: quality.textures.pixelsPerMeter * detail,
+  });
+  tiles.registerPlugin(new GLTFExtensionsPlugin({
+    dracoLoader, autoDispose: false, plugins: [photoLoaderPlugin((radius) => shrink.limitOf(radius))],
   }));
+  tiles.registerPlugin(shrink);
   // 読み込みの途中で、部品をまとめて材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
   tiles.registerPlugin({ name: 'MATERIAL_PLUGIN', async processTileModel(model) {
     mergeTile(model, {
