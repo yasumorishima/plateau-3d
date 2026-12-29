@@ -1,0 +1,37 @@
+{
+  "title": "沼津・沼津駅と狩野川",
+  "name": "沼津",
+  "datasets_file": "datasets_2023.json",
+  "dataset_ids": [
+    "22203_bldg_lod2", "22203_brid_lod2", "22203_veg_SolitaryVegetationObject_lod3",
+    "22203_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 35.1, "lon": 138.86 },
+  "geoid_height": 40.57,
+  "tile_error": 32,
+  "photo_gamma": 0.64,
+  "ground_balance": [1.1, 1, 0.98],
+  "credit": {
+    "text": "3D都市モデル（Project PLATEAU）沼津市（2023年度）（国土交通省）",
+    "url": "https://www.geospatial.jp/ckan/dataset/plateau-22203-numazu-shi-2023"
+  },
+  "flight": {
+    "speed": 55,
+    "focus": [138.86, 35.1, 30],
+    "points": [
+      [138.8688, 35.1, 195, 1],
+      [138.8662, 35.1051, 195, 1],
+      [138.86, 35.1072, 195, 1],
+      [138.8538, 35.1051, 195, 1],
+      [138.8512, 35.1, 195, 1],
+      [138.8538, 35.0949, 195, 1],
+      [138.86, 35.0928, 195, 1],
+      [138.8662, 35.0949, 195, 1]
+    ]
+  },
+  "views": [
+    { "name": "狩野川の側から", "camera": [138.864, 35.0905, 200], "target": [138.859, 35.1015, 25] },
+    { "name": "沼津駅の北から", "camera": [138.856, 35.11, 200], "target": [138.8605, 35.099, 25] },
+    { "name": "真上に近い全体", "camera": [138.86, 35.0875, 1300], "target": [138.86, 35.1, 0] }
+  ]
+}

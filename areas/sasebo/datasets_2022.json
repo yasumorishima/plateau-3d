@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 42202, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "42202_bldg_lod1",
+      "name": "建築物モデル（佐世保市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 104226090,
+      "url": "https://assets.cms.plateau.reearth.io/assets/d1/4dba06-76f6-408d-90f4-33bd91bdf3d5/42202_sasebo-shi_city_2022_citygml_4_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "42202_bldg_lod2",
+      "name": "建築物モデル（佐世保市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 131271050,
+      "url": "https://assets.cms.plateau.reearth.io/assets/52/20fb30-58fd-47ed-96ed-4fd980a4f27b/42202_sasebo-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "42202_bldg_lod2_no_texture",
+      "name": "建築物モデル（佐世保市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 105352370,
+      "url": "https://assets.cms.plateau.reearth.io/assets/ab/326ff9-0342-4df5-bf8d-7c8b072237d7/42202_sasebo-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}
