@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-29",
+  "filter": "city_code == 21202, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "21202_bldg_lod1",
+      "name": "建築物モデル（大垣市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 55019736,
+      "url": "https://assets.cms.plateau.reearth.io/assets/f6/8b712e-29c7-4796-88a6-e7ffbcc43db6/21202_ogaki-shi_city_2025_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "21202_bldg_lod2",
+      "name": "建築物モデル（大垣市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 103909380,
+      "url": "https://assets.cms.plateau.reearth.io/assets/c7/ec04d5-6062-4fbb-85d7-e5501361031a/21202_ogaki-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "21202_bldg_lod2_no_texture",
+      "name": "建築物モデル（大垣市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 60013696,
+      "url": "https://assets.cms.plateau.reearth.io/assets/ef/0d06b2-d098-4b98-af40-dca31088001b/21202_ogaki-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

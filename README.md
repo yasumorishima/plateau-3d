@@ -1,8 +1,8 @@
 # plateau-3d
 
-国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/) の 3D 都市モデルを使って、日本の街並みをブラウザの中に 3D で描く試みです。横浜から始めて、今は 34 都市・43 か所を見られます。
+国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/) の 3D 都市モデルを使って、日本の街並みをブラウザの中に 3D で描く試みです。横浜から始めて、今は 41 都市・50 か所を見られます。
 
-*Drawing Japanese cities in 3D from Project PLATEAU, Japan's open 3D city models, right in the browser. 43 places in 34 cities so far.*
+*Drawing Japanese cities in 3D from Project PLATEAU, Japan's open 3D city models, right in the browser. 50 places in 41 cities so far.*
 
 [![空から見たみなとみらいの 3D 画面](docs/images/minatomirai.jpg)](https://yasumorishima.github.io/plateau-3d/)
 
@@ -17,14 +17,14 @@
 
 | 地域 | 場所 |
 | --- | --- |
-| 北海道・東北 | [札幌](https://yasumorishima.github.io/plateau-3d/?area=sapporo/odori)・[仙台駅](https://yasumorishima.github.io/plateau-3d/?area=sendai/station)・[福島駅](https://yasumorishima.github.io/plateau-3d/?area=fukushima/station) |
+| 北海道・東北 | [札幌](https://yasumorishima.github.io/plateau-3d/?area=sapporo/odori)・[仙台駅](https://yasumorishima.github.io/plateau-3d/?area=sendai/station)・[福島駅](https://yasumorishima.github.io/plateau-3d/?area=fukushima/station)・[郡山](https://yasumorishima.github.io/plateau-3d/?area=koriyama/station) |
 | 東京 | [東京駅・丸の内](https://yasumorishima.github.io/plateau-3d/?area=tokyo/marunouchi)・[人形町・日本橋](https://yasumorishima.github.io/plateau-3d/?area=tokyo/ningyocho)・[東京タワー](https://yasumorishima.github.io/plateau-3d/?area=tokyo/tower)・[新宿](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shinjuku)・[渋谷](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shibuya)・[浅草・スカイツリー](https://yasumorishima.github.io/plateau-3d/?area=tokyo/asakusa)・[豊洲](https://yasumorishima.github.io/plateau-3d/?area=tokyo/toyosu)・[池袋](https://yasumorishima.github.io/plateau-3d/?area=tokyo/ikebukuro)・[八王子](https://yasumorishima.github.io/plateau-3d/?area=hachioji/station) |
-| 横浜・鎌倉 | [みなとみらい](https://yasumorishima.github.io/plateau-3d/?area=yokohama/minatomirai)・[山下町・元町](https://yasumorishima.github.io/plateau-3d/?area=yokohama/yamashita)・[横浜駅](https://yasumorishima.github.io/plateau-3d/?area=yokohama/station)・[鎌倉](https://yasumorishima.github.io/plateau-3d/?area=kamakura/town) |
-| 北関東・埼玉 | [つくば](https://yasumorishima.github.io/plateau-3d/?area=tsukuba/center)・[宇都宮](https://yasumorishima.github.io/plateau-3d/?area=utsunomiya/station)・[前橋](https://yasumorishima.github.io/plateau-3d/?area=maebashi/center)・[大宮駅](https://yasumorishima.github.io/plateau-3d/?area=saitama/omiya) |
+| 神奈川 | [みなとみらい](https://yasumorishima.github.io/plateau-3d/?area=yokohama/minatomirai)・[山下町・元町](https://yasumorishima.github.io/plateau-3d/?area=yokohama/yamashita)・[横浜駅](https://yasumorishima.github.io/plateau-3d/?area=yokohama/station)・[鎌倉](https://yasumorishima.github.io/plateau-3d/?area=kamakura/town)・[本厚木](https://yasumorishima.github.io/plateau-3d/?area=atsugi/station) |
+| 北関東・埼玉・千葉 | [つくば](https://yasumorishima.github.io/plateau-3d/?area=tsukuba/center)・[宇都宮](https://yasumorishima.github.io/plateau-3d/?area=utsunomiya/station)・[前橋](https://yasumorishima.github.io/plateau-3d/?area=maebashi/center)・[熊谷](https://yasumorishima.github.io/plateau-3d/?area=kumagaya/station)・[大宮駅](https://yasumorishima.github.io/plateau-3d/?area=saitama/omiya)・[柏](https://yasumorishima.github.io/plateau-3d/?area=kashiwa/station) |
 | 甲信越・北陸 | [甲府](https://yasumorishima.github.io/plateau-3d/?area=kofu/castle)・[松本城](https://yasumorishima.github.io/plateau-3d/?area=matsumoto/castle)・[新潟](https://yasumorishima.github.io/plateau-3d/?area=niigata/bandai)・[長岡](https://yasumorishima.github.io/plateau-3d/?area=nagaoka/station)・[高岡](https://yasumorishima.github.io/plateau-3d/?area=takaoka/station) |
-| 東海 | [名古屋駅](https://yasumorishima.github.io/plateau-3d/?area=nagoya/station)・[沼津](https://yasumorishima.github.io/plateau-3d/?area=numazu/station)・[豊橋](https://yasumorishima.github.io/plateau-3d/?area=toyohashi/station)・[岐阜](https://yasumorishima.github.io/plateau-3d/?area=gifu/station) |
+| 東海 | [名古屋駅](https://yasumorishima.github.io/plateau-3d/?area=nagoya/station)・[沼津](https://yasumorishima.github.io/plateau-3d/?area=numazu/station)・[豊川](https://yasumorishima.github.io/plateau-3d/?area=toyokawa/suwa)・[豊橋](https://yasumorishima.github.io/plateau-3d/?area=toyohashi/station)・[岐阜](https://yasumorishima.github.io/plateau-3d/?area=gifu/station)・[大垣](https://yasumorishima.github.io/plateau-3d/?area=ogaki/station) |
 | 近畿 | [京都駅・東山](https://yasumorishima.github.io/plateau-3d/?area=kyoto/station)・[大阪城](https://yasumorishima.github.io/plateau-3d/?area=osaka/castle)・[堺](https://yasumorishima.github.io/plateau-3d/?area=sakai/kofun)・[姫路城](https://yasumorishima.github.io/plateau-3d/?area=himeji/castle) |
-| 中国地方 | [岡山城](https://yasumorishima.github.io/plateau-3d/?area=okayama/castle)・[広島](https://yasumorishima.github.io/plateau-3d/?area=hiroshima/peace)・[松江城](https://yasumorishima.github.io/plateau-3d/?area=matsue/castle) |
+| 中国地方 | [岡山城](https://yasumorishima.github.io/plateau-3d/?area=okayama/castle)・[広島](https://yasumorishima.github.io/plateau-3d/?area=hiroshima/peace)・[松江城](https://yasumorishima.github.io/plateau-3d/?area=matsue/castle)・[境港](https://yasumorishima.github.io/plateau-3d/?area=sakaiminato/port) |
 | 四国 | [高松](https://yasumorishima.github.io/plateau-3d/?area=takamatsu/sunport)・[徳島](https://yasumorishima.github.io/plateau-3d/?area=tokushima/station)・[松山城](https://yasumorishima.github.io/plateau-3d/?area=matsuyama/castle)・[高知城](https://yasumorishima.github.io/plateau-3d/?area=kochi/castle) |
 | 九州・沖縄 | [小倉](https://yasumorishima.github.io/plateau-3d/?area=kitakyushu/kokura)・[佐世保](https://yasumorishima.github.io/plateau-3d/?area=sasebo/port)・[那覇](https://yasumorishima.github.io/plateau-3d/?area=naha/kokusai) |
 
@@ -38,7 +38,7 @@
 
 | 場所 | 中身 |
 | --- | --- |
-| [`areas/`](areas/) | 街ごとのデータの一覧・場所の設定・分かっていること（[横浜](areas/yokohama/)・[東京](areas/tokyo/)・[名古屋](areas/nagoya/)・[京都](areas/kyoto/)・[大阪](areas/osaka/)・[札幌](areas/sapporo/)・[仙台](areas/sendai/)・[広島](areas/hiroshima/)・[姫路](areas/himeji/)・[岡山](areas/okayama/)・[松山](areas/matsuyama/)・[北九州](areas/kitakyushu/)・[那覇](areas/naha/)・[新潟](areas/niigata/)・[さいたま](areas/saitama/)・[堺](areas/sakai/)・[高松](areas/takamatsu/)・[鎌倉](areas/kamakura/)・[松本](areas/matsumoto/)・[松江](areas/matsue/)・[高知](areas/kochi/)・[岐阜](areas/gifu/)・[高岡](areas/takaoka/)・[福島](areas/fukushima/)・[徳島](areas/tokushima/)・[宇都宮](areas/utsunomiya/)・[甲府](areas/kofu/)・[長岡](areas/nagaoka/)・[豊橋](areas/toyohashi/)・[八王子](areas/hachioji/)・[つくば](areas/tsukuba/)・[沼津](areas/numazu/)・[前橋](areas/maebashi/)・[佐世保](areas/sasebo/)） |
+| [`areas/`](areas/) | 街ごとのデータの一覧・場所の設定・分かっていること（[横浜](areas/yokohama/)・[東京](areas/tokyo/)・[名古屋](areas/nagoya/)・[京都](areas/kyoto/)・[大阪](areas/osaka/)・[札幌](areas/sapporo/)・[仙台](areas/sendai/)・[広島](areas/hiroshima/)・[姫路](areas/himeji/)・[岡山](areas/okayama/)・[松山](areas/matsuyama/)・[北九州](areas/kitakyushu/)・[那覇](areas/naha/)・[新潟](areas/niigata/)・[さいたま](areas/saitama/)・[堺](areas/sakai/)・[高松](areas/takamatsu/)・[鎌倉](areas/kamakura/)・[松本](areas/matsumoto/)・[松江](areas/matsue/)・[高知](areas/kochi/)・[岐阜](areas/gifu/)・[高岡](areas/takaoka/)・[福島](areas/fukushima/)・[徳島](areas/tokushima/)・[宇都宮](areas/utsunomiya/)・[甲府](areas/kofu/)・[長岡](areas/nagaoka/)・[豊橋](areas/toyohashi/)・[八王子](areas/hachioji/)・[つくば](areas/tsukuba/)・[沼津](areas/numazu/)・[前橋](areas/maebashi/)・[佐世保](areas/sasebo/)・[大垣](areas/ogaki/)・[熊谷](areas/kumagaya/)・[厚木](areas/atsugi/)・[柏](areas/kashiwa/)・[境港](areas/sakaiminato/)・[郡山](areas/koriyama/)・[豊川](areas/toyokawa/)） |
 | [`src/`](src/) | 描画のコード |
 | [`scripts/`](scripts/) | 画面を撮る・操作して確かめる道具 |
 | [`docs/`](docs/) | [次にやること](docs/next.md)・[作業の記録](docs/worklog.md)・[作りと、つまずいた所](docs/how-it-works.md) |
@@ -58,6 +58,6 @@ npm run dev
 
 ## 出典とライセンス
 
-- データ：3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省・横浜市）、千代田区・中央区・港区・新宿区・渋谷区・台東区・墨田区・江東区・豊島区・京都市・大阪市・岡山市・さいたま市・岐阜市・福島市・八王子市（いずれも 2025年度）、仙台市・広島市・堺市・鎌倉市・松江市・高岡市・長岡市・豊橋市（いずれも 2024年度）、姫路市・新潟市・高知市・徳島市・宇都宮市・甲府市・つくば市・沼津市・前橋市（いずれも 2023年度）、名古屋市・高松市・佐世保市（いずれも 2022年度）、札幌市・松本市・松山市・北九州市・那覇市（いずれも 2020年度）（国土交通省）。[PLATEAU のサイトポリシー](https://www.mlit.go.jp/plateau/site-policy/)に従って使います（公共データ利用規約 PDL1.0、CC BY 4.0 と互換）。ここで作る絵や画面は、このデータを加工したものです。国や市・区が作ったものではありません。
+- データ：3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省・横浜市）、千代田区・中央区・港区・新宿区・渋谷区・台東区・墨田区・江東区・豊島区・京都市・大阪市・岡山市・さいたま市・岐阜市・福島市・八王子市・大垣市・熊谷市（いずれも 2025年度）、仙台市・広島市・堺市・鎌倉市・松江市・高岡市・長岡市・豊橋市（いずれも 2024年度）、姫路市・新潟市・高知市・徳島市・宇都宮市・甲府市・つくば市・沼津市・前橋市・厚木市（いずれも 2023年度）、名古屋市・高松市・佐世保市・境港市・豊川市（いずれも 2022年度）、札幌市・松本市・松山市・北九州市・那覇市・柏市・郡山市（いずれも 2020年度）（国土交通省）。[PLATEAU のサイトポリシー](https://www.mlit.go.jp/plateau/site-policy/)に従って使います（公共データ利用規約 PDL1.0、CC BY 4.0 と互換）。ここで作る絵や画面は、このデータを加工したものです。国や市・区が作ったものではありません。
 - 地面：[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（全国最新写真・標高タイル）を加工して使います。ウェブ上でリアルタイムに読み込む使い方なので、出典とリンクを示せば申請は要りません（2026-12-24 に上のページで確認）。タイルを保存して配るときは条件が変わることがあります。
 - コード：[MIT](LICENSE)
