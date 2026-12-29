@@ -24,6 +24,7 @@ three.js + 3d-tiles-renderer + Vite。
 | `src/water.js` | 水面の色・空の映り込み・太陽の照り返し |
 | `src/windows.js` | 夜の窓明かりと街灯の照り返し。窓の位置と灯りは計算で決めたもので、実際のものではない |
 | `src/ShrinkTexturesPlugin.js` | 建物の画像を表示前に縮める |
+| `src/shrinkImage.js`・`src/shrinkWorker.js` | 写真を縮める計算。別のスレッドで行う |
 | `scripts/screenshot.mjs` | 画面を開いて撮る。GitHub Actions が使う |
 | `scripts/record-flight.mjs` | 「空を飛ぶ」を 1 コマずつ画像にする。動画のもと。使い方はファイルの先頭 |
 | `scripts/verify.mjs` | 画面を操作して確かめる。手順は `.claude/skills/verify/SKILL.md` |
