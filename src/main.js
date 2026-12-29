@@ -13,6 +13,7 @@ import { createGround } from './ground.js';
 import { createMeasure } from './measure.js';
 import { mergeTile, skipPhotoOnPlain } from './mergeTile.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
+import { photoLoaderPlugin } from './photos.js';
 import { createPlaces, describe } from './places.js';
 import { createResolution } from './resolution.js';
 import { createRoam } from './roam.js';
@@ -227,7 +228,7 @@ const tilesets = area.dataset_ids.map((id) => {
   const isBuilding = id.includes('_bldg_');
   const isPlant = id.includes('_veg_');
   const tiles = new TilesRenderer(dataset.url);
-  tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false }));
+  tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false, plugins: [photoLoaderPlugin] }));
   // 橋や木の写真は、空からはほとんど見えないわりに大きいので、建物より粗くする
   const detail = (isBuilding ? 1 : 0.4) * (area.texture_detail ?? 1);
   tiles.registerPlugin(new ShrinkTexturesPlugin({

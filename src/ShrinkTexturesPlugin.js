@@ -1,5 +1,5 @@
 import { Box3, Sphere } from 'three';
-import { shrinkImage } from './shrinkImage.js';
+import { shrinkImage } from './photos.js';
 
 // PLATEAU の建物の画像は 1 枚 8192×8192（展開すると約 340 MB）のものがあり、
 // そのままではメモリが足りず、タイルの読み込みが途中で止まる。
