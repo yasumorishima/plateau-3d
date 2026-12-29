@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-29",
+  "filter": "city_code == 07203, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "07203_bldg_lod1",
+      "name": "建築物モデル（郡山市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 76421760,
+      "url": "https://assets.cms.plateau.reearth.io/assets/f0/d3db95-842d-45d8-8548-47d684c5a554/07203_koriyama-shi_city_2020_citygml_9_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "07203_bldg_lod2",
+      "name": "建築物モデル（郡山市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 104655290,
+      "url": "https://assets.cms.plateau.reearth.io/assets/89/6f5d07-3a44-4462-93b4-7a9d30270962/07203_koriyama-shi_city_2020_citygml_9_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "07203_bldg_lod2_no_texture",
+      "name": "建築物モデル（郡山市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 80643944,
+      "url": "https://assets.cms.plateau.reearth.io/assets/f4/5cdbee-e3fe-4ab8-8eb3-f3614bb9c6db/07203_koriyama-shi_city_2020_citygml_9_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-29",
+  "filter": "city_code == 23207, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "23207_bldg_lod1",
+      "name": "建築物モデル（豊川市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 75056210,
+      "url": "https://assets.cms.plateau.reearth.io/assets/fe/67c191-2f9b-4abc-b750-58877561e40d/23207_toyokawa-shi_city_2022_citygml_4_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "23207_bldg_lod2",
+      "name": "建築物モデル（豊川市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 144711860,
+      "url": "https://assets.cms.plateau.reearth.io/assets/04/8ab6d2-1915-4fb1-87a2-865e9841b382/23207_toyokawa-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "23207_bldg_lod2_no_texture",
+      "name": "建築物モデル（豊川市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 78279064,
+      "url": "https://assets.cms.plateau.reearth.io/assets/a9/7a1ebd-5d1b-4639-9e33-1dae40570e31/23207_toyokawa-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

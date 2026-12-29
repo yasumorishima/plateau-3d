@@ -1,0 +1,85 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-29",
+  "filter": "city_code == 11202, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "11202_bldg_lod1",
+      "name": "建築物モデル（熊谷市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 122932456,
+      "url": "https://assets.cms.plateau.reearth.io/assets/10/bb795f-408c-488b-93e9-ebfc61b1e3c8/11202_kumagaya-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "11202_bldg_lod2",
+      "name": "建築物モデル（熊谷市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 153675680,
+      "url": "https://assets.cms.plateau.reearth.io/assets/58/440871-4efa-42ba-9b90-a569136c2b64/11202_kumagaya-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "11202_bldg_lod2_no_texture",
+      "name": "建築物モデル（熊谷市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 107445976,
+      "url": "https://assets.cms.plateau.reearth.io/assets/02/df10f5-2ec1-42be-a1d7-f087bbd47fd7/11202_kumagaya-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    },
+    {
+      "id": "11202_brid_lod1",
+      "name": "橋梁モデル（熊谷市）",
+      "type": "橋梁モデル",
+      "type_en": "brid",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 86281,
+      "url": "https://assets.cms.plateau.reearth.io/assets/20/e2a3b3-801d-492c-be6e-a9406f6ee0dc/11202_kumagaya-shi_pref_2025_citygml_1_op_brid_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "11202_brid_lod2",
+      "name": "橋梁モデル（熊谷市）",
+      "type": "橋梁モデル",
+      "type_en": "brid",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 1689564,
+      "url": "https://assets.cms.plateau.reearth.io/assets/8a/5c7b30-e33d-49f3-898a-0548b85c5f1f/11202_kumagaya-shi_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "11202_veg_SolitaryVegetationObject_lod2",
+      "name": "植生モデル 単独木（熊谷市）",
+      "type": "植生モデル",
+      "type_en": "veg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 11230764,
+      "url": "https://assets.cms.plateau.reearth.io/assets/71/586e8c-1be5-4eb9-81c5-2144beca3048/11202_kumagaya-shi_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod2/tileset.json"
+    }
+  ]
+}
