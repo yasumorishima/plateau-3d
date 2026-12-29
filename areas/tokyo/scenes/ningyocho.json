@@ -1,0 +1,51 @@
+{
+  "title": "東京・人形町と日本橋",
+  "name": "人形町",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "13102_bldg_lod2", "13101_bldg_lod2", "13107_bldg_lod2",
+    "13108_bldg_lod2", "13102_brid_lod2", "13102_veg_SolitaryVegetationObject_lod3",
+    "13102_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 35.686, "lon": 139.782 },
+  "geoid_height": 36.74,
+  "tile_error": 32,
+  "texture_detail": 0.7,
+  "credit": [
+    {
+      "text": "3D都市モデル（Project PLATEAU）中央区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13102-chuo-ku-2025"
+    },
+    {
+      "text": "千代田区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13101-chiyoda-ku-2025"
+    },
+    {
+      "text": "墨田区（2025年度）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13107-sumida-ku-2025"
+    },
+    {
+      "text": "江東区（2025年度）（国土交通省）",
+      "url": "https://www.geospatial.jp/ckan/dataset/plateau-13108-koto-ku-2025"
+    }
+  ],
+  "flight": {
+    "speed": 55,
+    "focus": [139.7815, 35.686, 30],
+    "points": [
+      [139.7898, 35.686, 220, 1],
+      [139.7874, 35.6908, 220, 1],
+      [139.7815, 35.6928, 220, 1],
+      [139.7756, 35.6908, 220, 1],
+      [139.7732, 35.686, 220, 1],
+      [139.7756, 35.6812, 220, 1],
+      [139.7815, 35.6792, 220, 1],
+      [139.7874, 35.6812, 220, 1]
+    ]
+  },
+  "views": [
+    { "name": "水天宮の側から", "camera": [139.7885, 35.6805, 200], "target": [139.782, 35.6862, 20] },
+    { "name": "日本橋の側から", "camera": [139.7735, 35.6825, 210], "target": [139.7825, 35.6865, 20] },
+    { "name": "真上に近い全体", "camera": [139.782, 35.6735, 1300], "target": [139.782, 35.686, 0] }
+  ]
+}

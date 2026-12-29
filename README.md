@@ -1,14 +1,15 @@
 # plateau-3d
 
-国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/) の 3D 都市モデルを使って、日本の街並みをブラウザの中に 3D で描く試みです。横浜から始めて、今は 30 都市・38 か所を見られます。
+国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/) の 3D 都市モデルを使って、日本の街並みをブラウザの中に 3D で描く試みです。横浜から始めて、今は 30 都市・39 か所を見られます。
 
-*Drawing Japanese cities in 3D from Project PLATEAU, Japan's open 3D city models, right in the browser. 38 places in 30 cities so far.*
+*Drawing Japanese cities in 3D from Project PLATEAU, Japan's open 3D city models, right in the browser. 39 places in 30 cities so far.*
 
 [![空から見たみなとみらいの 3D 画面](docs/images/minatomirai.jpg)](https://yasumorishima.github.io/plateau-3d/)
 
 **[▶ ブラウザで見る（みなとみらい）](https://yasumorishima.github.io/plateau-3d/)**　建物の写真を読み込むので、Wi-Fi をおすすめします。
 
 - **空を飛ぶ**：街の上を自動で飛びます。画面に触れると、その場で止まって自由に見回せます。
+- **自由に見て回る**：中心から約 3 km まで動けて、どこでも街に寄れます。端や、建物のデータが無い所では、画面にそう出ます。
 - **見る向き・時間**：場所ごとの 3 つの視点と、昼・夕景・夜景を切り替えられます。
 - **場所**：地方ごとの一覧から選べます。パソコンでは左にいつも出ていて、スマホでは「場所を変える」で開き、名前や県名で探せます。
 
@@ -17,7 +18,7 @@
 | 地域 | 場所 |
 | --- | --- |
 | 北海道・東北 | [札幌](https://yasumorishima.github.io/plateau-3d/?area=sapporo/odori)・[仙台駅](https://yasumorishima.github.io/plateau-3d/?area=sendai/station)・[福島駅](https://yasumorishima.github.io/plateau-3d/?area=fukushima/station) |
-| 東京 | [東京駅・丸の内](https://yasumorishima.github.io/plateau-3d/?area=tokyo/marunouchi)・[東京タワー](https://yasumorishima.github.io/plateau-3d/?area=tokyo/tower)・[新宿](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shinjuku)・[渋谷](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shibuya)・[浅草・スカイツリー](https://yasumorishima.github.io/plateau-3d/?area=tokyo/asakusa)・[豊洲](https://yasumorishima.github.io/plateau-3d/?area=tokyo/toyosu)・[池袋](https://yasumorishima.github.io/plateau-3d/?area=tokyo/ikebukuro)・[八王子](https://yasumorishima.github.io/plateau-3d/?area=hachioji/station) |
+| 東京 | [東京駅・丸の内](https://yasumorishima.github.io/plateau-3d/?area=tokyo/marunouchi)・[人形町・日本橋](https://yasumorishima.github.io/plateau-3d/?area=tokyo/ningyocho)・[東京タワー](https://yasumorishima.github.io/plateau-3d/?area=tokyo/tower)・[新宿](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shinjuku)・[渋谷](https://yasumorishima.github.io/plateau-3d/?area=tokyo/shibuya)・[浅草・スカイツリー](https://yasumorishima.github.io/plateau-3d/?area=tokyo/asakusa)・[豊洲](https://yasumorishima.github.io/plateau-3d/?area=tokyo/toyosu)・[池袋](https://yasumorishima.github.io/plateau-3d/?area=tokyo/ikebukuro)・[八王子](https://yasumorishima.github.io/plateau-3d/?area=hachioji/station) |
 | 横浜・鎌倉 | [みなとみらい](https://yasumorishima.github.io/plateau-3d/?area=yokohama/minatomirai)・[山下町・元町](https://yasumorishima.github.io/plateau-3d/?area=yokohama/yamashita)・[横浜駅](https://yasumorishima.github.io/plateau-3d/?area=yokohama/station)・[鎌倉](https://yasumorishima.github.io/plateau-3d/?area=kamakura/town) |
 | 北関東・埼玉 | [宇都宮](https://yasumorishima.github.io/plateau-3d/?area=utsunomiya/station)・[大宮駅](https://yasumorishima.github.io/plateau-3d/?area=saitama/omiya) |
 | 甲信越・北陸 | [甲府](https://yasumorishima.github.io/plateau-3d/?area=kofu/castle)・[松本城](https://yasumorishima.github.io/plateau-3d/?area=matsumoto/castle)・[新潟](https://yasumorishima.github.io/plateau-3d/?area=niigata/bandai)・[長岡](https://yasumorishima.github.io/plateau-3d/?area=nagaoka/station)・[高岡](https://yasumorishima.github.io/plateau-3d/?area=takaoka/station) |
