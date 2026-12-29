@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 35.542, "lon": 133.225 },
   "geoid_height": 34.86,
-  "tile_error": 32,
   "ground_balance": [1.13, 1.03, 0.97],
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）境港市（2022年度）（国土交通省）",

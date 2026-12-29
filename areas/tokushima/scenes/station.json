@@ -8,7 +8,6 @@
   "origin": { "lat": 34.0725, "lon": 134.552 },
   "geoid_height": 37.04,
   "photo_gamma": 0.65,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）徳島市（2023年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-36201-tokushima-shi-2023"

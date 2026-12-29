@@ -264,7 +264,7 @@ const tilesets = area.dataset_ids.map((id) => {
     });
   } });
   // キャッシュは全 tileset で共有される
-  tiles.errorTarget = area.tile_error ?? 16; // 画面での粗さの目安（px）。大きいほど、遠くの建物を粗いまま使う
+  tiles.errorTarget = area.tile_error ?? 32; // 画面での粗さの目安（px）。大きいほど、遠くの建物を粗いまま使う
   tiles.lruCache.maxBytesSize = quality.cacheBytes;
   tiles.lruCache.minBytesSize = quality.cacheBytes * 0.75;
   // 届いた建物を同時に仕上げる数（全 tileset で共有）。増やすと早くそろうが、写真を広げるメモリと引っかかりも増える

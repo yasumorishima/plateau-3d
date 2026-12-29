@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 35.471, "lon": 133.053 },
   "geoid_height": 34.81,
-  "tile_error": 32,
   "floodlit": [{ "name": "松江城の天守", "center": [133.05075, 35.47517], "radius": 18 }],
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）松江市（2024年度）（国土交通省）",

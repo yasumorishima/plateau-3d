@@ -8,7 +8,6 @@
   ],
   "origin": { "lat": 35.653, "lon": 139.794 },
   "geoid_height": 36.47,
-  "tile_error": 32,
   "credit": [
     {
       "text": "3D都市モデル（Project PLATEAU）江東区（2025年度）",

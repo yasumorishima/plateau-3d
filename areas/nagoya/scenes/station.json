@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 35.1709, "lon": 136.8815 },
   "geoid_height": 38.07,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）名古屋市（2022年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-23100-nagoya-shi-2022"

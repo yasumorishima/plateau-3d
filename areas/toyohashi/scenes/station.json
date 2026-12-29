@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 34.765, "lon": 137.385 },
   "geoid_height": 39.64,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）豊橋市（2024年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-23201-toyohashi-shi-2024"

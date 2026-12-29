@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 26.214, "lon": 127.684 },
   "geoid_height": 30.85,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）那覇市（2020年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-47201-naha-shi-2020"

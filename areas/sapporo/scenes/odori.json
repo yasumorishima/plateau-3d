@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 43.061, "lon": 141.3535 },
   "geoid_height": 32.20,
-  "tile_error": 32,
   "photo_gamma": 0.62,
   "floodlit": [{ "name": "さっぽろテレビ塔", "center": [141.35643, 43.06112], "radius": 16 }],
   "credit": {

@@ -9,7 +9,6 @@
   "origin": { "lat": 35.6586, "lon": 139.7454 },
   "geoid_height": 36.69,
   "texture_detail": 0.5,
-  "tile_error": 32,
   "floodlit": [{ "name": "東京タワー", "center": [139.74544, 35.65858], "radius": 62 }],
   "credit": [
     {

@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 33.56, "lon": 133.537 },
   "geoid_height": 36.63,
-  "tile_error": 32,
   "floodlit": [{ "name": "高知城の天守", "center": [133.53147, 33.56066], "radius": 16 }],
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）高知市（2023年度）（国土交通省）",

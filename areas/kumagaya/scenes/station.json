@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 36.1435, "lon": 139.3885 },
   "geoid_height": 40.94,
-  "tile_error": 32,
   "ground_height": 27,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）熊谷市（2025年度）（国土交通省）",

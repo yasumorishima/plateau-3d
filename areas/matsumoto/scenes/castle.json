@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 36.236, "lon": 137.969 },
   "geoid_height": 42.37,
-  "tile_error": 32,
   "ground_height": 588,
   "photo_gamma": 0.62,
   "floodlit": [{ "name": "松本城の天守", "center": [137.96889, 36.23861], "radius": 22 }],
