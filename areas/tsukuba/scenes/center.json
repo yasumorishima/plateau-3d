@@ -1,0 +1,37 @@
+{
+  "title": "つくば・つくば駅のまわり",
+  "name": "つくば",
+  "datasets_file": "datasets_2023.json",
+  "dataset_ids": [
+    "08220_bldg_lod2", "08220_brid_lod3", "08220_veg_SolitaryVegetationObject_lod3",
+    "08220_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 36.0825, "lon": 140.113 },
+  "geoid_height": 40.06,
+  "tile_error": 32,
+  "ground_balance": [1.12, 1.03, 0.98],
+  "ground_height": 24,
+  "credit": {
+    "text": "3D都市モデル（Project PLATEAU）つくば市（2023年度）（国土交通省）",
+    "url": "https://www.geospatial.jp/ckan/dataset/plateau-08220-tsukuba-shi-2023"
+  },
+  "flight": {
+    "speed": 55,
+    "focus": [140.113, 36.0825, 45],
+    "points": [
+      [140.1219, 36.0825, 220, 1],
+      [140.1193, 36.0876, 220, 1],
+      [140.113, 36.0897, 220, 1],
+      [140.1067, 36.0876, 220, 1],
+      [140.1041, 36.0825, 220, 1],
+      [140.1067, 36.0774, 220, 1],
+      [140.113, 36.0753, 220, 1],
+      [140.1193, 36.0774, 220, 1]
+    ]
+  },
+  "views": [
+    { "name": "つくば駅の南から", "camera": [140.115, 36.0725, 220], "target": [140.1125, 36.0835, 45] },
+    { "name": "公園通りの北から", "camera": [140.107, 36.0915, 220], "target": [140.1135, 36.0815, 45] },
+    { "name": "真上に近い全体", "camera": [140.113, 36.07, 1324], "target": [140.113, 36.0825, 24] }
+  ]
+}

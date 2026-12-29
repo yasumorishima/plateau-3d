@@ -1,0 +1,46 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-26",
+  "filter": "city_code == 10201, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "10201_bldg_lod1",
+      "name": "建築物モデル（前橋市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 144588590,
+      "url": "https://assets.cms.plateau.reearth.io/assets/de/df015e-3897-4ed3-af00-05bee1eb9d78/10201_maebashi-shi_city_2023_citygml_2_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "10201_bldg_lod2",
+      "name": "建築物モデル（前橋市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 176165060,
+      "url": "https://assets.cms.plateau.reearth.io/assets/7c/4010a7-82ca-4fba-9c2f-43b327c6534b/10201_maebashi-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "10201_bldg_lod2_no_texture",
+      "name": "建築物モデル（前橋市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 160727740,
+      "url": "https://assets.cms.plateau.reearth.io/assets/54/feae93-0494-463a-8c08-facac83b117d/10201_maebashi-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}
