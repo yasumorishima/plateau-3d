@@ -10,7 +10,6 @@
   "geoid_height": 39.76,
   "photo_gamma": 0.65,
   "ground_balance": [0.95, 1, 1],
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）長岡市（2024年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-15202-nagaoka-shi-2024"

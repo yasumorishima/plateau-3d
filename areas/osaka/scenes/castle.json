@@ -8,7 +8,6 @@
   ],
   "origin": { "lat": 34.6873, "lon": 135.5258 },
   "geoid_height": 37.72,
-  "tile_error": 32,
   "floodlit": [{ "name": "大阪城の天守", "center": [135.52584, 34.68732], "radius": 28 }],
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）大阪市（2025年度）（国土交通省）",

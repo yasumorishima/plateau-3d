@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 34.3935, "lon": 132.4575 },
   "geoid_height": 33.38,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）広島市（2024年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-34100-hiroshima-shi-2024"

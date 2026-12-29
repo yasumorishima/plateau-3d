@@ -8,7 +8,6 @@
   "origin": { "lat": 35.664, "lon": 138.569 },
   "geoid_height": 42.71,
   "ground_balance": [0.84, 0.82, 0.79],
-  "tile_error": 32,
   "ground_height": 272,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）甲府市（2023年度）（国土交通省）",

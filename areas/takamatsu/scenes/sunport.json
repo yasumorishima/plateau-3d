@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 34.348, "lon": 134.0495 },
   "geoid_height": 36.81,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）高松市（2022年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-37201-takamatsu-shi-2022"

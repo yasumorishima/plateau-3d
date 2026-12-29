@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 34.569, "lon": 135.485 },
   "geoid_height": 38.00,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）堺市（2024年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-27140-sakai-shi-2024"

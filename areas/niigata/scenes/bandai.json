@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 37.919, "lon": 139.053 },
   "geoid_height": 38.56,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）新潟市（2023年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-15100-niigata-shi-2023"

@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 35.317, "lon": 139.551 },
   "geoid_height": 36.96,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）鎌倉市（2024年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-14204-kamakura-shi-2024"

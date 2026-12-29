@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 37.397, "lon": 140.385 },
   "geoid_height": 42.99,
-  "tile_error": 32,
   "ground_balance": [1.05, 0.97, 1.05],
   "ground_height": 231,
   "credit": {

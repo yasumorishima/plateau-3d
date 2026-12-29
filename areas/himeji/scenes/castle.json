@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 34.837, "lon": 134.693 },
   "geoid_height": 36.91,
-  "tile_error": 32,
   "floodlit": [{ "name": "姫路城の大天守", "center": [134.69389, 34.83944], "radius": 24 }],
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）姫路市（2023年度）（国土交通省）",

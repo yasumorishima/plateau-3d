@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 33.842, "lon": 132.7665 },
   "geoid_height": 33.66,
-  "tile_error": 32,
   "photo_gamma": 0.62,
   "floodlit": [{ "name": "松山城の天守", "center": [132.76561, 33.84556], "radius": 22 }],
   "credit": {

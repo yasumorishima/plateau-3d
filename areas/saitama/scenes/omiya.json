@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 35.9065, "lon": 139.6245 },
   "geoid_height": 39.00,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）さいたま市（2025年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-11100-saitama-shi-2025"

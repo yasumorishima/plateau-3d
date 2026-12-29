@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 33.169, "lon": 129.722 },
   "geoid_height": 32.13,
-  "tile_error": 32,
   "photo_gamma": 0.68,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）佐世保市（2022年度）（国土交通省）",

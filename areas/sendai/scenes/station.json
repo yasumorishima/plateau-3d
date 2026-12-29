@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 38.261, "lon": 140.879 },
   "geoid_height": 41.96,
-  "tile_error": 32,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）仙台市（2024年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-04100-sendai-shi-2024"

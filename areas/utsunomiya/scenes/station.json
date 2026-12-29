@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 36.56, "lon": 139.885 },
   "geoid_height": 42.40,
-  "tile_error": 32,
   "ground_height": 113,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）宇都宮市（2023年度）（国土交通省）",

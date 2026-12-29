@@ -7,7 +7,6 @@
   ],
   "origin": { "lat": 35.4405, "lon": 139.3645 },
   "geoid_height": 38.47,
-  "tile_error": 32,
   "ground_height": 19,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）厚木市（2023年度）（国土交通省）",
