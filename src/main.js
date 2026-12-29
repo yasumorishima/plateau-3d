@@ -14,6 +14,7 @@ import { createMeasure } from './measure.js';
 import { mergeTile, skipPhotoOnPlain } from './mergeTile.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { photoLoaderPlugin } from './photos.js';
+import { createShadows } from './shadows.js';
 import { createPlaces, describe } from './places.js';
 import { createResolution } from './resolution.js';
 import { createRoam } from './roam.js';
@@ -106,7 +107,9 @@ scene.add(createSky(skyUniforms, 10000));
 
 const nightUniforms = createNightUniforms();
 
-let shadowsDirty = false;
+const shadows = createShadows(renderer, sun, scene);
+let shadowsDirty = false; // 影を全部描き直す
+let tilesChanged = false; // 建物が出入りした
 let drawnTime = -Infinity; // 最後に描いた時刻。-Infinity にすると、すぐ描き直す
 
 // 影を描く範囲の中心。中心から離れた所を見て回るときは、付いていく
@@ -276,7 +279,7 @@ const tilesets = area.dataset_ids.map((id) => {
   tiles.setCamera(loadCamera);
   setLoadResolution(tiles);
   frame.ecefToLocal.decompose(tiles.group.position, tiles.group.quaternion, tiles.group.scale);
-  tiles.addEventListener('tile-visibility-change', () => { shadowsDirty = true; });
+  tiles.addEventListener('tile-visibility-change', () => { tilesChanged = true; });
   tiles.addEventListener('load-error', ({ error }) => {
     console.warn(error);
     tilesFailed++;
@@ -398,9 +401,10 @@ function updateStatus(now) {
   if ($('notice').textContent !== notice) $('notice').textContent = notice;
 }
 
-// ms。建物の出入りが続く間は、影の描き直しをまとめる。1 回が重いので、飛んでいる間は長めに空けて引っかかりを減らす
-const SHADOW_INTERVAL = { still: 1500, flying: 4000 };
+const SHADOW_INTERVAL = 1500; // ms。建物の出入りが続く間は、影の描き直しをまとめる
 let shadowTime = -Infinity;
+// 飛んでいる間は描き足すだけにし、止まったら描き直す（1 コマずつ書き出すときは、いつも描き直す）
+const addsShadows = () => flight?.active && !params.has('capture');
 
 // 画面が動いていない間は、描く回数を減らす。描画が軽くなるぶん、建物の解凍（1 コマごとに少しずつ進む）が早く終わる
 // 描くのに時間がかかる端末ほど、間を空ける
@@ -425,13 +429,18 @@ function renderFrame(now) {
   }
   drawnLastFrame = false;
   followShadow();
+  if (tilesChanged && !addsShadows()) {
+    shadowsDirty = true;
+    tilesChanged = false;
+  }
   if (isStill(now)) return;
-  if (shadowsDirty && now - shadowTime > (flight?.active ? SHADOW_INTERVAL.flying : SHADOW_INTERVAL.still)) {
-    renderer.shadowMap.needsUpdate = true;
+  if (shadowsDirty && now - shadowTime > SHADOW_INTERVAL) {
+    shadows.redraw();
     shadowsDirty = false;
     shadowTime = now;
-  }
+  } else if (addsShadows()) shadows.add();
   renderer.render(scene, camera);
+  shadows.finish();
   drawnView.copy(camera.matrixWorld);
   drawnTime = now;
   drawnLastFrame = true;
