@@ -1,4 +1,5 @@
 import { Box3, Sphere } from 'three';
+import { shrinkImage } from './shrinkImage.js';
 
 // PLATEAU の建物の画像は 1 枚 8192×8192（展開すると約 340 MB）のものがあり、
 // そのままではメモリが足りず、タイルの読み込みが途中で止まる。
@@ -23,15 +24,8 @@ export class ShrinkTexturesPlugin {
       const { image } = texture;
       const scale = limit / Math.max(image.width, image.height);
       if (scale >= 1) continue;
-      texture.image = await createImageBitmap(image, {
-        resizeWidth: Math.round(image.width * scale),
-        resizeHeight: Math.round(image.height * scale),
-        resizeQuality: 'medium',
-        premultiplyAlpha: 'none',
-        colorSpaceConversion: 'none',
-      });
+      texture.image = await shrinkImage(image, Math.round(image.width * scale), Math.round(image.height * scale));
       texture.needsUpdate = true;
-      image.close?.();
     }
   }
 }
