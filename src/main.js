@@ -16,7 +16,7 @@ import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { photoLoaderPlugin } from './photos.js';
 import { createShadows } from './shadows.js';
 import { FarPhotosPlugin, openFarPhotos } from './farPhotos.js';
-import { FetchTilePlugin } from './fetchTile.js';
+import { FetchTilePlugin } from './receiveTile.js';
 import { createPlaces, describe } from './places.js';
 import { createResolution } from './resolution.js';
 import { createRoam } from './roam.js';
@@ -275,7 +275,7 @@ const tilesets = area.dataset_ids.map((id) => {
   if (hidden[id]) tiles.registerPlugin(new HiddenTilesPlugin(hidden[id], currentSpot));
   // 読み込みの途中で、部品をまとめて材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
   tiles.registerPlugin({ name: 'MATERIAL_PLUGIN', async processTileModel(model) {
-    mergeTile(model, {
+    await mergeTile(model, {
       photoColor: '#fff',
       plainColor: isPlant ? '#fff' : '#cfc9be', // 灰色は画像の無い建物
       // 元の材質は金属の反射つきで、映り込む景色が無いと黒く沈み、計算も重い

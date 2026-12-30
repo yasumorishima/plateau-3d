@@ -1,6 +1,6 @@
 // 建物のタイル（b3dm・glb）から、要る所だけを受け取る。飛ばすのは次の 4 つ。
 // - 画面で使わない属性の表（住所・用途など）
-// - 面の向き。形のデータの 4 割を占めるが、三角形の 3 点の位置から計算できる（計算は mergeTile.js）
+// - 面の向き。形のデータの 4 割を占めるが、三角形の 3 点の位置から計算できる（計算は mergeParts.js）
 // - 点ごとの色。写真の無い建物では、部品の中の色がたいてい 1 つの灰色なので、1 点分だけを受け取る
 //   （そうでないタイルは、scripts/find-mixed-colors.mjs で前もって調べてある）
 // - 遠くにしか見えない建物の写真（farPhotos.js が、かわりに小さい写真を渡したとき）
@@ -158,7 +158,7 @@ async function fetchLean(url, options, { small, oneGray }) {
     json.bufferViews[json.images[0].bufferView].byteLength = small.photo.length;
     json.buffers[0].byteLength += shift;
   }
-  return new Response(new Blob(pack(head, json, body)));
+  return join(pack(head, json, body)).buffer;
 }
 
 // b3dm の見出し・JSON・形と写真を、1 つのファイルの形に並べる
@@ -187,9 +187,9 @@ function join(parts) {
   return all;
 }
 
-// using は { small, oneGray }（どちらも無くてよい。中身は fetchLean と findSkips）
+// タイルの中身を ArrayBuffer で返す。using は { small, oneGray }（どちらも無くてよい。中身は fetchLean と findSkips）
 export async function fetchTile(url, options, using = {}) {
-  if (usable && /\.(b3dm|glb)($|\?)/.test(url)) {
+  if (usable) {
     try {
       return await fetchLean(url, options, using);
     } catch (error) {
@@ -199,18 +199,7 @@ export async function fetchTile(url, options, using = {}) {
       console.info(error);
     }
   }
-  return fetch(url, options);
-}
-
-export class FetchTilePlugin {
-  name = 'FETCH_TILE_PLUGIN';
-
-  // isOneGray(URL) は、色だけの部品の色がどれも 1 つの灰色だと分かっているタイルか
-  constructor(isOneGray) {
-    this.isOneGray = isOneGray;
-  }
-
-  fetchData(url, options) {
-    return fetchTile(url, options, { oneGray: this.isOneGray(url) });
-  }
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(`タイルを受け取れない（${response.status}）`);
+  return response.arrayBuffer();
 }
