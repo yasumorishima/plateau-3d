@@ -1,12 +1,12 @@
 // scripts/make-far-photos.mjs 用：使っているタイルを調べ、写真を縮める
-import { fetchPart, HEAD, readHeader } from './skipAttributes.js';
+import { fetchPart, readLayout } from './fetchTile.js';
 import { tileKey } from './hiddenTiles.js';
 
 // 今の画面で使うタイル。[tileset の番号, タイルの名前, URL, カメラからの距離（m）] の一覧
 export function tilesInUse(tilesets) {
   const found = [];
   tilesets.forEach((tiles, i) => {
-    if (!tiles.getPluginByName('SKIP_ATTRIBUTES_PLUGIN')) return; // 丸ごと受け取るデータでは、写真を飛ばせない
+    if (!tiles.getPluginByName('FETCH_TILE_PLUGIN')) return; // 丸ごと受け取るデータでは、写真を飛ばせない
     const used = (tile) => tile.traversal?.lastFrameVisited === tiles.frameCount && tile.traversal.used;
     const visit = (tile) => {
       const children = (tile.children ?? []).filter(used);
@@ -22,15 +22,12 @@ export function tilesInUse(tilesets) {
 
 // 写真が 1 枚だけのタイルなら、[ファイルの大きさ, モデルの始まり, 写真の始まり, 写真の終わり] と、縮めた写真（WebP、base64）を返す
 export async function shrinkPhoto(url, longest, quality) {
-  const { total, kept, skipped } = readHeader(await fetchPart(url, {}, `0-${HEAD - 1}`));
-  const model = kept + skipped;
-  const jsonSize = new DataView((await fetchPart(url, {}, `${model}-${model + 19}`)).buffer).getUint32(12, true);
-  const { images = [], bufferViews } = JSON.parse(new TextDecoder().decode(await fetchPart(url, {}, `${model + 20}-${model + 19 + jsonSize}`)));
+  const { model, total, data, json: { images = [], bufferViews } } = await readLayout(url, {});
   if (images.length !== 1) return null;
   const { byteOffset = 0, byteLength } = bufferViews[images[0].bufferView];
-  const start = model + 28 + jsonSize + byteOffset;
+  const start = data + byteOffset;
   const after = Math.min(total, ...bufferViews.map((view) => view.byteOffset ?? 0).filter((at) => at > byteOffset).map((at) => at - byteOffset + start));
-  const file = new Blob([await fetchPart(url, {}, `${start}-${start + byteLength - 1}`)], { type: images[0].mimeType });
+  const file = new Blob([(await fetchPart(url, {}, start, start + byteLength)).bytes], { type: images[0].mimeType });
 
   const full = await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const scale = Math.min(1, longest / Math.max(full.width, full.height));

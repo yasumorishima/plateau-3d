@@ -16,7 +16,7 @@ import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { photoLoaderPlugin } from './photos.js';
 import { createShadows } from './shadows.js';
 import { FarPhotosPlugin, openFarPhotos } from './farPhotos.js';
-import { SkipAttributesPlugin } from './skipAttributes.js';
+import { FetchTilePlugin } from './fetchTile.js';
 import { createPlaces, describe } from './places.js';
 import { createResolution } from './resolution.js';
 import { createRoam } from './roam.js';
@@ -260,7 +260,7 @@ const tilesets = area.dataset_ids.map((id) => {
   if (!dataset.gzip) {
     tiles.registerPlugin(farPhotos && isBuilding
       ? new FarPhotosPlugin(farPhotos, id, { limitOf: (radius) => shrink.limitOf(radius), onChange: () => { drawnTime = -Infinity; } })
-      : new SkipAttributesPlugin());
+      : new FetchTilePlugin());
   }
   if (hidden[id]) tiles.registerPlugin(new HiddenTilesPlugin(hidden[id], currentSpot));
   // 読み込みの途中で、部品をまとめて材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
