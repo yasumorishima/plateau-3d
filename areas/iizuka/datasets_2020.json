@@ -1,0 +1,47 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 40205, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "40205_bldg_lod1",
+      "name": "建築物モデル（飯塚市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 59078924,
+      "url": "https://assets.cms.plateau.reearth.io/assets/c3/4fc87d-52f1-485c-89f8-c75d0e3632fa/40205_iizuka-shi_city_2020_citygml_9_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "40205_bldg_lod2",
+      "name": "建築物モデル（飯塚市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 97096610,
+      "url": "https://assets.cms.plateau.reearth.io/assets/33/c69890-8285-4c1e-91be-1c50df67b60b/40205_iizuka-shi_city_2020_citygml_9_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "40205_bldg_lod2_no_texture",
+      "name": "建築物モデル（飯塚市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 70846770,
+      "url": "https://assets.cms.plateau.reearth.io/assets/bc/d9826f-b23d-4c2f-b971-8bfca2da455e/40205_iizuka-shi_city_2020_citygml_9_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

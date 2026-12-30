@@ -58,16 +58,18 @@ function mergeParts(parts, map, photoColor, plainColor) {
     const { count } = from.position;
     if (geometry.userData.noNormals) from.normal = faceNormals(from.position, geometry.index);
     const tint = material.map ? photoColor : plainColor;
-    const vertexColor = material.vertexColors && from.color;
+    const { gray } = geometry.userData; // 色を 1 点分だけ受け取った部品（fetchTile.js）
+    const vertexColor = gray === undefined && material.vertexColors && from.color;
+    const tone = gray ?? 1;
     for (let k = 0; k < count; k++) {
       // データによって並べ方や数の形式が違うので、配列をそのまま写さず 1 点ずつ読む
       point.fromBufferAttribute(from.position, k).applyMatrix4(mesh.matrix).toArray(position, (v + k) * 3);
       facing.fromBufferAttribute(from.normal, k).applyMatrix3(turn).normalize().multiplyScalar(127);
       const n = (v + k) * 4;
       facing.toArray(normal, n);
-      color[n] = tint.r * (vertexColor ? vertexColor.getX(k) : 1) * 65535;
-      color[n + 1] = tint.g * (vertexColor ? vertexColor.getY(k) : 1) * 65535;
-      color[n + 2] = tint.b * (vertexColor ? vertexColor.getZ(k) : 1) * 65535;
+      color[n] = tint.r * (vertexColor ? vertexColor.getX(k) : tone) * 65535;
+      color[n + 1] = tint.g * (vertexColor ? vertexColor.getY(k) : tone) * 65535;
+      color[n + 2] = tint.b * (vertexColor ? vertexColor.getZ(k) : tone) * 65535;
       if (uv) {
         uv[(v + k) * 2] = material.map ? from.uv.getX(k) : NO_PHOTO;
         uv[(v + k) * 2 + 1] = material.map ? from.uv.getY(k) : NO_PHOTO;

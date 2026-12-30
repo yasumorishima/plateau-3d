@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 144526580,
-      "url": "https://assets.cms.plateau.reearth.io/assets/d7/e3b0a2-850c-452d-bf50-b665c3186954/12217_kashiwa-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/d7/e3b0a2-850c-452d-bf50-b665c3186954/12217_kashiwa-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "12217_bldg_lod2_no_texture",

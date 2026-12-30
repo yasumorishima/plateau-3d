@@ -1,0 +1,47 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 28225, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "28225_bldg_lod1",
+      "name": "建築物モデル（朝来市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 7606649,
+      "url": "https://assets.cms.plateau.reearth.io/assets/bb/d6e44d-f7a4-4011-a8d9-da9cbad16b3e/28225_asago-shi_city_2022_citygml_4_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "28225_bldg_lod2",
+      "name": "建築物モデル（朝来市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 25309296,
+      "url": "https://assets.cms.plateau.reearth.io/assets/5c/81b9a2-d421-4fd8-9bee-79891b4025d0/28225_asago-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "28225_bldg_lod2_no_texture",
+      "name": "建築物モデル（朝来市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 8605958,
+      "url": "https://assets.cms.plateau.reearth.io/assets/17/3f24c4-8dea-4abd-9b73-b7b58374208f/28225_asago-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

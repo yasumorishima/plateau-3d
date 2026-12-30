@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 163506180,
-      "url": "https://assets.cms.plateau.reearth.io/assets/d0/913540-3985-48d1-9c38-814ca0e85e88/23201_toyohashi-shi_city_2024_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/d0/913540-3985-48d1-9c38-814ca0e85e88/23201_toyohashi-shi_city_2024_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "23201_bldg_lod2_no_texture",

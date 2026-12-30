@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 127923220,
-      "url": "https://assets.cms.plateau.reearth.io/assets/38/7256b1-e34d-40c3-992f-a2b98c1a80c8/36201_tokushima-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/38/7256b1-e34d-40c3-992f-a2b98c1a80c8/36201_tokushima-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "36201_bldg_lod2_no_texture",

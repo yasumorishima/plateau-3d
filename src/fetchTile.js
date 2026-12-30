@@ -1,6 +1,8 @@
-// 建物のタイル（b3dm・glb）から、要る所だけを受け取る。飛ばすのは次の 3 つ。
+// 建物のタイル（b3dm・glb）から、要る所だけを受け取る。飛ばすのは次の 4 つ。
 // - 画面で使わない属性の表（住所・用途など）
 // - 面の向き。形のデータの 4 割を占めるが、三角形の 3 点の位置から計算できる（計算は mergeTile.js）
+// - 点ごとの色。写真の無い建物では、部品の中の色がたいてい 1 つの灰色なので、1 点分だけを受け取る
+//   （そうでないタイルは、scripts/find-mixed-colors.mjs で前もって調べてある）
 // - 遠くにしか見えない建物の写真（farPhotos.js が、かわりに小さい写真を渡したとき）
 const B3DM_HEADER = 28; // バイト。b3dm の見出しの大きさ
 const GLB_HEADER = 20; // glb の見出しと、その後ろの JSON の見出し
@@ -42,8 +44,33 @@ export async function readLayout(url, options) {
   return { head, model, total, json, data: model + data, got: { start: model, bytes } };
 }
 
-// 飛ばす所（ファイルの中の [始まり, 終わり]）を集める。面の向きを飛ばす部品には、印を付ける
-function findSkips({ json, data }) {
+// 形のデータの中の、点ごとの数字の並び。三角形が点を共有していない部品では、数字が圧縮されずに「位置・向き・ほか」の順で並ぶ。
+// その前後には、長さの分からない短いデータがある（合わせて rest バイト）。圧縮されていれば null
+export function plainNumbers(part, { json, data }) {
+  const draco = part.extensions?.KHR_draco_mesh_compression;
+  if (!draco || draco.attributes.POSITION !== 0 || draco.attributes.NORMAL !== 1) return null;
+  const { count } = json.accessors[part.attributes.POSITION];
+  if (json.accessors[part.indices]?.count !== count) return null;
+  const hasPhoto = part.attributes.TEXCOORD_0 !== undefined, hasColor = part.attributes.COLOR_0 !== undefined;
+  const { byteOffset = 0, byteLength } = json.bufferViews[draco.bufferView];
+  const rest = byteLength - count * (24 + (hasPhoto ? 8 : 0) + (hasColor ? 12 : 0));
+  if (rest < 0 || rest > count * 2) return null;
+  return { start: data + byteOffset, count, rest, onlyColor: hasColor && !hasPhoto };
+}
+
+// 1 点分の色（12 バイト）から、灰色の明るさを読む。どのバイトから始まるかは分からないが、
+// 灰色なら同じ 4 バイトがくり返すので、0〜1 の数になる始まり方を選ぶ。灰色でなければ null
+export function readGray(bytes) {
+  for (let i = 0; i < 8; i++) if (bytes[i] !== bytes[i + 4]) return null;
+  if (!bytes.some(Boolean)) return 0;
+  const view = new DataView(bytes.buffer, bytes.byteOffset);
+  const found = [0, 1, 2, 3].map((i) => view.getFloat32(i, true)).filter((value) => value > 0.001 && value <= 1);
+  return found.length === 1 ? found[0] : null;
+}
+
+// 飛ばす所（ファイルの中の [始まり, 終わり]）を集める。面の向きを飛ばす部品には、印を付ける。
+// oneGray は、色だけの部品の色がどれも 1 つの灰色だと分かっているか。grays に、色を読む部品と場所を入れる
+function findSkips({ json, data }, oneGray, grays) {
   const skips = [];
   const at = (index) => {
     const { byteOffset = 0, byteLength } = json.bufferViews[index];
@@ -69,31 +96,28 @@ function findSkips({ json, data }) {
     json.extensionsUsed = json.extensionsUsed.filter((name) => !/^EXT_(mesh_features|structural_metadata)$/.test(name));
   }
 
-  // 面の向き：三角形が点を共有していない部品では、点ごとの数字が圧縮されずに「位置・向き・ほか」の順で並ぶ。
-  // その前後には、長さの分からない短いデータがある（合わせて rest バイト）。どちらにあってもよいように、内側だけを飛ばす
+  // 面の向きと、点ごとの色。前後の短いデータがどちらにあってもよいように、内側だけを飛ばす
   for (const part of parts) {
-    const draco = part.extensions?.KHR_draco_mesh_compression;
-    if (!draco || draco.attributes.POSITION !== 0 || draco.attributes.NORMAL !== 1) continue;
-    const { count } = json.accessors[part.attributes.POSITION];
-    if (json.accessors[part.indices]?.count !== count) continue;
-    const other = (part.attributes.TEXCOORD_0 !== undefined ? 8 : 0) + (part.attributes.COLOR_0 !== undefined ? 12 : 0);
-    const [start, end] = at(draco.bufferView);
-    const rest = end - start - count * (24 + other);
-    if (rest < 0 || rest > count * 2) continue; // 数字が圧縮されている
-    const skip = [start + count * 12 + rest, start + count * 24];
+    const numbers = plainNumbers(part, { json, data });
+    if (!numbers) continue;
+    const { start, count, rest, onlyColor } = numbers;
+    const skipColor = oneGray && onlyColor;
+    const skip = [start + count * 12 + rest, start + (skipColor ? count * 36 - 12 : count * 24)];
     if (skip[1] - skip[0] < WORTH) continue;
     skips.push(skip);
     part.extras = { ...part.extras, noNormals: true };
+    if (skipColor) grays.push({ part, at: skip[1] });
   }
   return skips;
 }
 
 // 要る所だけを受け取り、飛ばした所を 0 で埋めたファイルを作る。
 // small は { photo, start, end }。start から end までの写真を、photo（小さい写真）に替える
-async function fetchLean(url, options, small) {
+async function fetchLean(url, options, { small, oneGray }) {
   const layout = await readLayout(url, options);
   const { head, model, total, json, data, got } = layout;
-  const skips = findSkips(layout).filter(([start, end]) => end - start >= WORTH);
+  const grays = [];
+  const skips = findSkips(layout, oneGray, grays).filter(([start, end]) => end - start >= WORTH);
   if (small) {
     if (small.model !== model || small.total !== total) throw new Error('配信元のファイルが変わった');
     skips.push([small.start, small.end]);
@@ -103,18 +127,27 @@ async function fetchLean(url, options, small) {
   // 残りを、続いている所ごとに同時に受け取る
   const known = Math.min(got.start + got.bytes.length, total);
   const pieces = [];
+  const starts = []; // それぞれが、ファイルのどこから始まるか
+  const add = (start, piece) => { starts.push(start); pieces.push(piece); };
   const zeros = (start, end) => new Uint8Array(small?.start === start ? Math.ceil(small.photo.length / 8) * 8 : end - start);
   let at = data;
   for (const [start, end] of [...skips, [total, total]]) {
     if (start > at) {
-      if (at < known) pieces.push(got.bytes.subarray(at - got.start, Math.min(known, start) - got.start));
-      if (start > known) pieces.push(fetchPart(url, options, Math.max(at, known), start).then(({ bytes }) => bytes));
+      if (at < known) add(at, got.bytes.subarray(at - got.start, Math.min(known, start) - got.start));
+      if (start > known) add(Math.max(at, known), fetchPart(url, options, Math.max(at, known), start).then(({ bytes }) => bytes));
     }
-    if (end > start) pieces.push(zeros(start, end));
+    if (end > start) add(start, zeros(start, end));
     if (small?.start === start) pieces.at(-1).set(small.photo);
     at = end;
   }
   const body = await Promise.all(pieces);
+
+  for (const { part, at: place } of grays) {
+    const i = starts.findLastIndex((start) => start <= place);
+    const gray = readGray(join([body[i].subarray(place - starts[i]), body[i + 1] ?? new Uint8Array()]).slice(0, 12));
+    if (gray === null) throw new Error('配信元のファイルが変わった');
+    part.extras.gray = gray;
+  }
 
   if (small) { // 写真が小さくなった分、後ろのデータの場所をずらす
     const place = small.start - data;
@@ -154,13 +187,14 @@ function join(parts) {
   return all;
 }
 
-export async function fetchTile(url, options, small) {
+// using は { small, oneGray }（どちらも無くてよい。中身は fetchLean と findSkips）
+export async function fetchTile(url, options, using = {}) {
   if (usable && /\.(b3dm|glb)($|\?)/.test(url)) {
     try {
-      return await fetchLean(url, options, small);
+      return await fetchLean(url, options, using);
     } catch (error) {
       if (options.signal?.aborted) throw error;
-      if (small) return fetchTile(url, options);
+      if (using.small || using.oneGray) return fetchTile(url, options);
       usable = false;
       console.info(error);
     }
@@ -171,7 +205,12 @@ export async function fetchTile(url, options, small) {
 export class FetchTilePlugin {
   name = 'FETCH_TILE_PLUGIN';
 
+  // isOneGray(URL) は、色だけの部品の色がどれも 1 つの灰色だと分かっているタイルか
+  constructor(isOneGray) {
+    this.isOneGray = isOneGray;
+  }
+
   fetchData(url, options) {
-    return fetchTile(url, options);
+    return fetchTile(url, options, { oneGray: this.isOneGray(url) });
   }
 }

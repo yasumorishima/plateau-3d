@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 231537400,
-      "url": "https://assets.cms.plateau.reearth.io/assets/f4/7e0ed7-43b1-4a86-b21e-2c29bf2daf79/16202_takaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/f4/7e0ed7-43b1-4a86-b21e-2c29bf2daf79/16202_takaoka-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "16202_bldg_lod2_no_texture",

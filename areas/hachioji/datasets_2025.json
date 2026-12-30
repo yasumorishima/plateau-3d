@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 220400750,
-      "url": "https://assets.cms.plateau.reearth.io/assets/5b/5071b2-6b29-40b8-99a9-890e22b8feff/13201_hachioji-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/5b/5071b2-6b29-40b8-99a9-890e22b8feff/13201_hachioji-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13201_bldg_lod2_no_texture",
@@ -66,7 +67,12 @@
       "lod": "2",
       "texture": true,
       "file_size": 552274,
-      "url": "https://assets.cms.plateau.reearth.io/assets/b4/2f68e8-d905-46fa-8858-9e57ce7fe650/13201_hachioji-shi_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/b4/2f68e8-d905-46fa-8858-9e57ce7fe650/13201_hachioji-shi_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": [
+        "data/data2.b3dm",
+        "data/data3.b3dm",
+        "data/data4.b3dm"
+      ]
     },
     {
       "id": "13201_veg_PlantCover_lod1",
@@ -105,7 +111,14 @@
       "lod": "3",
       "texture": true,
       "file_size": 54607,
-      "url": "https://assets.cms.plateau.reearth.io/assets/c6/3d19c9-5636-41f9-adb9-90a5aa3983f7/13201_hachioji-shi_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/c6/3d19c9-5636-41f9-adb9-90a5aa3983f7/13201_hachioji-shi_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data0.b3dm",
+        "data/data1.b3dm",
+        "data/data2.b3dm",
+        "data/data3.b3dm",
+        "data/data4.b3dm"
+      ]
     },
     {
       "id": "13201_veg_SolitaryVegetationObject_lod1",
@@ -144,7 +157,13 @@
       "lod": "3",
       "texture": true,
       "file_size": 137783,
-      "url": "https://assets.cms.plateau.reearth.io/assets/ad/9af122-384a-4750-8b85-a68c6ae8abc9/13201_hachioji-shi_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/ad/9af122-384a-4750-8b85-a68c6ae8abc9/13201_hachioji-shi_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data0.b3dm",
+        "data/data1.b3dm",
+        "data/data2.b3dm",
+        "data/data3.b3dm"
+      ]
     }
   ]
 }

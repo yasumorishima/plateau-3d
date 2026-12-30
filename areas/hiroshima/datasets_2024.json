@@ -40,7 +40,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 36476220,
-      "url": "https://assets.cms.plateau.reearth.io/assets/c3/b0b031-11c9-47c8-90a7-404c5f4c186a/34100_hiroshima-shi_city_2024_citygml_1_op_bldg_3dtiles_34101_naka-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/c3/b0b031-11c9-47c8-90a7-404c5f4c186a/34100_hiroshima-shi_city_2024_citygml_1_op_bldg_3dtiles_34101_naka-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "34101_bldg_lod2_no_texture",
@@ -144,7 +145,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 40869056,
-      "url": "https://assets.cms.plateau.reearth.io/assets/60/984e4f-a2d5-44c3-9b9a-0c2561d260bc/34100_hiroshima-shi_city_2024_citygml_1_op_bldg_3dtiles_34103_minami-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/60/984e4f-a2d5-44c3-9b9a-0c2561d260bc/34100_hiroshima-shi_city_2024_citygml_1_op_bldg_3dtiles_34103_minami-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "34103_bldg_lod2_no_texture",

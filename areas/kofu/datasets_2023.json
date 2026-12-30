@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 101759900,
-      "url": "https://assets.cms.plateau.reearth.io/assets/a7/9a1496-bf6f-4f13-8e1c-43b6c6e88c6f/19201_kofu-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/a7/9a1496-bf6f-4f13-8e1c-43b6c6e88c6f/19201_kofu-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "19201_bldg_lod2_no_texture",
@@ -79,7 +80,14 @@
       "lod": "3",
       "texture": true,
       "file_size": 81535,
-      "url": "https://assets.cms.plateau.reearth.io/assets/26/e2e182-f9e5-4637-b5e1-19472d1bcebe/19201_kofu-shi_city_2023_citygml_2_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/26/e2e182-f9e5-4637-b5e1-19472d1bcebe/19201_kofu-shi_city_2023_citygml_2_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data0.b3dm",
+        "data/data1.b3dm",
+        "data/data2.b3dm",
+        "data/data3.b3dm",
+        "data/data4.b3dm"
+      ]
     },
     {
       "id": "19201_veg_SolitaryVegetationObject_lod3",
@@ -92,7 +100,13 @@
       "lod": "3",
       "texture": true,
       "file_size": 416679,
-      "url": "https://assets.cms.plateau.reearth.io/assets/27/be7e1d-c620-4122-93b5-b6d76b0b8736/19201_kofu-shi_city_2023_citygml_2_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/27/be7e1d-c620-4122-93b5-b6d76b0b8736/19201_kofu-shi_city_2023_citygml_2_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data1.b3dm",
+        "data/data2.b3dm",
+        "data/data3.b3dm",
+        "data/data4.b3dm"
+      ]
     }
   ]
 }

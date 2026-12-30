@@ -66,7 +66,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 69968460,
-      "url": "https://assets.cms.plateau.reearth.io/assets/0e/a8d7bc-9d5b-42f4-a1af-e79555656f38/40100_kitakyushu-shi_city_2020_citygml_7_op_bldg_3dtiles_40106_kokurakita-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/0e/a8d7bc-9d5b-42f4-a1af-e79555656f38/40100_kitakyushu-shi_city_2020_citygml_7_op_bldg_3dtiles_40106_kokurakita-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "40106_bldg_lod2_no_texture",

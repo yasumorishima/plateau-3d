@@ -22,7 +22,7 @@ import { createResolution } from './resolution.js';
 import { createRoam } from './roam.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
-import { HiddenTilesPlugin } from './hiddenTiles.js';
+import { HiddenTilesPlugin, tileKey } from './hiddenTiles.js';
 import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
 
 const treeFiles = import.meta.glob('../areas/*/trees/*.bin', { eager: true, query: '?url', import: 'default' });
@@ -187,6 +187,7 @@ setFloodlit(nightUniforms, area.floodlit ?? [], frame.toLocal);
 const flight = area.flight && createFlight(area.flight, frame.toLocal);
 
 function startFlight() {
+  startSpot = viewSpot();
   flight.start(camera);
   controls.enabled = false;
   tilesets.forEach((tiles) => {
@@ -228,10 +229,17 @@ function calmGreens(shader) {
   );
 }
 
-// 今選んでいる視点（隠れたタイルの一覧の、何桁目を見るか）。自分で動かしたり飛んだりした後は 0
+// 今の視点（隠れたタイルの一覧の、どの桁を見るか）。自分で動かした後は 0。
+// 飛び始めて道すじに乗るまでは、元の視点と飛行のどちらからも見えないタイルだけを省く
 const hidden = params.has('all') ? {} : hiddenTiles[`../areas/${areaId.replace('/', '/hidden/')}.json`] ?? {};
 let shownView = -1;
-const currentSpot = () => (shownView < 0 ? 0 : 1 << shownView);
+let startSpot = 0;
+const viewSpot = () => (shownView < 0 ? 0 : 1 << shownView);
+const currentSpot = () => {
+  if (!flight?.active) return viewSpot();
+  const flying = 1 << area.views.length;
+  return flight.joining ? startSpot && (startSpot | flying) : flying;
+};
 
 // 遠くの建物に使う、小さく縮めた写真
 const farUrl = !params.has('all') && farFiles[`../areas/${areaId.replace('/', '/far/')}.bin`];
@@ -258,9 +266,11 @@ const tilesets = area.dataset_ids.map((id) => {
   tiles.registerPlugin(shrink);
   // 配信元に gzip で置いてあるデータは、一部だけを頼むと圧縮されずに届いて増えるので、丸ごと受け取る
   if (!dataset.gzip) {
+    const mixed = dataset.mixed_colors && new Set(dataset.mixed_colors);
+    const isOneGray = (url) => Boolean(mixed) && !mixed.has(tileKey({ content: { uri: url } }));
     tiles.registerPlugin(farPhotos && isBuilding
-      ? new FarPhotosPlugin(farPhotos, id, { limitOf: (radius) => shrink.limitOf(radius), onChange: () => { drawnTime = -Infinity; } })
-      : new FetchTilePlugin());
+      ? new FarPhotosPlugin(farPhotos, id, { isOneGray, limitOf: (radius) => shrink.limitOf(radius), onChange: () => { drawnTime = -Infinity; } })
+      : new FetchTilePlugin(isOneGray));
   }
   if (hidden[id]) tiles.registerPlugin(new HiddenTilesPlugin(hidden[id], currentSpot));
   // 読み込みの途中で、部品をまとめて材質を替える（ここで替えたものは、タイルと一緒に片付けられる）

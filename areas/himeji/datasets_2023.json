@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 240647360,
-      "url": "https://assets.cms.plateau.reearth.io/assets/0e/d29649-6196-4d81-97c7-41cc343b0942/28201_himeji-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/0e/d29649-6196-4d81-97c7-41cc343b0942/28201_himeji-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "28201_bldg_lod2_no_texture",
@@ -53,7 +54,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 236623,
-      "url": "https://assets.cms.plateau.reearth.io/assets/56/e0c448-a95c-4741-9204-3c86ad0e6bc9/28201_himeji-shi_city_2023_citygml_2_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/56/e0c448-a95c-4741-9204-3c86ad0e6bc9/28201_himeji-shi_city_2023_citygml_2_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     }
   ]
 }

@@ -92,7 +92,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 102040960,
-      "url": "https://assets.cms.plateau.reearth.io/assets/29/10aacf-3830-4ded-8adc-f58ecc71772e/04100_sendai-shi_city_2024_citygml_1_op_bldg_3dtiles_04101_aoba-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/29/10aacf-3830-4ded-8adc-f58ecc71772e/04100_sendai-shi_city_2024_citygml_1_op_bldg_3dtiles_04101_aoba-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "04101_bldg_lod2_no_texture",
@@ -131,7 +132,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 38242080,
-      "url": "https://assets.cms.plateau.reearth.io/assets/df/87cf81-c64a-43df-8365-117b6d1a961b/04100_sendai-shi_city_2024_citygml_1_op_bldg_3dtiles_04102_miyagino-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/df/87cf81-c64a-43df-8365-117b6d1a961b/04100_sendai-shi_city_2024_citygml_1_op_bldg_3dtiles_04102_miyagino-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "04102_bldg_lod2_no_texture",

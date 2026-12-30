@@ -58,6 +58,7 @@ export function createFlight({ speed, points, focus }, toLocal) {
     at,
     scout, // 少し先を飛ぶカメラ。タイルの先読みに使う
     active: false,
+    get joining() { return joined < 1; }, // 今の視点から道すじに乗るまでの間
 
     // いちばん近い所から飛び始める
     start(camera) {

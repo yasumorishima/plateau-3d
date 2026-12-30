@@ -79,7 +79,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 234098200,
-      "url": "https://assets.cms.plateau.reearth.io/assets/85/287c2c-3aef-4d97-873f-ce323360dfda/33100_okayama-shi_city_2025_citygml_1_op_bldg_3dtiles_33101_kita-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/85/287c2c-3aef-4d97-873f-ce323360dfda/33100_okayama-shi_city_2025_citygml_1_op_bldg_3dtiles_33101_kita-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "33101_bldg_lod2_no_texture",

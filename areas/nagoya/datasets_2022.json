@@ -40,7 +40,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 15877705,
-      "url": "https://assets.cms.plateau.reearth.io/assets/8c/61d87b-1235-4a68-8f92-d9fabc3a83a6/23100_nagoya-shi_city_2022_citygml_4_op_bldg_3dtiles_23102_higashi-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/8c/61d87b-1235-4a68-8f92-d9fabc3a83a6/23100_nagoya-shi_city_2022_citygml_4_op_bldg_3dtiles_23102_higashi-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "23102_bldg_lod2_no_texture",
@@ -92,7 +93,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 33251466,
-      "url": "https://assets.cms.plateau.reearth.io/assets/39/2a339e-9442-4e4e-bed6-ee48d5ca8feb/23100_nagoya-shi_city_2022_citygml_4_op_bldg_3dtiles_23104_nishi-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/39/2a339e-9442-4e4e-bed6-ee48d5ca8feb/23100_nagoya-shi_city_2022_citygml_4_op_bldg_3dtiles_23104_nishi-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "23104_bldg_lod2_no_texture",
@@ -131,7 +133,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 80534050,
-      "url": "https://assets.cms.plateau.reearth.io/assets/e2/807542-e5d2-4f05-a1e2-85fa59db11b3/23100_nagoya-shi_city_2022_citygml_4_op_bldg_3dtiles_23105_nakamura-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/e2/807542-e5d2-4f05-a1e2-85fa59db11b3/23100_nagoya-shi_city_2022_citygml_4_op_bldg_3dtiles_23105_nakamura-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "23105_bldg_lod2_no_texture",
@@ -170,7 +173,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 57325708,
-      "url": "https://assets.cms.plateau.reearth.io/assets/40/8090fa-6b99-4e7c-b21c-0e2634f65e01/23100_nagoya-shi_city_2022_citygml_4_op_bldg_3dtiles_23106_naka-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/40/8090fa-6b99-4e7c-b21c-0e2634f65e01/23100_nagoya-shi_city_2022_citygml_4_op_bldg_3dtiles_23106_naka-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "23106_bldg_lod2_no_texture",

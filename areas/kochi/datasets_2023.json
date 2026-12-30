@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 135950670,
-      "url": "https://assets.cms.plateau.reearth.io/assets/fd/54bb5f-3a2a-4ca2-b360-961bf2c0848a/39201_kouchi-shi_pref_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/fd/54bb5f-3a2a-4ca2-b360-961bf2c0848a/39201_kouchi-shi_pref_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "39201_bldg_lod2_no_texture",

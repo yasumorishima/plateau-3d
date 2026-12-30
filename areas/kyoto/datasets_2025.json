@@ -105,7 +105,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 131630216,
-      "url": "https://assets.cms.plateau.reearth.io/assets/71/0af6ab-875e-4c69-bb5e-9e06096e6fcb/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26102_kamigyo-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/71/0af6ab-875e-4c69-bb5e-9e06096e6fcb/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26102_kamigyo-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "26102_bldg_lod2_no_texture",
@@ -183,7 +184,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 176384180,
-      "url": "https://assets.cms.plateau.reearth.io/assets/04/eaac56-936e-49e2-a91b-0db31a6ed192/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26104_nakagyo-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/04/eaac56-936e-49e2-a91b-0db31a6ed192/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26104_nakagyo-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "26104_bldg_lod2_no_texture",
@@ -248,7 +250,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 113131100,
-      "url": "https://assets.cms.plateau.reearth.io/assets/25/dd4c50-5342-4a0b-ac51-05ffb138b8b5/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26105_higashiyama-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/25/dd4c50-5342-4a0b-ac51-05ffb138b8b5/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26105_higashiyama-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "26105_bldg_lod2_no_texture",
@@ -313,7 +316,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 176678900,
-      "url": "https://assets.cms.plateau.reearth.io/assets/f0/2ed501-5480-4ccb-8293-9469a3856f9a/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26106_shimogyo-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/f0/2ed501-5480-4ccb-8293-9469a3856f9a/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26106_shimogyo-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "26106_bldg_lod2_no_texture",
@@ -378,7 +382,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 78940420,
-      "url": "https://assets.cms.plateau.reearth.io/assets/1c/596e87-af58-4394-a4e7-ef429ba5732c/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26107_minami-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/1c/596e87-af58-4394-a4e7-ef429ba5732c/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26107_minami-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "26107_bldg_lod2_no_texture",

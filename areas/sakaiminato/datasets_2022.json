@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 167379000,
-      "url": "https://assets.cms.plateau.reearth.io/assets/c9/fc1f1d-c6d1-43a0-baf7-c867f36aadf4/31204_sakaiminato-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/c9/fc1f1d-c6d1-43a0-baf7-c867f36aadf4/31204_sakaiminato-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "31204_bldg_lod2_no_texture",

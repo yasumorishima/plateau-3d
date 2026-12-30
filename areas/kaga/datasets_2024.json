@@ -1,0 +1,47 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 17206, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "17206_bldg_lod1",
+      "name": "建築物モデル（加賀市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 37122090,
+      "url": "https://assets.cms.plateau.reearth.io/assets/ca/4f0dd5-6616-450b-a269-ce0510ee4e65/17206_kaga-shi_city_2024_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "17206_bldg_lod2",
+      "name": "建築物モデル（加賀市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 144183460,
+      "url": "https://assets.cms.plateau.reearth.io/assets/1d/decef9-40e0-4eba-8768-6ad9b6d39a7b/17206_kaga-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "17206_bldg_lod2_no_texture",
+      "name": "建築物モデル（加賀市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2024,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 45087624,
+      "url": "https://assets.cms.plateau.reearth.io/assets/aa/36a235-f066-4d31-861a-11cf2e25ba66/17206_kaga-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

@@ -79,7 +79,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 58457880,
-      "url": "https://assets.cms.plateau.reearth.io/assets/1a/a1aff2-e86f-4573-998f-b706ff95decf/15100_niigata-shi_city_2023_citygml_2_op_bldg_3dtiles_15103_chuo-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/1a/a1aff2-e86f-4573-998f-b706ff95decf/15100_niigata-shi_city_2023_citygml_2_op_bldg_3dtiles_15103_chuo-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "15103_bldg_lod2_no_texture",

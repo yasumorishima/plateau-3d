@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 67132810,
-      "url": "https://assets.cms.plateau.reearth.io/assets/16/06e56d-a2d4-4fe4-ac91-b2762b96e033/01100_sapporo-shi_city_2020_citygml_7_op_bldg_3dtiles_01101_chuo-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/16/06e56d-a2d4-4fe4-ac91-b2762b96e033/01100_sapporo-shi_city_2020_citygml_7_op_bldg_3dtiles_01101_chuo-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "01101_bldg_lod2_no_texture",

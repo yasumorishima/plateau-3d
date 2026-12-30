@@ -92,7 +92,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 11902373,
-      "url": "https://assets.cms.plateau.reearth.io/assets/f6/438555-e27f-4fb7-bce3-7a11906ce06a/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27102_miyakojima-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/f6/438555-e27f-4fb7-bce3-7a11906ce06a/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27102_miyakojima-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "27102_bldg_lod2_no_texture",
@@ -404,7 +405,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 20944096,
-      "url": "https://assets.cms.plateau.reearth.io/assets/02/821890-fea9-4a5b-b480-6e14102b6eb0/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27118_joto-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/02/821890-fea9-4a5b-b480-6e14102b6eb0/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27118_joto-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "27118_bldg_lod2_no_texture",
@@ -573,7 +575,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 18358660,
-      "url": "https://assets.cms.plateau.reearth.io/assets/92/1459fa-4102-4cfe-a56f-6fe5c7764178/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27127_kita-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/92/1459fa-4102-4cfe-a56f-6fe5c7764178/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27127_kita-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "27127_bldg_lod2_no_texture",
@@ -638,7 +641,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 23365408,
-      "url": "https://assets.cms.plateau.reearth.io/assets/6b/bea10b-2d85-46e6-8786-4ef504aeeb28/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27128_chuo-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/6b/bea10b-2d85-46e6-8786-4ef504aeeb28/27100_osaka-shi_city_2025_citygml_1_op_bldg_3dtiles_27128_chuo-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "27128_bldg_lod2_no_texture",
