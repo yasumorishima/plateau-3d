@@ -150,17 +150,18 @@ for (const spot of spots) {
   scene.add(spot.flag.group);
 }
 // 行き先までの道すじ
-let path = null, routeAt = null; // routeAt は、道すじをたどり直した所
+let paths = {}, path = null, routeMode = 'near', routeAt = null; // routeAt は、道すじをたどり直した所
 const route = createRoute(town, () => { routeAt = null; });
 scene.add(route.mesh);
 let goalKey = '';
 function refreshRoute() {
   const goals = spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
-  const key = goals.map(({ name }) => name).join('/') + goalKind;
+  const key = goals.map(({ name }) => name).join('/') + goalKind + waterIndex;
   if (key === goalKey) return;
   goalKey = key;
+  paths = {};
   path = null;
-  route.setGoals(goals);
+  route.setGoals(goals, waterIndex);
 }
 
 let hour = 10;
@@ -210,20 +211,31 @@ const nearestGoal = (x, z) => spots.filter((spot) => spot.kind === goalKind && i
   .map((spot) => ({ spot, distance: Math.hypot(spot.x - x, spot.z - z) }))
   .sort((a, b) => a.distance - b.distance)[0];
 
+const DEEP = 0.5; // m。ひざの上。これより深い所を歩く長さを、道の見くらべに使う
+// 道すじに、着く所・途中でいちばん深い水・深い水を歩く長さを書きそえる
+function measurePath(found) {
+  if (!found) return null;
+  const { points } = found;
+  let deepest = 0, deep = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [px, pz] = points[i - 1], [qx, qz] = points[i], length = Math.hypot(qx - px, qz - pz), steps = Math.ceil(length);
+    for (let k = 1; k <= steps; k++) {
+      const depth = town.depthAt(px + (qx - px) * k / steps, pz + (qz - pz) * k / steps, waterIndex);
+      deepest = Math.max(deepest, depth);
+      if (depth >= DEEP) deep += length / steps;
+    }
+  }
+  return { ...found, goal: nearestGoal(...points.at(-1)).spot, deepest, deep };
+}
 // 道すじを、少し歩くか見方を変えるたびにたどり直して、地面に矢印を並べる
 function updateRoute() {
   const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
   if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.flooded === flooded) return;
   routeAt = { x: at.x, z: at.z, bird: view.bird, flooded };
-  path = route.find(at.x, at.z, 14);
-  if (path) {
-    path.goal = nearestGoal(...path.points.at(-1)).spot;
-    path.deepest = 0;
-    for (let i = 1; i < path.points.length; i++) {
-      const [px, pz] = path.points[i - 1], [qx, qz] = path.points[i], steps = Math.ceil(Math.hypot(qx - px, qz - pz));
-      for (let k = 1; k <= steps; k++) path.deepest = Math.max(path.deepest, town.depthAt(px + (qx - px) * k / steps, pz + (qz - pz) * k / steps, waterIndex));
-    }
-  }
+  paths = { near: measurePath(route.find('near', at.x, at.z, 14)), shallow: waterIndex >= 0 ? measurePath(route.find('shallow', at.x, at.z, 14)) : null };
+  path = paths[routeMode] ?? paths.near;
+  if (waterIndex < 0) panel.setRoutes(null);
+  else if (paths.near && paths.shallow) panel.setRoutes(paths, routeMode); // 作っている間は、前の値を出しておく
   route.draw(path, { size: view.bird ? 7 : 1.3, spacing: view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
 }
 
@@ -283,6 +295,7 @@ function setHour(next, kind) {
 
 panel.connect({
   setWater, setGoal, setHour,
+  setRouteMode(mode) { routeMode = mode; routeAt = null; },
   setBird(bird) { view.bird = bird; },
   isReady: () => ready,
 });
@@ -353,6 +366,15 @@ function placeCamera(seconds, now) {
   scene.fog.far = quality.wallRange * 1.25;
 }
 
+// カメラから主人公までの線に、車（半分の長さ 3 m ほど）がかかるか
+const CAR_REACH = 3.4; // m
+function blocksView(x, z) {
+  if (view.bird) return false;
+  const { x: cx, z: cz } = camera.position, dx = at.x - cx, dz = at.z - cz;
+  const t = MathUtils.clamp(((x - cx) * dx + (z - cz) * dz) / (dx * dx + dz * dz || 1), 0, 0.9);
+  return Math.hypot(x - cx - dx * t, z - cz - dz * t) < CAR_REACH;
+}
+
 const SHADOW_MOVE = 25; // m。これだけ歩いたら、影の範囲を動かす
 const SHADOW_INTERVAL = 600; // ms
 let shadowTime = -Infinity;
@@ -419,7 +441,7 @@ renderer.setAnimationLoop((now) => {
   hero.group.rotation.y = heading;
   hero.group.scale.setScalar(size);
   hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000 });
-  cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1);
+  cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1, blocksView);
   spots.forEach(({ flag }) => flag.spin(now / 1000));
   if (ready && !panel.isOpen()) {
     const near = spots.filter((spot) => spot.flag.group.visible && Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE)
@@ -466,6 +488,7 @@ if (params.has('capture')) {
       lookTime = performance.now();
     },
     isBuilding: town.isBuilding,
+    routes: () => paths.near && paths.shallow && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, goal }]) => [mode, { meters, deepest, deep, goal: goal.name }])),
     route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, deepest: path.deepest, arrows: route.mesh.count },
     facts: (x, z) => walk.water.map(({ name }, i) => [name, town.depthAt(x, z, i)]),
   };

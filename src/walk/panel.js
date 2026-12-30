@@ -55,7 +55,7 @@ export function createPanel(walk) {
     text('国や県が想定した最大の深さを、3D都市モデルの浸水想定区域データから出しています。必ずこうなる、または水の来ない所なら安全だ、という意味ではありません。水が上がる速さは、見せるための演出です。'),
     make('p', {}, '避難のときは、', link(walk.official), 'で確かめてください。'),
     make('h3', { textContent: '避難場所と道のり' }),
-    text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。地面の黄色い矢印は、歩道を優先して計算した道すじです。信号・工事・通行止めや、水や物でふさがることは考えていません。国や市が決めた避難経路でもありません。歩く時間は 1 分 80 m で計算した目安です。カモメは、見て回りやすいように、人より速く走ります。`),
+    text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。地面の黄色い矢印は、歩道を優先して計算した道すじです。信号や横断歩道の位置、工事・通行止め、物でふさがることは考えていません。「水の浅い道」は、想定で最大の深さのときに、深い所をなるべく避けた道です。浅い所でも、流れやふたの外れた穴で危ないことがあり、安全な道という意味ではありません。国や市が決めた避難経路でもありません。歩く時間は 1 分 80 m で計算した目安です。カモメは、見て回りやすいように、人より速く走ります。`),
     ...(walk.traffic ? [make('h3', { textContent: '車の数' }), text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`)] : []),
     make('h3', { textContent: '街の形と飾り' }),
     text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。'),
@@ -65,7 +65,13 @@ export function createPanel(walk) {
   const text = (value, className = '') => make('p', { textContent: value, className });
 
   const waterButtons = [{ name: 'なし' }, ...walk.water].map(({ name }, i) => make('button', { type: 'button', textContent: name, onclick: () => handlers.setWater(i - 1) }));
-  $('page-water').append(...waterButtons);
+  $('waters').append(...waterButtons);
+  const routeButtons = Object.fromEntries([['near', '近い道'], ['shallow', '水の浅い道']].map(([mode, name]) => {
+    const facts = make('small');
+    const button = make('button', { type: 'button', onclick: () => handlers.setRouteMode(mode) }, make('b', { textContent: name }), facts);
+    $('routes-buttons').append(button);
+    return [mode, { button, facts }];
+  }));
   const pages = ['goal', 'water', 'hour'];
   const openPage = (chosen) => pages.forEach((id) => {
     $(`tab-${id}`).setAttribute('aria-selected', id === chosen);
@@ -116,6 +122,20 @@ export function createPanel(walk) {
       set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分${goal.deepest === undefined ? '' : `・途中の水 最大 ${metersOf(goal.deepest)}`}` : '');
       $('goal-arrow').hidden = !goal;
       if (goal) $('goal-arrow').style.transform = `rotate(${goal.angle}rad)`;
+    },
+    // 近い道と水の浅い道の見くらべ。差が小さいときは、そう伝える
+    setRoutes(paths, chosen) {
+      $('routes').hidden = !paths;
+      if (!paths) return;
+      for (const [mode, { button, facts }] of Object.entries(routeButtons)) {
+        const { meters, deep } = paths[mode];
+        button.setAttribute('aria-pressed', mode === chosen);
+        const value = `${farOf(meters)}・深い水 ${deep < 1 ? 'なし' : farOf(deep)}`;
+        if (facts.textContent !== value) facts.textContent = value;
+      }
+      const { near, shallow } = paths;
+      const isBetter = near.deep - shallow.deep >= 20 || near.deepest - shallow.deepest >= 0.2;
+      set('routes-note', isBetter ? '深い水＝0.5 m 以上の所を歩く長さ。浅い道でも安全とは限りません。' : 'ここからは、回り道をしても水の深さはほとんど変わりません。水が来る前に動くのが大切です。');
     },
     setNotice(value) { set('notice', value); },
     setHour(hour, kind, traffic) {
