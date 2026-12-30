@@ -57,14 +57,21 @@ try {
   await settle();
   await shot('start');
 
-  // 2. 歩く
+  // 2. 歩く（スマホは、いちばん下の帯に親指を置く）
+  const topOf = (id) => page.locator(id).evaluate((element) => element.getBoundingClientRect().top);
+  const heroAt = () => page.evaluate(() => { const { x, z } = globalThis.capture.state(); return globalThis.capture.onScreen(x, z); });
   const before = await state();
   if (device === 'phone') {
     const session = await context.newCDPSession(page);
     const touch = (type, x, y) => session.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-    await touch('touchStart', 100, 400);
-    await touch('touchMove', 100, 330);
+    const pad = await page.locator('#pad').boundingBox();
+    const thumb = { x: pad.x + pad.width / 2, y: pad.y + pad.height / 2 };
+    await touch('touchStart', thumb.x, thumb.y);
+    await touch('touchMove', thumb.x, thumb.y - 40);
     await page.waitForTimeout(4000);
+    await shot('walking');
+    check('歩く指が、主人公より下の帯に収まる', await topOf('#dock') > (await heroAt()).y + 60 && !(await page.locator('#bottom').isVisible()), `指 ${(thumb.y - 40).toFixed(0)}～${thumb.y.toFixed(0)} px、主人公 ${(await heroAt()).y.toFixed(0)} px、画面の高さ ${page.viewportSize().height} px`);
+    check('歩く間も、出典が見えている', await page.locator('#credit').isVisible());
     await touch('touchEnd');
   } else {
     await page.keyboard.down('ArrowUp');
@@ -77,6 +84,8 @@ try {
   await page.waitForTimeout(600);
   const rest = await state();
   check('手を離すと止まる', Math.hypot(rest.x - after.x, rest.z - after.z) < 1.5);
+
+  if (device === 'phone') await page.click('#menu');
 
   // 3. 水の想定：同じ場所で 3 種類を出し、深さの表示が、元の表の値と合うか
   await tab('水の想定');
@@ -98,8 +107,19 @@ try {
   const route = await page.evaluate(() => globalThis.capture.route());
   const straight = Math.hypot(route.points.at(-1)[0] - route.points[0][0], route.points.at(-1)[1] - route.points[0][1]);
   check('避難先までの道すじが出る', route.meters >= straight - 1 && route.meters < straight * 4, `${route.goal} まで ${route.meters.toFixed(0)} m（まっすぐ ${straight.toFixed(0)} m）、矢印 ${route.arrows} 個、途中の水 最大 ${route.deepest.toFixed(1)} m`);
-  const label = await page.locator('#goal-far').textContent();
-  check('道のりと途中の水の深さが出る', label.includes('道のり') && label.includes('途中の水'), label);
+  const label = `${await page.locator('#goal-far').textContent()}・途中の最大 ${await page.locator('#way-value').textContent()}`;
+  check('道のりと途中の水の深さが出る', label.includes('道のり') && /最大 [\d.]+ m/.test(label) && await page.locator('#way').isVisible(), label);
+  check('避難経路ではないことが、道のりの下に出る', await page.locator('#goal-note').isVisible(), await page.locator('#goal-note').textContent());
+  // 行き先を選ぶと、道すじの進む方を向く：いったん後ろを向けてから、選び直す
+  await page.evaluate(({ x, z, ahead }) => globalThis.capture.place(x, z, Math.atan2(-(ahead[0] - x), -(ahead[1] - z)) + Math.PI), { ...rest, ahead: route.points[1] });
+  await press(facts[0][0]);
+  await page.waitForTimeout(3000);
+  const ahead = await page.evaluate(() => {
+    const [[x, z], [nx, nz]] = globalThis.capture.route().points, length = Math.hypot(nx - x, nz - z), far = Math.min(8, length);
+    return globalThis.capture.onScreen(x + (nx - x) * far / length, z + (nz - z) * far / length);
+  });
+  const free = [await page.locator('#goal').evaluate((element) => element.getBoundingClientRect().bottom), await topOf('#dock')];
+  check('行き先を選ぶと、道すじが前に見える', ahead && ahead.x > 0 && ahead.x < page.viewportSize().width && ahead.y > free[0] && ahead.y < (await heroAt()).y, ahead && `8 m 先の矢印 ${ahead.x.toFixed(0)}, ${ahead.y.toFixed(0)} px（枠の間 ${free.map((value) => value.toFixed(0)).join('～')}）`);
   check('道すじが建物を通らない', await page.evaluate((points) => points.slice(1).every(([x, z], i) => {
     const [px, pz] = points[i], steps = Math.ceil(Math.hypot(x - px, z - pz) * 2);
     return Array.from({ length: steps }, (_, k) => (k + 1) / steps).every((t) => !globalThis.capture.isBuilding(px + (x - px) * t, pz + (z - pz) * t));
@@ -135,8 +155,27 @@ try {
   await page.click('#bird');
   await settle();
   await shot('shallow');
+  const tag = await page.locator('#goal-tag').boundingBox();
+  const between = [await page.locator('#goal').evaluate((element) => element.getBoundingClientRect().bottom), (await heroAt()).y];
+  check('上から見ると、遠い行き先の名前と道のりが上の側に出る', tag && tag.x >= 0 && tag.x + tag.width <= page.viewportSize().width && tag.y >= between[0] && tag.y + tag.height < between[1], `${(await page.locator('#goal-tag').innerText()).replace(/\s+/g, ' ')}（${tag?.y.toFixed(0)} px、主人公 ${between[1].toFixed(0)} px）`);
   await page.click('#bird');
   await page.getByRole('button', { name: '近い道' }).click();
+
+  // 自動で歩く：何も触らずに道すじを進み、押すと止まる
+  const readRoute = () => page.evaluate(() => globalThis.capture.route()?.meters);
+  await page.waitForTimeout(700);
+  const lengthBefore = await readRoute();
+  await page.click('#auto');
+  await page.waitForTimeout(8000);
+  await shot('auto');
+  const lengthAfter = await readRoute();
+  check('自動で歩くと、道のりが短くなる', lengthBefore - lengthAfter > 8, `${lengthBefore.toFixed(0)} → ${lengthAfter.toFixed(0)} m`);
+  await page.click('#auto');
+  const stopped = await state();
+  await page.waitForTimeout(800);
+  const still = await state();
+  check('もう一度押すと止まる', Math.hypot(still.x - stopped.x, still.z - stopped.z) < 1.5 && await page.locator('#auto').getAttribute('aria-pressed') === 'false');
+  if (device === 'phone') await page.click('#menu');
   await press(facts[0][0]);
 
   // 5. 避難場所とスタンプに着く

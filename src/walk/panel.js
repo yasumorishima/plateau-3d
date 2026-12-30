@@ -49,17 +49,22 @@ export function createPanel(walk) {
     bar.style.width = `${Math.min(depth / 3, 1) * 100}%`;
     return make('li', {}, make('span', { textContent: name }), make('b', { textContent: depth ? metersOf(depth) : '0 m' }), make('div', { className: 'bar' }, bar), make('small', { textContent: depthWords(depth) }));
   }));
+  // 大事な 3 つを先に出し、残りはたたんでおく
+  const fold = (title, ...children) => make('details', {}, make('summary', { textContent: title }), ...children);
   const about = () => open(
     make('h2', { textContent: 'この画面について' }),
-    make('h3', { textContent: '水の深さ' }),
-    text('国や県が想定した最大の深さを、3D都市モデルの浸水想定区域データから出しています。必ずこうなる、または水の来ない所なら安全だ、という意味ではありません。水が上がる速さは、見せるための演出です。'),
-    make('p', {}, '避難のときは、', link(walk.official), 'で確かめてください。'),
-    make('h3', { textContent: '避難場所と道のり' }),
-    text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。地面の黄色い矢印は、歩道を優先して計算した道すじです。信号や横断歩道の位置、工事・通行止め、物でふさがることは考えていません。「水の浅い道」は、想定で最大の深さのときに、深い所をなるべく避けた道です。浅い所でも、流れやふたの外れた穴で危ないことがあり、安全な道という意味ではありません。国や市が決めた避難経路でもありません。歩く時間は 1 分 80 m で計算した目安です。カモメは、見て回りやすいように、人より速く走ります。`),
-    ...(walk.traffic ? [make('h3', { textContent: '車の数' }), text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`)] : []),
-    make('h3', { textContent: '街の形と飾り' }),
-    text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。'),
-    make('p', { className: 'small' }, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・指定緊急避難場所）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成'),
+    make('ul', { className: 'key' },
+      make('li', {}, make('b', { textContent: '水の深さは、想定で最大の場合' }), make('span', { textContent: '必ずこうなる、または水の来ない所なら安全だ、という意味ではありません。' })),
+      make('li', {}, make('b', { textContent: '黄色い矢印は、計算した目安' }), make('span', { textContent: '国や市が決めた避難経路ではありません。信号や横断歩道の位置、工事・通行止め、物でふさがることは考えていません。' })),
+      make('li', {}, make('b', { textContent: '避難は、公式の情報で確かめる' }), make('span', {}, link(walk.official))),
+    ),
+    make('div', {},
+      fold('水の深さと「水の浅い道」', text('深さは、国や県が想定した最大のものを、3D都市モデルの浸水想定区域データから出しています。水が上がる速さは、見せるための演出です。「水の浅い道」は、想定で最大の深さのときに、深い所をなるべく避けた道です。浅い所でも、流れやふたの外れた穴で危ないことがあり、安全な道という意味ではありません。')),
+      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。カモメは、見て回りやすいように、人より速く走ります。`)),
+      ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
+      fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
+      fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・指定緊急避難場所）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
+    ),
   );
   $('about').addEventListener('click', about);
   const text = (value, className = '') => make('p', { textContent: value, className });
@@ -92,16 +97,75 @@ export function createPanel(walk) {
   let dayKind = 'weekday';
   Object.entries(dayButtons).forEach(([kind, button]) => button.addEventListener('click', () => handlers.setHour(Number($('hour').value), kind)));
   $('start').addEventListener('click', () => { $('intro').hidden = true; $('hud').inert = false; });
+  // 指で使うときは、歩く（下を親指の場所にする）と、選ぶ（枠を開く）を切り替える
+  let isTouch = false;
+  const setWalking = (walking) => {
+    document.body.classList.toggle('walking', isTouch && walking);
+    $('menu').textContent = walking ? '行き先・水・時刻' : 'とじて歩く';
+    $('menu').setAttribute('aria-expanded', !walking);
+  };
+  const setTouch = () => {
+    if (isTouch) return;
+    isTouch = true;
+    document.body.classList.add('touch');
+    setWalking(true);
+  };
+  if (matchMedia('(pointer: coarse)').matches) setTouch();
+  const isWalking = () => document.body.classList.contains('walking');
+  $('menu').addEventListener('click', () => setWalking(!isWalking()));
+  $('auto').addEventListener('click', () => handlers.setAuto($('auto').getAttribute('aria-pressed') !== 'true'));
+  const PAD_MARGIN = 16; // px。帯の少し上に触れても歩けるようにする
 
   const set = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
   return {
     connect(next) { handlers = next; },
     // 上と下の枠に隠れない所の中心（画面の座標）
-    freeCenter() {
-      const bottom = $('bottom').getBoundingClientRect(), head = $('head').getBoundingClientRect();
+    freeCenter(bird) {
+      const bottom = $('dock').getBoundingClientRect(), head = $('head').getBoundingClientRect();
       return bottom.top < innerHeight * 0.25
-        ? { x: bottom.left / 2, y: innerHeight * 0.55 }
-        : { x: innerWidth / 2, y: head.bottom + (bottom.top - head.bottom) * 0.62 };
+        ? { x: bottom.left / 2, y: innerHeight * (bird ? 0.86 : 0.55) }
+        : { x: innerWidth / 2, y: head.bottom + (bottom.top - head.bottom) * (bird ? 0.86 : isWalking() ? 0.52 : 0.62) }; // 上から見るときは行き先の側を広く、歩くときは親指から離す
+    },
+    setTouch,
+    isPad(x, y) {
+      const { left, right, top } = $('dock').getBoundingClientRect();
+      return isWalking() && x >= left && x <= right && y >= top - PAD_MARGIN;
+    },
+    setAuto(on) {
+      $('auto').textContent = on ? '■ とまる' : '▶ 自動で歩く';
+      $('auto').setAttribute('aria-pressed', on);
+      if (on) setWalking(true);
+    },
+    // 上から見たときの、いまいる所の印。ビルのかげに入っても分かるようにする
+    setHere(at) {
+      if ($('here').hidden !== !at) $('here').hidden = !at;
+      if (at) $('here').style.transform = `translate(${at.x}px, ${at.y}px)`;
+    },
+    // 上から見たときの、行き先の札。画面の外にあるときは、その方向の端に置いて向きを示す
+    setTag(tag) {
+      const box = $('goal-tag');
+      if (box.hidden !== !tag) box.hidden = !tag;
+      if (!tag) return;
+      const { name, meters, kind, angle, seen, hero } = tag;
+      box.dataset.kind = kind;
+      const [arrow, title, far] = box.children;
+      if (title.textContent !== name) title.textContent = name;
+      const words = `この先 ${farOf(meters)}`;
+      if (far.textContent !== words) far.textContent = words;
+      const wide = box.offsetWidth / 2 + 10, tall = box.offsetHeight / 2 + 8;
+      const dock = $('dock').getBoundingClientRect(), isBeside = dock.top < innerHeight * 0.25;
+      const left = wide, right = Math.max(left, (isBeside ? dock.left : innerWidth) - wide);
+      const top = $('goal').getBoundingClientRect().bottom + tall, bottom = Math.max(top, (isBeside ? innerHeight : dock.top) - tall);
+      const isInside = seen && seen.x >= 0 && seen.x <= innerWidth && seen.y - 34 >= top && seen.y <= bottom;
+      let x = seen?.x, y = seen?.y - 34; // 旗に重ならないよう、少し上
+      if (!isInside) {
+        const dx = Math.sin(angle), dy = -Math.cos(angle);
+        const reach = Math.min(dx ? ((dx > 0 ? right : left) - hero.x) / dx : Infinity, dy ? ((dy > 0 ? bottom : top) - hero.y) / dy : Infinity);
+        x = hero.x + dx * Math.max(reach, 0);
+        y = hero.y + dy * Math.max(reach, 0);
+      }
+      arrow.style.transform = `rotate(${isInside ? Math.PI : angle}rad)`;
+      box.style.transform = `translate(${Math.min(Math.max(x, left), right)}px, ${Math.min(Math.max(y, top), bottom)}px) translate(-50%, -50%)`;
     },
     isOpen: () => card.open || !$('intro').hidden,
     loading: (count) => set('start', count ? `街を組み立てています（残り ${count}）` : '街を組み立てています'),
@@ -119,8 +183,12 @@ export function createPanel(walk) {
     },
     setGoal(goal, kind) {
       set('goal-name', goal ? goal.name : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
-      set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分${goal.deepest === undefined ? '' : `・途中の水 最大 ${metersOf(goal.deepest)}`}` : '');
+      set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分` : '');
       $('goal-arrow').hidden = !goal;
+      $('goal-note').hidden = !goal || kind !== 'shelter';
+      $('way').hidden = goal?.deepest === undefined;
+      if (goal?.deepest !== undefined) set('way-value', goal.deepest ? metersOf(goal.deepest) : '0 m');
+      $('auto').disabled = !goal;
       if (goal) $('goal-arrow').style.transform = `rotate(${goal.angle}rad)`;
     },
     // 近い道と水の浅い道の見くらべ。差が小さいときは、そう伝える
