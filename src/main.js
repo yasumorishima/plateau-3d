@@ -21,11 +21,13 @@ import { createResolution } from './resolution.js';
 import { createRoam } from './roam.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
+import { HiddenTilesPlugin } from './hiddenTiles.js';
 import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
 
 const treeFiles = import.meta.glob('../areas/*/trees/*.bin', { eager: true, query: '?url', import: 'default' });
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
 const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
+const hiddenTiles = import.meta.glob('../areas/*/hidden/*.json', { eager: true, import: 'default' });
 const DEFAULT_AREA = 'yokohama/minatomirai'; // <街>/<場所>
 
 const params = new URLSearchParams(location.search);
@@ -224,6 +226,11 @@ function calmGreens(shader) {
   );
 }
 
+// 今選んでいる視点（隠れたタイルの一覧の、何桁目を見るか）。自分で動かしたり飛んだりした後は 0
+const hidden = params.has('all') ? {} : hiddenTiles[`../areas/${areaId.replace('/', '/hidden/')}.json`] ?? {};
+let shownView = -1;
+const currentSpot = () => (shownView < 0 ? 0 : 1 << shownView);
+
 const dracoLoader = new DRACOLoader();
 let tilesFailed = 0;
 const tilesets = area.dataset_ids.map((id) => {
@@ -244,6 +251,7 @@ const tilesets = area.dataset_ids.map((id) => {
   }));
   tiles.registerPlugin(shrink);
   tiles.registerPlugin(new SkipAttributesPlugin());
+  if (hidden[id]) tiles.registerPlugin(new HiddenTilesPlugin(hidden[id], currentSpot));
   // 読み込みの途中で、部品をまとめて材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
   tiles.registerPlugin({ name: 'MATERIAL_PLUGIN', async processTileModel(model) {
     mergeTile(model, {
@@ -347,6 +355,7 @@ const viewButtons = area.views.map((view) => {
   return button;
 });
 function markView(chosen) {
+  shownView = area.views.indexOf(chosen);
   viewButtons.forEach((button, i) => { button.setAttribute('aria-pressed', area.views[i] === chosen); });
 }
 $('views').append(...viewButtons);
@@ -455,18 +464,30 @@ setView(area.views[0]);
 if (flight && params.has('capture')) {
   // ?capture：外から時刻を指定して 1 コマずつ描く（画面の確認や動画の書き出し用）
   startFlight();
+  const drawNow = () => {
+    const idle = !isLoading();
+    drawnTime = -Infinity;
+    shadowTime = -Infinity; // 影の描き直しを後回しにしない
+    renderFrame(performance.now());
+    return idle && !isLoading() && !shadowsDirty;
+  };
   globalThis.capture = {
     seconds: flight.length / flight.speed,
+    views: area.views.length,
+    datasets: area.dataset_ids,
     isLoading,
     // 戻り値は、建物も影もそろった絵になったか
     draw(seconds) {
-      const idle = !isLoading();
+      if (!flight.active) startFlight();
       flight.seek(seconds, camera);
-      drawnTime = -Infinity;
-      shadowTime = -Infinity; // 影の描き直しを後回しにしない
-      renderFrame(performance.now());
-      return idle && !isLoading() && !shadowsDirty;
+      return drawNow();
     },
+    // 決まった視点から描く
+    look(index) {
+      if (shownView !== index) setView(area.views[index]);
+      return drawNow();
+    },
+    countSeen: async () => (await import('./countSeen.js')).countSeen(renderer, scene, camera, tilesets),
   };
 } else {
   let last = performance.now();
