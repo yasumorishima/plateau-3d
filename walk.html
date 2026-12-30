@@ -75,6 +75,7 @@
   #card-body { display: grid; gap: 10px; }
   #card-close { width: 100%; margin-top: 14px; background: #d93a63; }
   .seal { justify-self: start; padding: 2px 14px; border: 3px solid #d93a63; border-radius: 999px; color: #d93a63; font-weight: 900; transform: rotate(-3deg); }
+  .seal.blue { border-color: #2f8fe0; color: #1c62a3; }
   .seal.green { border-color: var(--green); color: #16785a; }
   h2 { font-size: 22px; line-height: 1.35; }
   h3 { margin: 6px 0 0; font-size: 15px; }
@@ -121,9 +122,9 @@
   </div>
   <div id="bottom" class="box">
     <div id="tabs" role="tablist"><button type="button" role="tab" id="tab-goal" aria-controls="page-goal">行き先</button><button type="button" role="tab" id="tab-water" aria-controls="page-water">水の想定</button><button type="button" role="tab" id="tab-hour" aria-controls="page-hour">時刻と車</button></div>
-    <div id="page-goal" role="tabpanel" aria-labelledby="tab-goal" class="choices"><button id="goal-stamp" type="button">スタンプ <span id="stamp-count"></span></button><button id="goal-shelter" type="button">避難場所</button></div>
+    <div id="page-goal" role="tabpanel" aria-labelledby="tab-goal" class="choices"><button id="goal-stamp" type="button">スタンプ <span id="stamp-count"></span></button><button id="goal-shelter" type="button">避難場所</button><button id="goal-supply" type="button">給水所</button></div>
     <div id="page-water" role="tabpanel" aria-labelledby="tab-water" class="choices" hidden></div>
-    <div id="page-hour" role="tabpanel" aria-labelledby="tab-hour" hidden><div class="row"><label for="hour" id="hour-label"></label><input id="hour" type="range" min="0" max="23" step="1"><div class="day" role="group" aria-label="曜日"><button id="weekday" type="button">平日</button><button id="weekend" type="button">土日</button></div></div><p id="traffic"></p></div>
+    <div id="page-hour" role="tabpanel" aria-labelledby="tab-hour" hidden><div class="row"><label for="hour" id="hour-label"></label><input id="hour" type="range" min="0" max="23" step="1"><div class="day" role="group" aria-label="曜日"><button id="weekday" type="button">平日</button><button id="weekend" type="button">土日祝</button></div></div><p id="traffic"></p></div>
     <p id="credit"></p>
   </div>
 </div>
@@ -133,7 +134,8 @@
     <ul>
       <li>📍 9 か所を歩いて、スタンプを集める</li>
       <li>🌊 水を出して、津波・高潮・洪水の想定の深さをその場で見くらべる</li>
-      <li>🏫 避難場所まで、歩いて何分かを知る</li>
+      <li>🏫 避難場所と、津波から逃げ込める建物まで、歩いて何分かを知る</li>
+      <li>🚰 断水のときに水をもらえる場所を見つける</li>
     </ul>
     <p class="note">スマホ：画面の左半分で歩く、右半分で見回す。パソコン：矢印か WASD で歩く（Shift で走る）、ドラッグで見回す。</p>
     <button id="start" type="button" disabled>街を組み立てています</button>

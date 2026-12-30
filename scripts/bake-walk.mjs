@@ -246,7 +246,8 @@ console.log(`細かい道路 ${painted} マス、標高との差は平均 ${(gap
 // ---- 建物：人の高さにかかっている所は通れない（高い所だけにある屋根や渡り廊下の下は通れる）
 const CLEAR = 2.2; // m
 const lowest = new Float32Array(cells).fill(Infinity), highest = new Float32Array(cells).fill(-Infinity);
-const named = new Map(walk.stamps.filter((s) => s.building).map((s) => [s.building, [Infinity, Infinity, -Infinity, -Infinity]]));
+const tsunami = walk.tsunami_buildings ? await json(new URL(walk.tsunami_buildings, folder)) : null;
+const named = new Map([...walk.stamps, ...tsunami?.facilities ?? []].filter((s) => s.building).map((s) => [s.building, [Infinity, Infinity, -Infinity, -Infinity]]));
 for (const dataset of walk.footprints) {
   await eachTriangle(dataset, (a, b, c, table, batch) => {
     const name = table.attributes?.[batch]?.['gml:name'];
@@ -294,7 +295,7 @@ function nearestStreet(x, z) {
   }
   return { x: left + best % width + 0.5, z: top + Math.floor(best / width) + 0.5, away: nearest };
 }
-const stamps = walk.stamps.map(({ name, building, at }) => {
+function doorOf({ name, building, at }) {
   let from;
   if (building) {
     const [x0, z0, x1, z1] = named.get(building);
@@ -302,9 +303,10 @@ const stamps = walk.stamps.map(({ name, building, at }) => {
     from = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
   } else from = frame.toLocal(...at, 0);
   const { x, z, away } = nearestStreet(from.x, from.z);
-  console.log(`スタンプ ${name}：指定の位置から ${away.toFixed(0)} m の道`);
+  console.log(`${name}：指定の位置から ${away.toFixed(0)} m の道`);
   return { name, x, z };
-});
+}
+const stamps = walk.stamps.map(doorOf);
 
 // ---- 水：想定される水面の高さと地面の差。元の区分（0.5 m 未満など）からはみ出した分は、区分に合わせる
 const RANKS = { '0.5m未満': [0.05, 0.5], '0.5m以上3m未満': [0.5, 3], '3m以上5m未満': [3, 5], '5m以上10m未満': [5, 10], '10m以上20m未満': [10, 20] };
@@ -361,6 +363,29 @@ await Promise.all(tilesAt(10).flatMap(([x, y]) => walk.water.map(async ({ id: ha
     }
   }
 })));
+
+// 津波避難施設（市と協定を結んだ建物）。避難場所と重なる学校（also_shelters）は、避難場所のほうだけに載せる
+for (const { basis, building, at, ...facility } of tsunami?.facilities ?? []) shelters.push({ ...facility, ...doorOf({ name: facility.name, building, at }), for: ['tsunami'], building: true });
+
+// 災害時給水所。同じ場所の設備は、1 か所にまとめる
+const supplies = [];
+if (walk.supply) {
+  const [head, ...rows] = new TextDecoder('shift_jis').decode(await get(walk.supply.file)).trim().split(/\r?\n/).map((line) => line.split(','));
+  const column = (name) => {
+    const index = head.indexOf(name);
+    if (index < 0) throw new Error(`列がありません：${name}`);
+    return index;
+  };
+  const [type, name, lat, lon, capacity] = ['Type', 'Name', 'Latitude', 'Longitude', 'Capacity'].map(column);
+  for (const row of rows) {
+    const [px, py] = [Number(row[lon]), Number(row[lat])];
+    if (!(px > west && px < east && py > south && py < north)) continue;
+    const equipment = { type: row[type], cubic: Number(row[capacity].match(/(\d+)m3/)?.[1] ?? 0) };
+    const found = supplies.find((s) => s.name === row[name]);
+    if (found) found.equipment.push(equipment);
+    else supplies.push({ ...doorOf({ name: row[name], at: [px, py] }), equipment: [equipment] });
+  }
+}
 
 // ---- 街路樹と街灯：1 つずつの位置と高さ [x, z, 高さ]
 async function objects(dataset, wanted) {
@@ -443,8 +468,8 @@ function png(pixel) {
 }
 const groundPng = png((i) => { const v = Math.round((ground[i] + 30) * 100); return [v >> 8, v & 255, kind[i]]; });
 const waterPng = png((i) => [0, 1, 2].map((k) => Math.min(255, Math.ceil((depths[k]?.[i] ?? 0) * 25))));
-const map = JSON.stringify({ left, top, width, height, roads, shelters, stamps, trees: [...trees, ...planted], lamps });
+const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, stamps, trees: [...trees, ...planted], lamps });
 await writeFile(new URL('ground.png', folder), groundPng);
 await writeFile(new URL('water.png', folder), waterPng);
 await writeFile(new URL('map.json', folder), `${map}\n`);
-console.log(`${width}×${height} マス、ground ${groundPng.length >> 10} KB、water ${waterPng.length >> 10} KB、map ${map.length >> 10} KB、道 ${roads.length} 本、避難場所 ${shelters.length} か所、木 ${trees.length}＋${planted.length} 本、街灯 ${lamps.length} 本`);
+console.log(`${width}×${height} マス、ground ${groundPng.length >> 10} KB、water ${waterPng.length >> 10} KB、map ${map.length >> 10} KB、道 ${roads.length} 本、避難場所と津波避難施設 ${shelters.length} か所、給水所 ${supplies.length} か所、木 ${trees.length}＋${planted.length} 本、街灯 ${lamps.length} 本`);

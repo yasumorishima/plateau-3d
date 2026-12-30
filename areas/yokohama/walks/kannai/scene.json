@@ -1,6 +1,7 @@
 {
   "title": "横浜・関内を歩く",
   "name": "横浜・関内",
+  "city_name": "横浜市",
   "datasets_file": "datasets_2024.json",
   "origin": { "lat": 35.4463, "lon": 139.638 },
   "geoid_height": 36.44,
@@ -17,6 +18,14 @@
     { "id": "surge", "name": "高潮", "dataset": "14100_htd_14_1", "shelter": "skhb03" },
     { "id": "flood", "name": "大岡川の洪水", "dataset": "14100_fld_pref_oookagawa_oookagawa-hinogawa-etc_l2", "shelter": "skhb01" }
   ],
+  "tsunami_date": "2026 年 11 月 16 日",
+  "tsunami_page": "https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/tsunami/tsunami.html",
+  "tsunami_buildings": "tsunami-buildings.json",
+  "supply": {
+    "name": "横浜市水道局「災害時給水所」",
+    "page": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/suido-gesui/suido/torikumi/saigai/oukyu-kyusui.html",
+    "file": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/suido-gesui/suido/torikumi/saigai/oukyu-kyusui.files/opendate-saigaijikyuusuijyo.csv"
+  },
   "stamps": [
     { "name": "日本大通り", "at": [139.6425, 35.4468] },
     { "name": "横浜税関", "building": "横浜税関" },
@@ -28,7 +37,7 @@
     { "name": "横浜市役所", "building": "横浜市役所" },
     { "name": "みなと総合高校", "building": "市立みなと総合高等学校" }
   ],
-  "traffic": { "counter": "3110180", "place": "神奈川区新町の国道", "days": ["20261201", "20261227"] },
+  "traffic": { "counter": "3110180", "place": "神奈川区新町の国道", "days": 28 },
   "official": { "text": "横浜市のハザードマップ", "url": "https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/" },
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省）",
