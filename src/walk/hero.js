@@ -1,0 +1,145 @@
+// 主人公：カモメ（ウミネコに似せた形）。水の深さと見くらべられるよう、背の高さはおとなと同じ 1.65 m にしてある
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, SphereGeometry, Vector3 } from 'three';
+
+export const HERO_HEIGHT = 1.65;
+const FLOAT_DEPTH = 0.8; // m。これより深いと浮いて泳ぐ
+const DRAFT = 0.72; // m。浮いているとき、足の先は水面のこれだけ下
+
+const WHITE = new Color('#f1f2f0'), GRAY = new Color('#5d666f'), BLACK = new Color('#17191c'), YELLOW = new Color('#d9b02c'), RED = new Color('#b3241c');
+
+// 骨組み [x, y, z, 横の半径, 縦の半径] を通る、なめらかな筒。colorAt(先頭からの割合, まわりの角度の上下) で点ごとに塗る。前は −z
+function loft(rings, colorAt, { along = 48, around = 24 } = {}) {
+  const center = new CatmullRomCurve3(rings.map(([x, y, z]) => new Vector3(x, y, z)), false, 'centripetal');
+  const radius = new CatmullRomCurve3(rings.map(([, , , a, b]) => new Vector3(a, b, 0)), false, 'centripetal');
+  const position = [], color = [], index = [];
+  const at = new Vector3(), size = new Vector3(), ahead = new Vector3(), up = new Vector3(), side = new Vector3(1, 0, 0);
+  for (let i = 0; i <= along; i++) {
+    const t = i / along;
+    center.getPoint(t, at);
+    radius.getPoint(t, size);
+    center.getTangent(t, ahead);
+    up.crossVectors(side, ahead).normalize();
+    if (up.y < 0) up.negate();
+    for (let j = 0; j <= around; j++) {
+      const angle = j / around * Math.PI * 2;
+      const x = Math.cos(angle) * Math.max(size.x, 0.002), y = Math.sin(angle) * Math.max(size.y, 0.002);
+      position.push(at.x + x, at.y + up.y * y, at.z + up.z * y);
+      colorAt(t, Math.sin(angle)).toArray(color, color.length);
+      const k = i * (around + 1) + j;
+      if (i < along && j < around) index.push(k, k + 1, k + around + 1, k + 1, k + around + 2, k + around + 1);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(color), 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// 羽の重なりを、細かい明るさのむらで付ける
+function feathers() {
+  const material = new MeshLambertMaterial({ vertexColors: true, side: 2 });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBody;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBody = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBody;')
+      .replace('#include <color_fragment>', /* glsl */`
+        #include <color_fragment>
+        vec2 row = vec2(vBody.x * 16.0 + vBody.y * 16.0, vBody.z * 13.0);
+        row.x += 0.5 * mod(floor(row.y), 2.0);
+        vec2 cell = fract(row) - vec2(0.5, 0.0);
+        diffuseColor.rgb *= 1.0 - 0.13 * smoothstep(0.55, 0.98, cell.y + cell.x * cell.x * 1.4) * (1.0 - smoothstep(0.25, 0.7, fwidth(row.y)));`);
+  };
+  return material;
+}
+
+export function createHero() {
+  const plumage = feathers();
+  const plain = new MeshLambertMaterial({ vertexColors: true, side: 2 });
+  const group = new Group(), body = new Group();
+  group.add(body);
+  const put = (geometry, material, parent = body) => {
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // 尾 → 腰 → 胸 → 首 → 頭
+  put(loft([
+    [0, 0.80, 0.86, 0.10, 0.012], [0, 0.82, 0.62, 0.13, 0.05], [0, 0.85, 0.38, 0.21, 0.17], [0, 0.88, 0.08, 0.27, 0.255], [0, 0.95, -0.2, 0.245, 0.25],
+    [0, 1.12, -0.36, 0.165, 0.18], [0, 1.31, -0.41, 0.115, 0.125], [0, 1.47, -0.45, 0.125, 0.125], [0, 1.52, -0.54, 0.105, 0.105], [0, 1.505, -0.63, 0.05, 0.055], [0, 1.50, -0.65, 0.01, 0.01],
+  ], (t, up) => (t < 0.09 && t > 0.015 ? BLACK : up > 0.35 && t > 0.2 && t < 0.42 ? GRAY : WHITE), { along: 80, around: 32 }), plumage);
+  // くちばし：黄色で、先に黒と赤
+  put(loft([[0, 1.495, -0.61, 0.036, 0.045], [0, 1.49, -0.72, 0.026, 0.036], [0, 1.475, -0.81, 0.017, 0.03], [0, 1.45, -0.86, 0.004, 0.008]],
+    (t) => (t > 0.86 ? RED : t > 0.68 ? BLACK : YELLOW), { along: 24, around: 12 }), plain);
+  for (const side of [-1, 1]) {
+    const eye = (radius, color, out) => {
+      const mesh = put(new SphereGeometry(radius, 14, 10), new MeshLambertMaterial({ color }));
+      mesh.position.set(side * (0.092 + out), 1.525, -0.555);
+      mesh.scale.x = 0.4;
+    };
+    eye(0.027, '#a5281d', 0);
+    eye(0.022, '#e3cf7a', 0.004);
+    eye(0.012, '#0c0c0c', 0.011);
+  }
+
+  const wings = [-1, 1].map((side) => {
+    const wing = new Group();
+    wing.position.set(side * 0.2, 1.06, -0.12);
+    put(loft([
+      [0, -0.02, -0.12, 0.02, 0.05], [side * 0.055, -0.08, 0.02, 0.05, 0.17], [side * 0.06, -0.12, 0.3, 0.05, 0.185], [side * 0.015, -0.15, 0.62, 0.04, 0.12], [side * -0.05, -0.17, 0.9, 0.028, 0.06], [side * -0.11, -0.17, 1.12, 0.008, 0.012],
+    ], (t, up) => (t > 0.7 ? (t > 0.72 && t < 0.745 ? WHITE : BLACK) : up < -0.82 && t > 0.3 ? WHITE : GRAY), { along: 56, around: 20 }), plumage, wing);
+    body.add(wing);
+    return wing;
+  });
+
+  const skin = new MeshLambertMaterial({ color: '#cfa52a', side: 2 });
+  const legs = [-1, 1].map((side) => {
+    const leg = new Group();
+    leg.position.set(side * 0.12, 0.68, 0.02);
+    put(new CylinderGeometry(0.05, 0.026, 0.2, 10).translate(0, -0.08, 0), new MeshLambertMaterial({ color: '#e9eae7' }), leg);
+    put(new CylinderGeometry(0.021, 0.019, 0.5, 10).translate(0, -0.41, 0), skin, leg);
+    // 水かき：3 本の指の間に膜
+    const foot = new BufferGeometry();
+    foot.setAttribute('position', new BufferAttribute(new Float32Array([0, 0.03, 0.03, -0.12, 0.008, -0.17, -0.055, 0.008, -0.16, 0, 0.012, -0.23, 0.055, 0.008, -0.16, 0.12, 0.008, -0.17]), 3));
+    foot.setIndex([0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4]);
+    foot.computeVertexNormals();
+    put(foot, skin, leg).position.y = -0.67;
+    for (const angle of [-0.62, 0, 0.62]) {
+      const toe = put(new CylinderGeometry(0.008, 0.014, 0.22, 6).translate(0, 0.11, 0).rotateX(-Math.PI / 2), skin, leg);
+      toe.position.set(0, -0.655, 0.02);
+      toe.rotation.y = -angle;
+    }
+    body.add(leg);
+    return leg;
+  });
+
+  const shadow = new Mesh(new CircleGeometry(0.42, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#0b0d10', transparent: true, opacity: 0.3, depthWrite: false }));
+  shadow.position.y = 0.05;
+  shadow.scale.z = 1.5;
+  shadow.renderOrder = 2;
+  group.add(shadow);
+
+  let phase = 0, lift = 0;
+  return {
+    group,
+    // depth は、いまの水の深さ m。speed は進む速さ m/秒
+    update(seconds, { speed, depth, time }) {
+      const floating = depth > FLOAT_DEPTH;
+      const ease = (value, target, rate) => value + (target - value) * Math.min(1, seconds * rate);
+      lift = ease(lift, floating ? depth - DRAFT : 0, 5);
+      const pace = Math.min(speed / 5, 1);
+      phase += seconds * (floating ? 5 : speed * 1.7);
+      legs.forEach((leg, i) => { leg.rotation.x = Math.sin(phase + i * Math.PI) * (floating ? 0.45 : pace * 0.7); });
+      // 速く走るときは、羽を少し開いてばたつかせる
+      const open = floating ? 0.03 : 0.03 + pace * (0.16 + 0.2 * Math.abs(Math.sin(phase)));
+      wings.forEach((wing, i) => { wing.rotation.z = ease(wing.rotation.z, (i ? 1 : -1) * open, 8); });
+      body.position.y = lift + (floating ? Math.sin(time * 1.8) * 0.04 : Math.abs(Math.sin(phase)) * pace * 0.05);
+      body.rotation.z = (floating ? Math.sin(time * 1.3) * 0.04 : Math.sin(phase) * pace * 0.05);
+      body.rotation.x = -pace * (floating ? 0 : 0.08);
+      shadow.visible = depth < 0.05;
+    },
+  };
+}

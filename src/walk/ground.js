@@ -1,0 +1,241 @@
+// 歩く街の地面と、重ねる水。道はアスファルト、そのほかは航空写真（地理院タイル）
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, LinearFilter, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, RedFormat, SRGBColorSpace, Vector4 } from 'three';
+import { BLOCKED, KIND } from './kinds.js';
+import { createNoise, passPlace, SURFACE_GLSL, WATER_GLSL } from './surface.js';
+
+const GRID = 4; // m。地面と水の網の目
+const UNDER_ROAD = 0.25; // m。細かい道路の形を上に重ねる所は、これだけ下げておく
+const PHOTO_ZOOM = 18;
+const PHOTO_URL = 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto';
+
+// GRID m ごとの点の網。heightOf(マスの番号) が null の点を含む四角は作らない
+function buildMesh(town, heightOf, extra) {
+  const columns = Math.ceil(town.width / GRID) + 1, rows = Math.ceil(town.height / GRID) + 1;
+  const position = new Float32Array(columns * rows * 3);
+  const values = extra && new Float32Array(columns * rows);
+  const missing = new Uint8Array(columns * rows);
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < columns; i++) {
+      const column = Math.min(i * GRID, town.width - 1), row = Math.min(j * GRID, town.height - 1);
+      const cell = row * town.width + column, k = j * columns + i;
+      const y = heightOf(cell);
+      missing[k] = y === null ? 1 : 0;
+      position.set([town.left + column + 0.5, y ?? 0, town.top + row + 0.5], k * 3);
+      if (extra) values[k] = extra(cell);
+    }
+  }
+  const index = [];
+  for (let j = 0; j + 1 < rows; j++) {
+    for (let i = 0; i + 1 < columns; i++) {
+      const a = j * columns + i, b = a + 1, c = a + columns, d = c + 1;
+      if (missing[a] + missing[b] + missing[c] + missing[d]) continue;
+      index.push(a, c, b, b, c, d);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  if (extra) geometry.setAttribute('depth', new BufferAttribute(values, 1));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// 街灯が照らす明るさの絵（1 マス 1 m）
+export function createLampMap(town, lamps) {
+  const light = new Uint8Array(town.width * town.height);
+  const REACH = 13;
+  for (const [x, z, height] of lamps) {
+    if (height < 2.5) continue;
+    const column = Math.floor(x - town.left), row = Math.floor(z - town.top);
+    for (let j = -REACH; j <= REACH; j++) {
+      for (let i = -REACH; i <= REACH; i++) {
+        const cx = column + i, cy = row + j;
+        if (cx < 0 || cy < 0 || cx >= town.width || cy >= town.height) continue;
+        const near = Math.max(0, 1 - Math.hypot(i, j) / REACH);
+        const k = cy * town.width + cx;
+        light[k] = Math.min(255, light[k] + 210 * near * near);
+      }
+    }
+  }
+  const texture = new DataTexture(light, town.width, town.height, RedFormat);
+  Object.assign(texture, { magFilter: LinearFilter, minFilter: LinearFilter, unpackAlignment: 1, needsUpdate: true });
+  return texture;
+}
+export const townBox = (town) => new Vector4(town.left, town.top, town.width, town.height);
+
+// 範囲の航空写真を 1 枚にまとめる。届いた所から順に出す。戻り値の matrix は、場所から写真の座標への変換 [x の倍率, x のずれ, z の倍率, z のずれ]
+function createPhoto(town, bounds, toLocal, { anisotropy, onError }) {
+  const n = 2 ** PHOTO_ZOOM;
+  const xOf = (lon) => (lon + 180) / 360 * n;
+  const yOf = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+  const left = Math.floor(xOf(bounds.west)), right = Math.floor(xOf(bounds.east));
+  const top = Math.floor(yOf(bounds.north)), bottom = Math.floor(yOf(bounds.south));
+  const canvas = document.createElement('canvas');
+  canvas.width = (right - left + 1) * 256;
+  canvas.height = (bottom - top + 1) * 256;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#8b8a84';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const map = new CanvasTexture(canvas);
+  Object.assign(map, { colorSpace: SRGBColorSpace, anisotropy, flipY: false, minFilter: LinearMipmapLinearFilter });
+
+  const a = toLocal(bounds.west, bounds.north, 0).clone(), b = toLocal(bounds.east, bounds.south, 0).clone();
+  const wide = right - left + 1, tall = bottom - top + 1;
+  const ua = (xOf(bounds.west) - left) / wide, ub = (xOf(bounds.east) - left) / wide;
+  const va = (yOf(bounds.north) - top) / tall, vb = (yOf(bounds.south) - top) / tall;
+  const scaleU = (ub - ua) / (b.x - a.x), scaleV = (vb - va) / (b.z - a.z);
+
+  const jobs = [];
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      jobs.push(fetch(`${PHOTO_URL}/${PHOTO_ZOOM}/${x}/${y}.jpg`).then(async (response) => {
+        if (!response.ok) throw new Error(`航空写真 ${response.status}`);
+        context.drawImage(await createImageBitmap(await response.blob()), (x - left) * 256, (y - top) * 256);
+      }).catch((error) => { console.warn(error); onError(); }));
+    }
+  }
+  const ready = Promise.all(jobs).then(() => { map.needsUpdate = true; });
+  return { map, ready, matrix: new Vector4(scaleU, ua - a.x * scaleU, scaleV, va - a.z * scaleV) };
+}
+
+// どのマスも、いちばん近い inside でないマスまでのおよその距離（m）
+function distanceFrom(town, inside) {
+  const { width, height } = town;
+  const far = new Float32Array(width * height);
+  for (let i = 0; i < far.length; i++) far[i] = inside(i) ? 1e6 : 0;
+  const pass = (from, to, step, around) => {
+    for (let i = from; i !== to; i += step) for (const [move, cost] of around) far[i] = Math.min(far[i], (far[i + move] ?? 0) + cost);
+  };
+  const D = Math.SQRT2;
+  pass(0, far.length, 1, [[-1, 1], [-width, 1], [-width - 1, D], [-width + 1, D]]);
+  pass(far.length - 1, -1, -1, [[1, 1], [width, 1], [width + 1, D], [width - 1, D]]);
+  return far;
+}
+
+// 細かい形のデータが無い広い道の、両はじを歩道の色にする（歩道の幅は、計算で決めた飾り）
+const WALK_WIDTH = 3; // m
+function sidewalksOf(town) {
+  const isStreet = (i) => (town.kinds[i] & ~BLOCKED) === KIND.street;
+  const edge = distanceFrom(town, isStreet);
+  const middle = distanceFrom(town, (i) => edge[i] < 6.5); // 幅 13 m 以上の道の真ん中まで
+  return (i) => isStreet(i) && edge[i] <= WALK_WIDTH && middle[i] < 8;
+}
+
+// 広い道の中央の破線（飾り）。細かい道路のある所では、実物の線を使う
+export function createCenterLines(town, roads) {
+  const spots = [];
+  for (const { wide, line } of roads) {
+    if (!wide) continue;
+    let rest = 0;
+    for (let i = 0; i + 3 < line.length; i += 2) {
+      const [x, z, nx, nz] = line.slice(i, i + 4), length = Math.hypot(nx - x, nz - z);
+      for (; rest < length; rest += 10) {
+        const px = x + (nx - x) * rest / length, pz = z + (nz - z) * rest / length;
+        if ((town.kinds[town.cellAt(px, pz)] & ~BLOCKED) === KIND.street) spots.push([px, pz, Math.atan2(nx - x, nz - z)]);
+      }
+      rest -= length;
+    }
+  }
+  const mesh = new InstancedMesh(new PlaneGeometry(0.15, 5).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: '#c9c9c4', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), spots.length);
+  const matrix = new Matrix4();
+  spots.forEach(([x, z, angle], i) => mesh.setMatrixAt(i, matrix.makeRotationY(angle).setPosition(x, town.heightAt(x, z) + 0.05, z)));
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onError }) {
+  // 種類の濃さの絵。R：車の道、G：歩道や人の通る道、B：水面、A：植え込み
+  const pixels = new Uint8Array(town.width * town.height * 4);
+  const channel = { [KIND.road]: 0, [KIND.street]: 0, [KIND.sidewalk]: 1, [KIND.water]: 2, [KIND.planting]: 3 };
+  const isSidewalk = sidewalksOf(town);
+  town.kinds.forEach((kind, i) => { const c = channel[kind & ~BLOCKED]; if (c !== undefined) pixels[i * 4 + (isSidewalk(i) ? 1 : c)] = 255; });
+  const kindMap = new DataTexture(pixels, town.width, town.height);
+  Object.assign(kindMap, { magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy, needsUpdate: true });
+  const photo = createPhoto(town, bounds, toLocal, { anisotropy, onError });
+
+  const material = new MeshLambertMaterial();
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, { kindMap: { value: kindMap }, photoMap: { value: photo.map }, photoPlace: { value: photo.matrix } });
+    passPlace(shader);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        ${SURFACE_GLSL}
+        ${WATER_GLSL}
+        uniform sampler2D kindMap;
+        uniform sampler2D photoMap;
+        uniform vec4 photoPlace;
+        vec4 kinds;`)
+      .replace('#include <color_fragment>', /* glsl */`
+        vec2 p = vPlace.xz;
+        // 1 m のマスの階段が目立たないよう、まわりとならしてから境目を決める
+        kinds = vec4(0.0);
+        for (int i = 0; i < 4; i++) {
+          vec2 step_ = vec2(i < 2 ? 0.9 : -0.9, i % 2 == 0 ? 0.9 : -0.9);
+          kinds += 0.25 * texture2D(kindMap, (p + step_ - townBox.xy) / townBox.zw);
+        }
+        kinds = smoothstep(0.44, 0.56, kinds);
+        float rest = 1.0 - max(max(kinds.r, kinds.g), max(kinds.b, kinds.a));
+        diffuseColor.rgb = vec3(0.0);
+        if (rest < 1.0) { // 要る質感だけを計算する
+          if (kinds.r > 0.0) diffuseColor.rgb = asphalt(p);
+          if (kinds.g > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, paving(p), kinds.r > 0.0 ? kinds.g : 1.0);
+          if (kinds.a > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, grass(p), kinds.a);
+        }
+        if (rest > 0.0) {
+          // 航空写真は 1 画素が約 50 cm なので、近くでは細かい模様を足す
+          vec3 land = pow(texture2D(photoMap, p * photoPlace.xz + photoPlace.yw).rgb, vec3(0.85)) * (0.79 + 0.28 * fine(p, 22.0) + 0.14 * fine(p, 5.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, land, rest);
+        }`)
+      .replace('#include <opaque_fragment>', /* glsl */`
+        outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);
+        if (kinds.b > 0.0) outgoingLight = mix(outgoingLight, waterLook(vPlace, 9.0, reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.01))).rgb, kinds.b);
+        #include <opaque_fragment>`);
+  };
+  const hasFineRoad = (kind) => [KIND.road, KIND.sidewalk, KIND.planting].includes(kind & ~BLOCKED);
+  const mesh = new Mesh(buildMesh(town, (cell) => town.heights[cell] - (hasFineRoad(town.kinds[cell]) ? UNDER_ROAD : 0)), material);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 1; // 建物に隠れる所を描かずに済むように、後で描く
+  return { mesh, ready: photo.ready };
+}
+
+// 想定される水。rise を 0〜1 に変えると、地面から想定の高さまで上がる
+export function createFlood(town, index, shared) {
+  const deepest = (cell) => { // 網の目より細かい低い所も、水がとぎれないようにまわりの深さを使う
+    let most = 0;
+    for (const step of [0, 2, -2, 2 * town.width, -2 * town.width]) most = Math.max(most, town.depths[(cell + step) * 3 + index] ?? 0);
+    return most / 25;
+  };
+  const rise = { value: 0 };
+  const material = new MeshLambertMaterial({ transparent: true, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, shared, { rise });
+    passPlace(shader);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float depth;\nuniform float rise;\nvarying float vDepth;')
+      // 水の来ない所では地面の下にもぐらせる
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vDepth = depth * rise;
+        transformed.y += depth > 0.0 ? depth * (rise - 1.0) - 0.3 * (1.0 - rise) : 0.0;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\n${WATER_GLSL}\nvarying float vDepth;`)
+      .replace('#include <opaque_fragment>', /* glsl */`
+        vec4 flood = waterLook(vPlace, vDepth, reflectedLight.indirectDiffuse + reflectedLight.directDiffuse + lampLight(vPlace.xz));
+        outgoingLight = flood.rgb;
+        diffuseColor.a = flood.a;
+        #include <opaque_fragment>`);
+  };
+  const mesh = new Mesh(buildMesh(town, (cell) => {
+    const depth = deepest(cell);
+    return town.heights[cell] + (depth || -0.6);
+  }, deepest), material);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 3;
+  mesh.visible = false;
+  return { mesh, rise };
+}
+
+export const createSurfaceUniforms = () => ({
+  noiseMap: { value: createNoise() }, night: { value: 0 }, time: { value: 0 }, lampMap: { value: null }, townBox: { value: new Vector4() },
+  waterBody: { value: new Color('#5d6350') }, // 街にあふれた水は、泥でにごっている
+});
