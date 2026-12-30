@@ -25,9 +25,11 @@ const DEFAULT_AREA = 'yokohama/kannai';
 
 const params = new URLSearchParams(location.search);
 const folderOf = (id) => `../../areas/${id.replace('/', '/walks/')}`;
-const requested = params.get('area') ?? DEFAULT_AREA;
-const areaId = scenes[`${folderOf(requested)}/scene.json`] ? requested : DEFAULT_AREA;
-const folder = folderOf(areaId);
+// URL の値はそのまま使わず、用意してある場所の一覧から選ぶ
+const folders = Object.keys(scenes).map((path) => path.replace(/\/scene\.json$/, ''));
+const folder = folders.find((path) => path === folderOf(params.get('area') ?? DEFAULT_AREA)) ?? folderOf(DEFAULT_AREA);
+const [city, place] = folder.replace('../../areas/', '').split('/walks/');
+const areaId = `${city}/${place}`;
 const walk = scenes[`${folder}/scene.json`];
 
 const SPEED = 9; // m/秒。いちばん速く走ったとき（街を見て回りやすいよう、本当の歩く速さより速くしてある）
@@ -93,7 +95,7 @@ let failed = 0;
 let shadowsDirty = true;
 const tilesets = createTiles({
   walk,
-  catalog: await catalogs[`../../areas/${areaId.split('/')[0]}/${walk.datasets_file}`](),
+  catalog: await catalogs[`../../areas/${city}/${walk.datasets_file}`](),
   frame,
   camera: loadCamera,
   renderer,
