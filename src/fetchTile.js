@@ -158,7 +158,40 @@ async function fetchLean(url, options, { small, oneGray }) {
     json.bufferViews[json.images[0].bufferView].byteLength = small.photo.length;
     json.buffers[0].byteLength += shift;
   }
-  return join(pack(head, json, body)).buffer;
+  const { model: rest, photos } = takePhotos(json, join(body));
+  return { content: join(pack(head, json, [rest])).buffer, photos };
+}
+
+// 写真を別のファイル（blob: の URL）に分ける。中に入れたままだと、読み込むときに画面のスレッドで何度も写される。
+// 写した後の片付け（revokeObjectURL）は、受け取った側で行う
+function takePhotos(json, data) {
+  const photos = [];
+  const cuts = [];
+  for (const image of json.images ?? []) {
+    if (image.bufferView === undefined) continue;
+    const view = json.bufferViews[image.bufferView];
+    const start = view.byteOffset ?? 0;
+    image.uri = URL.createObjectURL(new Blob([data.subarray(start, start + view.byteLength)], { type: image.mimeType }));
+    photos.push(image.uri);
+    delete image.bufferView;
+    cuts.push({ start, end: start + Math.floor(view.byteLength / 8) * 8 }); // 後ろのデータの位置が 8 の倍数ずつずれるように切る
+    view.byteLength = 0;
+  }
+  if (!cuts.length) return { model: data, photos };
+  cuts.sort((a, b) => a.start - b.start);
+  for (const view of json.bufferViews) {
+    const at = view.byteOffset ?? 0;
+    view.byteOffset = at - cuts.reduce((sum, { start, end }) => sum + (start < at ? end - start : 0), 0);
+  }
+  const kept = [];
+  let at = 0;
+  for (const { start, end } of cuts) {
+    kept.push(data.subarray(at, start));
+    at = end;
+  }
+  const model = join([...kept, data.subarray(at)]);
+  json.buffers[0].byteLength = model.length;
+  return { model, photos };
 }
 
 // b3dm の見出し・JSON・形と写真を、1 つのファイルの形に並べる
@@ -187,7 +220,7 @@ function join(parts) {
   return all;
 }
 
-// タイルの中身を ArrayBuffer で返す。using は { small, oneGray }（どちらも無くてよい。中身は fetchLean と findSkips）
+// タイルの中身（content：ArrayBuffer）と、別に分けた写真（photos：blob: の URL）を返す。using は { small, oneGray }（どちらも無くてよい。中身は fetchLean と findSkips）
 export async function fetchTile(url, options, using = {}) {
   if (usable) {
     try {
@@ -201,5 +234,5 @@ export async function fetchTile(url, options, using = {}) {
   }
   const response = await fetch(url, options);
   if (!response.ok) throw new Error(`タイルを受け取れない（${response.status}）`);
-  return response.arrayBuffer();
+  return { content: await response.arrayBuffer(), photos: [] };
 }

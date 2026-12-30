@@ -87,6 +87,11 @@ renderer.toneMapping = NeutralToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
+// 描く順番：同じ種類の材質を続けて（切り替えが重い）、その中では手前から（隠れる所を塗らずに済む）。
+// 標準では材質ごとの番号順で、建物は届いた順になる
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder
+  || kindOf(a.material) - kindOf(b.material) || a.z - b.z || a.id - b.id);
+const kindOf = ({ userData, id }) => userData.kind ?? id;
 stage.prepend(renderer.domElement);
 
 const scene = new Scene();
@@ -115,6 +120,7 @@ const nightUniforms = createNightUniforms();
 const shadows = createShadows(renderer, sun, scene);
 let shadowsDirty = false; // 影を全部描き直す
 let tilesChanged = false; // 建物が出入りした
+let tilesArrived = false; // 飛んでいる間に建物が出入りし、影をまだ描き足していない
 let drawnTime = -Infinity; // 最後に描いた時刻。-Infinity にすると、すぐ描き直す
 
 // 影を描く範囲の中心。中心から離れた所を見て回るときは、付いていく
@@ -286,7 +292,9 @@ const tilesets = area.dataset_ids.map((id) => {
           if (isPlant) calmGreens(shader);
           if (isBuilding) addWindows(shader, nightUniforms);
         };
-        material.customProgramCacheKey = () => `${Boolean(map)}/${isBuilding}/${isPlant}`;
+        const key = `${Boolean(map)}/${isBuilding}/${isPlant}`;
+        material.customProgramCacheKey = () => key;
+        material.userData.kind = -(1 + Boolean(map) + 2 * isBuilding + 4 * isPlant); // 描く順番（ほかの材質の番号と重ならないよう、負の数）
         return material;
       },
     });
@@ -310,7 +318,7 @@ const tilesets = area.dataset_ids.map((id) => {
   tiles.setCamera(loadCamera);
   setLoadResolution(tiles);
   frame.ecefToLocal.decompose(tiles.group.position, tiles.group.quaternion, tiles.group.scale);
-  tiles.addEventListener('tile-visibility-change', () => { tilesChanged = true; });
+  tiles.addEventListener('tile-visibility-change', () => { tilesChanged = tilesArrived = true; });
   tiles.addEventListener('load-error', ({ error }) => {
     console.warn(error);
     tilesFailed++;
@@ -322,6 +330,7 @@ const tilesets = area.dataset_ids.map((id) => {
 const HINT = isSmallDevice ? '1 本指で回転、2 本指で移動と拡大' : 'ドラッグで回転、右ドラッグで移動、ホイールで拡大';
 
 let ground;
+let cullTrees = () => {};
 const roam = createRoam(camera, controls, {
   solids: () => [...tilesets.map((tiles) => tiles.group), ...(ground?.children ?? []).filter((child) => child.isMesh)],
   buildings: tilesets.filter((_, i) => area.dataset_ids[i].includes('_bldg_')),
@@ -332,11 +341,12 @@ let groundFailed = 0;
 const treesUrl = treeFiles[`../areas/${areaId.replace('/', '/trees/')}.bin`];
 const trees = treesUrl && { url: treesUrl, density: quality.treeDensity };
 createGround(area, frame.toLocal, { anisotropy: 4, waterUniforms, nightUniforms, trees })
-  .then(({ group, failed }) => {
+  .then(({ group, failed, cull }) => {
     // 建物で隠れる所を描かずに済むよう、地面は建物の後、空は最後に描く
     group.children.forEach((mesh) => { mesh.renderOrder = 1; });
     scene.add(group);
     ground = group;
+    cullTrees = cull;
     groundFailed = failed;
     shadowsDirty = true;
   })
@@ -436,7 +446,7 @@ function updateStatus(now) {
 const SHADOW_INTERVAL = 1500; // ms。建物の出入りが続く間は、影の描き直しをまとめる
 let shadowTime = -Infinity;
 // 飛んでいる間は描き足すだけにし、止まったら描き直す（1 コマずつ書き出すときは、いつも描き直す）
-const addsShadows = () => flight?.active && !params.has('capture');
+const isFlying = () => flight?.active && !params.has('capture');
 
 // 画面が動いていない間は、描く回数を減らす。描画が軽くなるぶん、建物の解凍（1 コマごとに少しずつ進む）が早く終わる
 // 描くのに時間がかかる端末ほど、間を空ける
@@ -451,20 +461,35 @@ function isStill(now) {
   return now - drawnTime < stillInterval;
 }
 
+// 飛んでいる間は、毎コマしなくても見た目の変わらない処理の間を空ける
+const PICK_INTERVAL = 60; // ms。画面に出す建物の選び直し（この間に進むのは数 m）
+const STATUS_INTERVAL = 250; // ms。画面の下の文字（書き換えるたびに、画面の並べ直しが起きる）
+const SHADOW_ADD_INTERVAL = 150; // ms。続けて届いた建物の影は、まとめて描き足す
+const TREE_SHADOW_INTERVAL = 500; // ms。近づいて影ありに切り替わった木を探す
+let pickTime = -Infinity;
+let statusTime = -Infinity;
+let addTime = -Infinity;
+
 function renderFrame(now) {
   camera.updateMatrixWorld();
-  followCamera();
-  tilesets.forEach((tiles) => {
-    tiles.update();
-    tiles.getPluginByName('FAR_PHOTOS_PLUGIN')?.update();
-  });
-  updateStatus(now);
+  if (!isFlying() || now - pickTime >= PICK_INTERVAL) {
+    pickTime = now;
+    followCamera();
+    tilesets.forEach((tiles) => {
+      tiles.update();
+      tiles.getPluginByName('FAR_PHOTOS_PLUGIN')?.update();
+    });
+  }
+  if (!isFlying() || now - statusTime >= STATUS_INTERVAL) {
+    statusTime = now;
+    updateStatus(now);
+  }
   if (drawnLastFrame) { // 描いた直後のコマが来るまでの時間を、描くのにかかった時間とみなす
     stillInterval = MathUtils.clamp((now - drawnTime) * STILL_INTERVAL.perDraw, STILL_INTERVAL.min, STILL_INTERVAL.max);
   }
   drawnLastFrame = false;
   followShadow();
-  if (tilesChanged && !addsShadows()) {
+  if (tilesChanged && !isFlying()) {
     shadowsDirty = true;
     tilesChanged = false;
   }
@@ -473,7 +498,13 @@ function renderFrame(now) {
     shadows.redraw();
     shadowsDirty = false;
     shadowTime = now;
-  } else if (addsShadows()) shadows.add();
+    tilesArrived = false;
+  } else if (isFlying() && now - addTime >= (tilesArrived ? SHADOW_ADD_INTERVAL : TREE_SHADOW_INTERVAL)) {
+    shadows.add();
+    addTime = now;
+    tilesArrived = false;
+  }
+  cullTrees(camera);
   renderer.render(scene, camera);
   shadows.finish();
   drawnView.copy(camera.matrixWorld);
