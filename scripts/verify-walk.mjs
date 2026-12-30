@@ -248,6 +248,10 @@ try {
   await page.getByRole('button', { name: '広い道' }).click();
   await page.waitForTimeout(2500);
   check('広い道を選ぶと、道すじが変わる', Math.abs(await page.evaluate(() => globalThis.capture.route().meters - globalThis.capture.routes().careful.meters)) < 1 && await page.getByRole('button', { name: '広い道' }).getAttribute('aria-pressed') === 'true', (await page.locator('#routes-buttons').innerText()).replace(/\n+/g, ' '));
+  if (device === 'phone') {
+    const box = await page.locator('#bottom').boundingBox();
+    check('「地震と地面」でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
+  }
   check('道の幅が出る', /道の幅：/.test(await page.locator('#land').innerText()));
   await shot('land');
   await page.click('#bird');
