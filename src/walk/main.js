@@ -1,5 +1,6 @@
 // 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
 import { DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { createRoute } from './route.js';
 import { createFrame } from '../frame.js';
 import { createMeasure } from '../measure.js';
 import { createResolution } from '../resolution.js';
@@ -148,6 +149,20 @@ for (const spot of spots) {
   spot.flag.group.position.set(spot.x, town.heightAt(spot.x, spot.z), spot.z);
   scene.add(spot.flag.group);
 }
+// 行き先までの道すじ
+let path = null, routeAt = null; // routeAt は、道すじをたどり直した所
+const route = createRoute(town, () => { routeAt = null; });
+scene.add(route.mesh);
+let goalKey = '';
+function refreshRoute() {
+  const goals = spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
+  const key = goals.map(({ name }) => name).join('/') + goalKind;
+  if (key === goalKey) return;
+  goalKey = key;
+  path = null;
+  route.setGoals(goals);
+}
+
 let hour = 10;
 let dayKind = 'weekday';
 let goalKind = 'stamp';
@@ -184,15 +199,33 @@ function refreshFlags() {
     spot.flag.group.visible = spot.kind === goalKind || !spots.some((other) => other.kind === goalKind && Math.hypot(other.x - spot.x, other.z - spot.z) < ARRIVE);
   }
   panel.setStamps(stamped.size, map.stamps.length);
+  refreshRoute();
 }
 function setGoal(kind) {
   goalKind = kind;
   panel.markGoal(kind);
   refreshFlags();
 }
-const nearestGoal = () => spots.filter((spot) => spot.kind === goalKind && isOpen(spot))
-  .map((spot) => ({ spot, distance: Math.hypot(spot.x - at.x, spot.z - at.z) }))
+const nearestGoal = (x, z) => spots.filter((spot) => spot.kind === goalKind && isOpen(spot))
+  .map((spot) => ({ spot, distance: Math.hypot(spot.x - x, spot.z - z) }))
   .sort((a, b) => a.distance - b.distance)[0];
+
+// 道すじを、少し歩くか見方を変えるたびにたどり直して、地面に矢印を並べる
+function updateRoute() {
+  const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
+  if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.flooded === flooded) return;
+  routeAt = { x: at.x, z: at.z, bird: view.bird, flooded };
+  path = route.find(at.x, at.z, 14);
+  if (path) {
+    path.goal = nearestGoal(...path.points.at(-1)).spot;
+    path.deepest = 0;
+    for (let i = 1; i < path.points.length; i++) {
+      const [px, pz] = path.points[i - 1], [qx, qz] = path.points[i], steps = Math.ceil(Math.hypot(qx - px, qz - pz));
+      for (let k = 1; k <= steps; k++) path.deepest = Math.max(path.deepest, town.depthAt(px + (qx - px) * k / steps, pz + (qz - pz) * k / steps, waterIndex));
+    }
+  }
+  route.draw(path, { size: view.bird ? 7 : 1.3, spacing: view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
+}
 
 function arrive(spot) {
   const depths = walk.water.map(({ name }, i) => ({ name, depth: town.depthAt(spot.x, spot.z, i) }));
@@ -350,12 +383,18 @@ function updateHud(now) {
   if (!ready) panel.loading(countPending());
   const depth = town.depthAt(at.x, at.z, waterIndex);
   panel.setDepth(waterIndex < 0 ? null : { depth, words: depthWords(depth) });
-  const goal = nearestGoal();
-  panel.setGoal(goal && {
-    name: goal.spot.name,
-    distance: goal.distance,
-    minutes: goal.distance / REAL_WALK,
-    angle: wrap(view.yaw - Math.atan2(-(goal.spot.x - at.x), -(goal.spot.z - at.z))),
+  updateRoute();
+  const nearest = path ? null : nearestGoal(at.x, at.z); // 道すじが出る前や、道から離れた所では、まっすぐの距離を出す
+  const spot = path?.goal ?? nearest?.spot;
+  const [ax, az] = path?.ahead ?? [spot?.x, spot?.z];
+  const meters = path?.meters ?? nearest?.distance;
+  panel.setGoal(spot && {
+    name: spot.name,
+    isRoute: !!path,
+    distance: meters,
+    minutes: meters / REAL_WALK,
+    deepest: waterIndex >= 0 ? path?.deepest : undefined,
+    angle: wrap(view.yaw - Math.atan2(-(ax - at.x), -(az - at.z))),
   }, goalKind);
   panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : '');
 }
@@ -426,6 +465,8 @@ if (params.has('capture')) {
       heading = yaw;
       lookTime = performance.now();
     },
+    isBuilding: town.isBuilding,
+    route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, deepest: path.deepest, arrows: route.mesh.count },
     facts: (x, z) => walk.water.map(({ name }, i) => [name, town.depthAt(x, z, i)]),
   };
 }

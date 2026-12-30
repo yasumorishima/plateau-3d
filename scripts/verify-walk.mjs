@@ -93,6 +93,19 @@ try {
   await press(facts[0][0]);
   check('水を出すと、行き先が避難場所になる', await page.locator('#goal-shelter').getAttribute('aria-pressed') === 'true', await page.locator('#goal-name').textContent());
 
+  // 避難先までの道すじ：矢印が出て、建物を通らず、途中まで進むと短くなる
+  await page.waitForFunction(() => globalThis.capture.route()?.arrows > 0);
+  const route = await page.evaluate(() => globalThis.capture.route());
+  const straight = Math.hypot(route.points.at(-1)[0] - route.points[0][0], route.points.at(-1)[1] - route.points[0][1]);
+  check('避難先までの道すじが出る', route.meters >= straight - 1 && route.meters < straight * 4, `${route.goal} まで ${route.meters.toFixed(0)} m（まっすぐ ${straight.toFixed(0)} m）、矢印 ${route.arrows} 個、途中の水 最大 ${route.deepest.toFixed(1)} m`);
+  const label = await page.locator('#goal-far').textContent();
+  check('道のりと途中の水の深さが出る', label.includes('道のり') && label.includes('途中の水'), label);
+  check('道すじが建物を通らない', await page.evaluate((points) => points.slice(1).every(([x, z], i) => {
+    const [px, pz] = points[i], steps = Math.ceil(Math.hypot(x - px, z - pz) * 2);
+    return Array.from({ length: steps }, (_, k) => (k + 1) / steps).every((t) => !globalThis.capture.isBuilding(px + (x - px) * t, pz + (z - pz) * t));
+  }), route.points.slice(1)));
+  await shot('route');
+
   // 4. 上から見る
   await page.waitForTimeout(6500);
   await page.click('#bird');
