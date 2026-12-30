@@ -1,6 +1,7 @@
 // 歩く街の地面と、重ねる水。道はアスファルト、そのほかは航空写真（地理院タイル）
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, LinearFilter, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, RedFormat, SRGBColorSpace, Vector4 } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
+import { describeLand, LEVELS, WATER } from './land.js';
 import { createNoise, passPlace, SURFACE_GLSL, WATER_GLSL } from './surface.js';
 
 const GRID = 4; // m。地面と水の網の目
@@ -233,6 +234,29 @@ export function createFlood(town, index, shared) {
   mesh.renderOrder = 3;
   mesh.visible = false;
   return { mesh, rise };
+}
+
+// 液状化の起こりやすさの色を、地面に薄く重ねる
+export function createLandLayer(town, opacity) {
+  const pixels = new Uint8Array(town.width * town.height * 4);
+  const colors = LEVELS.map(({ color }) => { const value = parseInt(color.slice(1), 16); return [value >> 16, value >> 8 & 255, value & 255]; });
+  const known = new Map();
+  for (let i = 0; i < town.width * town.height; i++) {
+    const natural = town.lands[i * 3], made = town.lands[i * 3 + 1], key = natural * 256 + made;
+    if (!known.has(key)) known.set(key, describeLand(natural, made)?.level ?? 0);
+    pixels.set(colors[known.get(key)], i * 4);
+    pixels[i * 4 + 3] = !(natural + made) || (natural === WATER && !made) || (town.kinds[i] & ~BLOCKED) === KIND.water ? 0 : 255;
+  }
+  const map = new DataTexture(pixels, town.width, town.height);
+  Object.assign(map, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearFilter, needsUpdate: true });
+  const geometry = buildMesh(town, (cell) => town.heights[cell] + 0.06);
+  const { position } = geometry.attributes, uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) uv.set([(position.getX(i) - town.left) / town.width, (position.getZ(i) - town.top) / town.height], i * 2);
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+  const mesh = new Mesh(geometry, new MeshLambertMaterial({ map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
+  mesh.renderOrder = 2;
+  mesh.visible = false;
+  return mesh;
 }
 
 export const createSurfaceUniforms = () => ({

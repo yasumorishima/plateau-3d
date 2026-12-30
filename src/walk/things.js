@@ -31,6 +31,7 @@ export function createFlag(color, kind) {
   const top = new Group();
   top.position.y = 4.6;
   if (kind === 'supply') top.add(new Mesh(new SphereGeometry(0.62, 18, 14), look), new Mesh(new ConeGeometry(0.5, 1, 18).translate(0, 0.78, 0), look));
+  else if (kind === 'toilet') top.add(new Mesh(new CylinderGeometry(0.62, 0.42, 0.6, 18), look), new Mesh(new BoxGeometry(0.9, 0.7, 0.3).translate(0, 0.6, 0.45), look));
   else if (kind === 'shelter') top.add(new Mesh(new BoxGeometry(1.3, 0.9, 0.9), look), new Mesh(new ConeGeometry(1.05, 0.7, 4).rotateY(Math.PI / 4).translate(0, 0.8, 0), new MeshLambertMaterial({ color: '#ffffff' })));
   else top.add(new Mesh(new TorusGeometry(0.62, 0.2, 10, 24), look), new Mesh(new SphereGeometry(0.34, 14, 10), look));
   const beam = new Mesh(new CylinderGeometry(0.5, 0.5, 90, 12, 1, true).translate(0, 45, 0), new MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false, side: 2 }));

@@ -1,9 +1,10 @@
 // 街を歩く画面（walk.html）で使う表を作る（1 か所 1 分ほど）。
 // 使い方：node scripts/bake-walk.mjs yokohama/kannai
 // 読むもの：areas/<街>/walks/<場所>/scene.json（範囲と使うデータ）と、PLATEAU・地理院の配信データ。
-// 書くもの：同じフォルダの ground.png・water.png・map.json
+// 書くもの：同じフォルダの ground.png・water.png・land.png・map.json
 //   ground：R・G＝地面の高さ（(R×256＋G)÷100−30 m）、B＝種類（下の KIND。建物のある所は BLOCKED を足す）
 //   water：R・G・B＝water に書いた順の、想定される水の深さ（値÷25 m。0 は水が来ない）
+//   land：R＝元の地形、G＝人が手を加えた地形（番号は src/walk/land.js の LANDS の順。0 は無し）
 //   map：車の走る道の線、避難場所、スタンプの場所、街路樹と街灯（どれも画面の座標 x=東・z=南 m）
 // どれも 1 マス 1 m。左上が北西の角。
 import { readFile, writeFile } from 'node:fs/promises';
@@ -15,6 +16,7 @@ import { Matrix4, Vector3 } from 'three';
 import { createFrame } from '../src/frame.js';
 import { decodePng } from '../src/png.js';
 import { BLOCKED, KIND } from '../src/walk/kinds.js';
+import { LANDS } from '../src/walk/land.js';
 
 const id = process.argv[2];
 const [city, place] = id.split('/');
@@ -348,7 +350,7 @@ await Promise.all(tilesAt(16).map(async ([x, y]) => {
   }
 }));
 const shelters = [];
-await Promise.all(tilesAt(10).flatMap(([x, y]) => walk.water.map(async ({ id: hazard, shelter }) => {
+await Promise.all(tilesAt(10).flatMap(([x, y]) => [...walk.water, walk.land].map(async ({ id: hazard, shelter }) => {
   const file = await get(`${GSI}/${shelter}/10/${x}/${y}.geojson`, true);
   for (const { geometry, properties } of file ? JSON.parse(Buffer.from(file).toString()).features : []) {
     const [lon, lat] = geometry.coordinates;
@@ -386,6 +388,55 @@ if (walk.supply) {
     else supplies.push({ ...doorOf({ name: row[name], at: [px, py] }), equipment: [equipment] });
   }
 }
+
+// 公衆トイレ
+const toilets = [];
+if (walk.toilet) {
+  const [head, ...rows] = new TextDecoder('shift_jis').decode(await get(walk.toilet.file)).trim().split(/\r?\n/).map((line) => line.split(','));
+  for (const row of rows) {
+    if (row.length !== head.length) throw new Error(`列の数が合いません：${row[3]}`);
+    const of = (name) => { const i = head.indexOf(name); if (i < 0) throw new Error(`列がありません：${name}`); return row[i]; };
+    const [px, py] = [Number(of('経度')), Number(of('緯度'))];
+    if (!(px > west && px < east && py > south && py < north)) continue;
+    toilets.push({ ...doorOf({ name: of('名称'), at: [px, py] }), where: of('設置位置'), wheelchair: of('車椅子使用者用トイレ有無') === '有', ostomate: of('オストメイト設置トイレ有無') === '有', baby: of('乳幼児用設備設置トイレ有無') === '有' });
+  }
+}
+
+// ---- 土地の成り立ち（国土地理院のベクトルタイル「地形分類」）
+const lands = await Promise.all(['experimental_landformclassification1', 'experimental_landformclassification2'].map(async (layer) => {
+  const out = new Uint8Array(cells), unknown = new Set();
+  await Promise.all(tilesAt(14).map(async ([x, y]) => {
+    const file = await get(`${GSI}/${layer}/14/${x}/${y}.geojson`, true);
+    for (const { geometry, properties } of file ? JSON.parse(Buffer.from(file).toString()).features : []) {
+      const index = LANDS.findIndex(({ codes }) => codes.includes(Number(properties.code))) + 1;
+      const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+      for (const rings of polygons) {
+        const lines = rings.map((ring) => ring.map(([lon, lat]) => { const p = frame.toLocal(lon, lat, 0); return [p.x - left, p.z - top]; }));
+        let low = Infinity, high = -Infinity;
+        for (const line of lines) for (const [, v] of line) { low = Math.min(low, v); high = Math.max(high, v); }
+        for (let row = Math.max(0, Math.floor(low)); row < Math.min(height, Math.ceil(high)); row++) {
+          const crosses = [], v = row + 0.5;
+          for (const line of lines) {
+            for (let i = 1; i < line.length; i++) {
+              const [ax, ay] = line[i - 1], [bx, by] = line[i];
+              if ((ay <= v) !== (by <= v)) crosses.push(ax + (bx - ax) * (v - ay) / (by - ay));
+            }
+          }
+          crosses.sort((a, b) => a - b);
+          for (let i = 0; i + 1 < crosses.length; i += 2) {
+            for (let column = Math.max(0, Math.round(crosses[i])); column < Math.min(width, Math.round(crosses[i + 1])); column++) {
+              if (!index) unknown.add(properties.code);
+              out[row * width + column] = index;
+            }
+          }
+        }
+      }
+    }
+  }));
+  if (unknown.size) throw new Error(`知らない地形分類：${[...unknown]}`);
+  console.log(layer, Object.fromEntries([{ name: '無し' }, ...LANDS].map(({ name }, i) => [name, `${(out.filter((v) => v === i).length / cells * 100).toFixed(1)}%`]).filter(([, share]) => share !== '0.0%')));
+  return out;
+}));
 
 // ---- 街路樹と街灯：1 つずつの位置と高さ [x, z, 高さ]
 async function objects(dataset, wanted) {
@@ -468,8 +519,10 @@ function png(pixel) {
 }
 const groundPng = png((i) => { const v = Math.round((ground[i] + 30) * 100); return [v >> 8, v & 255, kind[i]]; });
 const waterPng = png((i) => [0, 1, 2].map((k) => Math.min(255, Math.ceil((depths[k]?.[i] ?? 0) * 25))));
-const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, stamps, trees: [...trees, ...planted], lamps });
+const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, toilets, stamps, trees: [...trees, ...planted], lamps });
 await writeFile(new URL('ground.png', folder), groundPng);
 await writeFile(new URL('water.png', folder), waterPng);
+const landPng = png((i) => [lands[0][i], lands[1][i], 0]);
+await writeFile(new URL('land.png', folder), landPng);
 await writeFile(new URL('map.json', folder), `${map}\n`);
-console.log(`${width}×${height} マス、ground ${groundPng.length >> 10} KB、water ${waterPng.length >> 10} KB、map ${map.length >> 10} KB、道 ${roads.length} 本、避難場所と津波避難施設 ${shelters.length} か所、給水所 ${supplies.length} か所、木 ${trees.length}＋${planted.length} 本、街灯 ${lamps.length} 本`);
+console.log(`${width}×${height} マス、ground ${groundPng.length >> 10} KB、water ${waterPng.length >> 10} KB、land ${landPng.length >> 10} KB、map ${map.length >> 10} KB、道 ${roads.length} 本、避難場所と津波避難施設 ${shelters.length} か所、給水所 ${supplies.length} か所、トイレ ${toilets.length} か所、木 ${trees.length}＋${planted.length} 本、街灯 ${lamps.length} 本`);

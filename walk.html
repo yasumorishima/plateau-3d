@@ -47,10 +47,20 @@
   #depth small { display: block; font-size: 12px; color: var(--sub); line-height: 1.35; }
   #depth b { font-size: 21px; line-height: 1.2; }
   #depth-words { font-size: 13px; }
+  #land { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-top: 1px solid #c9ccd4; }
+  #land-mark { flex: none; width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 7px; }
+  #land small { display: block; font-size: 12px; color: var(--sub); line-height: 1.35; }
+  #land b { display: block; line-height: 1.3; }
+  #land-level { font-size: 13px; }
+  #waters { flex-wrap: wrap; }
+  #land-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 8px 0 4px; font-size: 12px; font-weight: 700; }
+  #land-legend li { display: flex; align-items: center; gap: 5px; }
+  #land-legend i { width: 14px; height: 14px; border: 1.5px solid var(--line); border-radius: 4px; }
   /* 上から見たときの、行き先の名前と道のり */
   #goal-tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); padding: 5px 14px; border: 2px solid var(--line); border-radius: 999px; background: #28b487; color: #0d2a20; font-size: 14px; font-weight: 700; white-space: nowrap; }
   #here { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 2px var(--line); }
   #goal-tag[data-kind=stamp] { background: #ff9db3; }
+  #goal-tag[data-kind=toilet] { background: #c9b5f5; }
   #goal-tag[data-kind=supply] { background: #8cc6f5; }
   #goal-tag svg { flex: none; }
   #goal-tag b { overflow: hidden; text-overflow: ellipsis; }
@@ -112,6 +122,7 @@
   #card summary { padding: 11px 0; font-weight: 700; cursor: pointer; }
   #card details p { margin-bottom: 12px; font-size: 14px; }
   .seal.blue { border-color: #2f8fe0; color: #1c62a3; }
+  .seal.violet { border-color: #7d5bc6; color: #5f3fa6; }
   .seal.green { border-color: var(--green); color: #16785a; }
   h2 { font-size: 22px; line-height: 1.35; }
   h3 { margin: 6px 0 0; font-size: 15px; }
@@ -156,6 +167,7 @@
         <div><small>ここの想定（最大）</small><b id="depth-value"></b> <span id="depth-words"></span></div>
         <div id="way"><small>途中の最大</small><b id="way-value"></b></div>
       </div>
+      <div id="land" hidden><i id="land-mark"></i><div><small>ここの土地</small><b id="land-name"></b><span id="land-level"></span></div></div>
       <p id="goal-note" hidden>歩く道の目安。市の避難経路ではありません</p>
     </div>
     <div id="measure" hidden></div>
@@ -166,9 +178,9 @@
   <div id="dock">
   <div id="drive"><button id="menu" type="button" aria-controls="bottom"></button><div id="pad" aria-hidden="true">ここで<br>歩く</div><button id="auto" type="button" aria-pressed="false"></button></div>
   <div id="bottom" class="box">
-    <div id="tabs" role="tablist"><button type="button" role="tab" id="tab-goal" aria-controls="page-goal">行き先</button><button type="button" role="tab" id="tab-water" aria-controls="page-water">水の想定</button><button type="button" role="tab" id="tab-hour" aria-controls="page-hour">時刻と車</button></div>
-    <div id="page-goal" role="tabpanel" aria-labelledby="tab-goal" class="choices"><button id="goal-stamp" type="button">スタンプ <span id="stamp-count"></span></button><button id="goal-shelter" type="button">避難場所</button><button id="goal-supply" type="button">給水所</button></div>
-    <div id="page-water" role="tabpanel" aria-labelledby="tab-water" hidden><div id="waters" class="choices"></div><div id="routes" hidden><div id="routes-buttons" class="choices" role="group" aria-label="道の選び方"></div><p id="routes-note" class="note"></p></div></div>
+    <div id="tabs" role="tablist"><button type="button" role="tab" id="tab-goal" aria-controls="page-goal">行き先</button><button type="button" role="tab" id="tab-water" aria-controls="page-water">災害の想定</button><button type="button" role="tab" id="tab-hour" aria-controls="page-hour">時刻と車</button></div>
+    <div id="page-goal" role="tabpanel" aria-labelledby="tab-goal" class="choices"><button id="goal-stamp" type="button">スタンプ <span id="stamp-count"></span></button><button id="goal-shelter" type="button">避難場所</button><button id="goal-supply" type="button">給水所</button><button id="goal-toilet" type="button">トイレ</button></div>
+    <div id="page-water" role="tabpanel" aria-labelledby="tab-water" hidden><div id="waters" class="choices"></div><div id="land-box" hidden><ul id="land-legend"></ul><p id="land-note" class="note"></p></div><div id="routes" hidden><div id="routes-buttons" class="choices" role="group" aria-label="道の選び方"></div><p id="routes-note" class="note"></p></div></div>
     <div id="page-hour" role="tabpanel" aria-labelledby="tab-hour" hidden><div class="row"><label for="hour" id="hour-label"></label><input id="hour" type="range" min="0" max="23" step="1"><div class="day" role="group" aria-label="曜日"><button id="weekday" type="button">平日</button><button id="weekend" type="button">土日祝</button></div></div><p id="traffic"></p></div>
   </div>
   <p id="credit"></p>
@@ -181,6 +193,7 @@
       <li>📍 9 か所を歩いて、スタンプを集める</li>
       <li>🌊 水を出して、津波・高潮・洪水の想定の深さをその場で見くらべる</li>
       <li>🏫 避難場所と、津波から逃げ込める建物まで、歩いて何分かを知る</li>
+      <li>🫨 地面の色で、強い地震のときに液状化しやすい所を知る</li>
       <li>🚰 断水のときに水をもらえる場所を見つける</li>
     </ul>
     <p class="note">スマホ：いちばん下の丸で歩く、街をなぞって見回す。パソコン：矢印か WASD で歩く（Shift で走る）、ドラッグで見回す。「自動で歩く」を押すと、手を離したまま矢印の道を進みます。</p>
