@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 198364100,
-      "url": "https://assets.cms.plateau.reearth.io/assets/a9/d11fa4-af62-44ba-a221-c60761e5c884/09201_utsunomiya-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/a9/d11fa4-af62-44ba-a221-c60761e5c884/09201_utsunomiya-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "09201_bldg_lod2_no_texture",

@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 103909380,
-      "url": "https://assets.cms.plateau.reearth.io/assets/c7/ec04d5-6062-4fbb-85d7-e5501361031a/21202_ogaki-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/c7/ec04d5-6062-4fbb-85d7-e5501361031a/21202_ogaki-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "21202_bldg_lod2_no_texture",

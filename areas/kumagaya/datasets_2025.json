@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 153675680,
-      "url": "https://assets.cms.plateau.reearth.io/assets/58/440871-4efa-42ba-9b90-a569136c2b64/11202_kumagaya-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/58/440871-4efa-42ba-9b90-a569136c2b64/11202_kumagaya-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "11202_bldg_lod2_no_texture",

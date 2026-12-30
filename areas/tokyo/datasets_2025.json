@@ -27,7 +27,43 @@
       "lod": "2",
       "texture": true,
       "file_size": 220782400,
-      "url": "https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json",
+      "mixed_colors": [
+        "data/data0.b3dm",
+        "data/data103.b3dm",
+        "data/data105.b3dm",
+        "data/data134.b3dm",
+        "data/data136.b3dm",
+        "data/data144.b3dm",
+        "data/data146.b3dm",
+        "data/data156.b3dm",
+        "data/data19.b3dm",
+        "data/data192.b3dm",
+        "data/data200.b3dm",
+        "data/data202.b3dm",
+        "data/data232.b3dm",
+        "data/data234.b3dm",
+        "data/data238.b3dm",
+        "data/data27.b3dm",
+        "data/data28.b3dm",
+        "data/data29.b3dm",
+        "data/data3.b3dm",
+        "data/data37.b3dm",
+        "data/data39.b3dm",
+        "data/data4.b3dm",
+        "data/data47.b3dm",
+        "data/data49.b3dm",
+        "data/data6.b3dm",
+        "data/data61.b3dm",
+        "data/data62.b3dm",
+        "data/data63.b3dm",
+        "data/data64.b3dm",
+        "data/data72.b3dm",
+        "data/data74.b3dm",
+        "data/data75.b3dm",
+        "data/data78.b3dm",
+        "data/data95.b3dm"
+      ]
     },
     {
       "id": "13101_bldg_lod2_no_texture",
@@ -66,7 +102,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 33169804,
-      "url": "https://assets.cms.plateau.reearth.io/assets/11/2c138e-e156-46f1-b3a1-abc47865366e/13101_chiyoda-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/11/2c138e-e156-46f1-b3a1-abc47865366e/13101_chiyoda-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13101_fld_pref_arakawa_kandagawa-zenpukujigawa-etc-2_l1",
@@ -300,7 +337,11 @@
       "lod": "3",
       "texture": true,
       "file_size": 15576963,
-      "url": "https://assets.cms.plateau.reearth.io/assets/a2/23b39e-ebf6-4b09-a957-3f9de7ec6dd8/13101_chiyoda-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/a2/23b39e-ebf6-4b09-a957-3f9de7ec6dd8/13101_chiyoda-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data1.b3dm",
+        "data/data2.b3dm"
+      ]
     },
     {
       "id": "13101_veg_SolitaryVegetationObject_lod1",
@@ -326,7 +367,27 @@
       "lod": "3",
       "texture": true,
       "file_size": 54856560,
-      "url": "https://assets.cms.plateau.reearth.io/assets/30/bfc035-aadf-458b-b713-9d8c7b7fee0b/13101_chiyoda-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/30/bfc035-aadf-458b-b713-9d8c7b7fee0b/13101_chiyoda-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data29.b3dm",
+        "data/data30.b3dm",
+        "data/data31.b3dm",
+        "data/data32.b3dm",
+        "data/data33.b3dm",
+        "data/data34.b3dm",
+        "data/data35.b3dm",
+        "data/data36.b3dm",
+        "data/data37.b3dm",
+        "data/data38.b3dm",
+        "data/data39.b3dm",
+        "data/data40.b3dm",
+        "data/data41.b3dm",
+        "data/data42.b3dm",
+        "data/data43.b3dm",
+        "data/data44.b3dm",
+        "data/data45.b3dm",
+        "data/data46.b3dm"
+      ]
     },
     {
       "id": "13101_wtr_lod0",
@@ -391,7 +452,22 @@
       "lod": "2",
       "texture": true,
       "file_size": 345410430,
-      "url": "https://assets.cms.plateau.reearth.io/assets/09/83a3f6-6605-477c-84dc-a973008b5a27/13102_chuo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13102_chuo-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/09/83a3f6-6605-477c-84dc-a973008b5a27/13102_chuo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13102_chuo-ku_lod2/tileset.json",
+      "mixed_colors": [
+        "data/data128.b3dm",
+        "data/data28.b3dm",
+        "data/data31.b3dm",
+        "data/data32.b3dm",
+        "data/data33.b3dm",
+        "data/data50.b3dm",
+        "data/data51.b3dm",
+        "data/data52.b3dm",
+        "data/data53.b3dm",
+        "data/data54.b3dm",
+        "data/data61.b3dm",
+        "data/data63.b3dm",
+        "data/data65.b3dm"
+      ]
     },
     {
       "id": "13102_bldg_lod2_no_texture",
@@ -430,7 +506,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 63391204,
-      "url": "https://assets.cms.plateau.reearth.io/assets/2f/77dc90-7824-4349-924a-f5f862c430d4/13102_chuo-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/2f/77dc90-7824-4349-924a-f5f862c430d4/13102_chuo-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13102_brid_lod3",
@@ -664,7 +741,11 @@
       "lod": "3",
       "texture": true,
       "file_size": 15423950,
-      "url": "https://assets.cms.plateau.reearth.io/assets/f0/879ebe-f0ab-4f1e-87b1-fb8c2839d3ce/13102_chuo-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/f0/879ebe-f0ab-4f1e-87b1-fb8c2839d3ce/13102_chuo-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data1.b3dm",
+        "data/data2.b3dm"
+      ]
     },
     {
       "id": "13102_veg_SolitaryVegetationObject_lod1",
@@ -690,7 +771,37 @@
       "lod": "3",
       "texture": true,
       "file_size": 56132880,
-      "url": "https://assets.cms.plateau.reearth.io/assets/4d/c1608e-c715-4418-a8e7-7f41259fa94b/13102_chuo-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/4d/c1608e-c715-4418-a8e7-7f41259fa94b/13102_chuo-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data29.b3dm",
+        "data/data30.b3dm",
+        "data/data31.b3dm",
+        "data/data32.b3dm",
+        "data/data33.b3dm",
+        "data/data34.b3dm",
+        "data/data35.b3dm",
+        "data/data36.b3dm",
+        "data/data37.b3dm",
+        "data/data38.b3dm",
+        "data/data39.b3dm",
+        "data/data40.b3dm",
+        "data/data41.b3dm",
+        "data/data42.b3dm",
+        "data/data43.b3dm",
+        "data/data44.b3dm",
+        "data/data45.b3dm",
+        "data/data46.b3dm",
+        "data/data47.b3dm",
+        "data/data48.b3dm",
+        "data/data49.b3dm",
+        "data/data50.b3dm",
+        "data/data51.b3dm",
+        "data/data52.b3dm",
+        "data/data53.b3dm",
+        "data/data54.b3dm",
+        "data/data55.b3dm",
+        "data/data56.b3dm"
+      ]
     },
     {
       "id": "13102_wtr_lod0",
@@ -755,7 +866,17 @@
       "lod": "2",
       "texture": true,
       "file_size": 364808500,
-      "url": "https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json",
+      "mixed_colors": [
+        "data/data359.b3dm",
+        "data/data426.b3dm",
+        "data/data432.b3dm",
+        "data/data436.b3dm",
+        "data/data437.b3dm",
+        "data/data442.b3dm",
+        "data/data443.b3dm",
+        "data/data445.b3dm"
+      ]
     },
     {
       "id": "13103_bldg_lod2_no_texture",
@@ -820,7 +941,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 65647028,
-      "url": "https://assets.cms.plateau.reearth.io/assets/4c/2e16d4-56fd-492f-a67b-bbb38e8ef0d0/13103_minato-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/4c/2e16d4-56fd-492f-a67b-bbb38e8ef0d0/13103_minato-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13103_brid_lod3",
@@ -1067,7 +1189,12 @@
       "lod": "3",
       "texture": true,
       "file_size": 586534,
-      "url": "https://assets.cms.plateau.reearth.io/assets/34/06f5a2-d8d2-4b88-a421-10d71e2b57e1/13103_minato-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/34/06f5a2-d8d2-4b88-a421-10d71e2b57e1/13103_minato-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data0.b3dm",
+        "data/data1.b3dm",
+        "data/data3.b3dm"
+      ]
     },
     {
       "id": "13103_veg_SolitaryVegetationObject_lod1",
@@ -1093,7 +1220,31 @@
       "lod": "3",
       "texture": true,
       "file_size": 14893314,
-      "url": "https://assets.cms.plateau.reearth.io/assets/8f/9d2891-8d53-44ef-8bf2-419cb3f09100/13103_minato-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/8f/9d2891-8d53-44ef-8bf2-419cb3f09100/13103_minato-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data0.b3dm",
+        "data/data1.b3dm",
+        "data/data10.b3dm",
+        "data/data11.b3dm",
+        "data/data12.b3dm",
+        "data/data13.b3dm",
+        "data/data14.b3dm",
+        "data/data15.b3dm",
+        "data/data16.b3dm",
+        "data/data17.b3dm",
+        "data/data18.b3dm",
+        "data/data19.b3dm",
+        "data/data2.b3dm",
+        "data/data20.b3dm",
+        "data/data27.b3dm",
+        "data/data3.b3dm",
+        "data/data4.b3dm",
+        "data/data5.b3dm",
+        "data/data6.b3dm",
+        "data/data7.b3dm",
+        "data/data8.b3dm",
+        "data/data9.b3dm"
+      ]
     },
     {
       "id": "13103_wtr_lod0",
@@ -1185,7 +1336,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 6649584,
-      "url": "https://assets.cms.plateau.reearth.io/assets/b6/517a79-3af1-4c70-b7e1-01accf55e3f5/13104_shinjuku-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/b6/517a79-3af1-4c70-b7e1-01accf55e3f5/13104_shinjuku-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13104_fld_pref_arakawa_kandagawa-zenpukujigawa-etc-2_l1",
@@ -1445,7 +1597,8 @@
       "lod": "3",
       "texture": true,
       "file_size": 12743241,
-      "url": "https://assets.cms.plateau.reearth.io/assets/fb/650c98-a675-4675-97fa-eb67bee76717/13104_shinjuku-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/fb/650c98-a675-4675-97fa-eb67bee76717/13104_shinjuku-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13104_veg_SolitaryVegetationObject_lod1",
@@ -1471,7 +1624,8 @@
       "lod": "3",
       "texture": true,
       "file_size": 22302160,
-      "url": "https://assets.cms.plateau.reearth.io/assets/14/eaba66-7161-4b43-96b5-7a140bce6cbf/13104_shinjuku-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/14/eaba66-7161-4b43-96b5-7a140bce6cbf/13104_shinjuku-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13104_wtr_lod0",
@@ -1991,7 +2145,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 135553,
-      "url": "https://assets.cms.plateau.reearth.io/assets/04/f6e75a-126c-4e4f-bd78-f7cc8758ee74/13106_taito-ku_city_2025_citygml_1_op_veg_PlantCover_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/04/f6e75a-126c-4e4f-bd78-f7cc8758ee74/13106_taito-ku_city_2025_citygml_1_op_veg_PlantCover_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13106_veg_SolitaryVegetationObject_lod0",
@@ -2030,7 +2185,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 1964258,
-      "url": "https://assets.cms.plateau.reearth.io/assets/d4/f7f9da-b4b6-4c05-a794-ca560dfd841d/13106_taito-ku_city_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/d4/f7f9da-b4b6-4c05-a794-ca560dfd841d/13106_taito-ku_city_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13106_wtr_lod0",
@@ -2082,7 +2238,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 60127652,
-      "url": "https://assets.cms.plateau.reearth.io/assets/9d/d19b09-1e4d-4315-804b-d62c0124f1e3/13107_sumida-ku_pref_2025_citygml_1_op_bldg_3dtiles_13107_sumida-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/9d/d19b09-1e4d-4315-804b-d62c0124f1e3/13107_sumida-ku_pref_2025_citygml_1_op_bldg_3dtiles_13107_sumida-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13107_bldg_lod2_no_texture",
@@ -2147,7 +2304,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 1888549,
-      "url": "https://assets.cms.plateau.reearth.io/assets/08/0097e5-dc1f-4264-bf92-c84343e81c8f/13107_sumida-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/08/0097e5-dc1f-4264-bf92-c84343e81c8f/13107_sumida-ku_pref_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13107_fld_pref_koto-naibu_l2",
@@ -2446,7 +2604,16 @@
       "lod": "2",
       "texture": true,
       "file_size": 180320160,
-      "url": "https://assets.cms.plateau.reearth.io/assets/80/e01efb-831d-4752-a10e-63b407ee2201/13108_koto-ku_pref_2025_citygml_1_op_bldg_3dtiles_13108_koto-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/80/e01efb-831d-4752-a10e-63b407ee2201/13108_koto-ku_pref_2025_citygml_1_op_bldg_3dtiles_13108_koto-ku_lod2/tileset.json",
+      "mixed_colors": [
+        "data/data110.b3dm",
+        "data/data111.b3dm",
+        "data/data166.b3dm",
+        "data/data167.b3dm",
+        "data/data178.b3dm",
+        "data/data179.b3dm",
+        "data/data182.b3dm"
+      ]
     },
     {
       "id": "13108_bldg_lod2_no_texture",
@@ -2667,7 +2834,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 45791,
-      "url": "https://assets.cms.plateau.reearth.io/assets/c7/2904f0-0016-4691-884a-8762f06f2d0b/13108_koto-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/c7/2904f0-0016-4691-884a-8762f06f2d0b/13108_koto-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13108_veg_SolitaryVegetationObject_lod1",
@@ -2693,7 +2861,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 443482,
-      "url": "https://assets.cms.plateau.reearth.io/assets/91/015d68-d457-41e1-b672-d4a3f4941d68/13108_koto-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/91/015d68-d457-41e1-b672-d4a3f4941d68/13108_koto-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13108_wtr_lod0",
@@ -2745,7 +2914,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 143645400,
-      "url": "https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13113_bldg_lod2_no_texture",
@@ -3018,7 +3188,8 @@
       "lod": "3",
       "texture": true,
       "file_size": 699711,
-      "url": "https://assets.cms.plateau.reearth.io/assets/fc/69b3bb-6a85-47f3-b4f0-abdb1da381ef/13113_shibuya-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/fc/69b3bb-6a85-47f3-b4f0-abdb1da381ef/13113_shibuya-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13113_veg_SolitaryVegetationObject_lod1",
@@ -3044,7 +3215,8 @@
       "lod": "3",
       "texture": true,
       "file_size": 13985838,
-      "url": "https://assets.cms.plateau.reearth.io/assets/9f/a51d8e-3d44-447d-82f4-9a59ad51dfb9/13113_shibuya-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/9f/a51d8e-3d44-447d-82f4-9a59ad51dfb9/13113_shibuya-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13113_wtr_lod0",
@@ -3096,7 +3268,36 @@
       "lod": "2",
       "texture": true,
       "file_size": 129228490,
-      "url": "https://assets.cms.plateau.reearth.io/assets/a6/85dfbe-994a-4da4-90fc-ec7f4661d469/13116_toshima-ku_pref_2025_citygml_1_op_bldg_3dtiles_13116_toshima-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/a6/85dfbe-994a-4da4-90fc-ec7f4661d469/13116_toshima-ku_pref_2025_citygml_1_op_bldg_3dtiles_13116_toshima-ku_lod2/tileset.json",
+      "mixed_colors": [
+        "data/data238.b3dm",
+        "data/data240.b3dm",
+        "data/data242.b3dm",
+        "data/data245.b3dm",
+        "data/data246.b3dm",
+        "data/data398.b3dm",
+        "data/data402.b3dm",
+        "data/data403.b3dm",
+        "data/data414.b3dm",
+        "data/data416.b3dm",
+        "data/data417.b3dm",
+        "data/data418.b3dm",
+        "data/data420.b3dm",
+        "data/data439.b3dm",
+        "data/data551.b3dm",
+        "data/data553.b3dm",
+        "data/data561.b3dm",
+        "data/data565.b3dm",
+        "data/data576.b3dm",
+        "data/data599.b3dm",
+        "data/data638.b3dm",
+        "data/data639.b3dm",
+        "data/data640.b3dm",
+        "data/data643.b3dm",
+        "data/data645.b3dm",
+        "data/data675.b3dm",
+        "data/data828.b3dm"
+      ]
     },
     {
       "id": "13116_bldg_lod2_no_texture",
@@ -3370,7 +3571,8 @@
       "lod": "3",
       "texture": true,
       "file_size": 21143096,
-      "url": "https://assets.cms.plateau.reearth.io/assets/dd/765a11-e234-4c93-b305-c61fd0f9bbe9/13116_toshima-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/dd/765a11-e234-4c93-b305-c61fd0f9bbe9/13116_toshima-ku_pref_2025_citygml_1_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13116_veg_SolitaryVegetationObject_lod1",
@@ -3396,7 +3598,8 @@
       "lod": "3",
       "texture": true,
       "file_size": 21360208,
-      "url": "https://assets.cms.plateau.reearth.io/assets/9d/5736f3-ce9d-4498-981a-606b4e33f9b2/13116_toshima-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/9d/5736f3-ce9d-4498-981a-606b4e33f9b2/13116_toshima-ku_pref_2025_citygml_1_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "13116_wtr_lod0",

@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 178308830,
-      "url": "https://assets.cms.plateau.reearth.io/assets/6c/84a1db-3dd8-4474-abca-2a3b85886064/22203_numazu-shi_city_2023_citygml_3_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/6c/84a1db-3dd8-4474-abca-2a3b85886064/22203_numazu-shi_city_2023_citygml_3_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "22203_bldg_lod2_no_texture",
@@ -92,7 +93,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 9641,
-      "url": "https://assets.cms.plateau.reearth.io/assets/ef/ef84dc-c24f-4e73-b12e-95108112004e/22203_numazu-shi_city_2023_citygml_3_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/ef/ef84dc-c24f-4e73-b12e-95108112004e/22203_numazu-shi_city_2023_citygml_3_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "22203_veg_PlantCover_lod3",
@@ -105,7 +107,13 @@
       "lod": "3",
       "texture": true,
       "file_size": 151703,
-      "url": "https://assets.cms.plateau.reearth.io/assets/b3/3136a0-04ca-4269-95e8-e6a36715dd92/22203_numazu-shi_city_2023_citygml_3_op_veg_PlantCover_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/b3/3136a0-04ca-4269-95e8-e6a36715dd92/22203_numazu-shi_city_2023_citygml_3_op_veg_PlantCover_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data0.b3dm",
+        "data/data1.b3dm",
+        "data/data2.b3dm",
+        "data/data3.b3dm"
+      ]
     },
     {
       "id": "22203_veg_SolitaryVegetationObject_lod3",
@@ -118,7 +126,39 @@
       "lod": "3",
       "texture": true,
       "file_size": 1445797,
-      "url": "https://assets.cms.plateau.reearth.io/assets/11/b99d7d-516a-4c6a-86c6-f9a02f6a10de/22203_numazu-shi_city_2023_citygml_3_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/11/b99d7d-516a-4c6a-86c6-f9a02f6a10de/22203_numazu-shi_city_2023_citygml_3_op_veg_SolitaryVegetationObject_3dtiles_lod3/tileset.json",
+      "mixed_colors": [
+        "data/data0.b3dm",
+        "data/data1.b3dm",
+        "data/data10.b3dm",
+        "data/data11.b3dm",
+        "data/data12.b3dm",
+        "data/data13.b3dm",
+        "data/data14.b3dm",
+        "data/data15.b3dm",
+        "data/data16.b3dm",
+        "data/data17.b3dm",
+        "data/data18.b3dm",
+        "data/data19.b3dm",
+        "data/data2.b3dm",
+        "data/data20.b3dm",
+        "data/data21.b3dm",
+        "data/data22.b3dm",
+        "data/data23.b3dm",
+        "data/data24.b3dm",
+        "data/data25.b3dm",
+        "data/data26.b3dm",
+        "data/data27.b3dm",
+        "data/data28.b3dm",
+        "data/data29.b3dm",
+        "data/data3.b3dm",
+        "data/data4.b3dm",
+        "data/data5.b3dm",
+        "data/data6.b3dm",
+        "data/data7.b3dm",
+        "data/data8.b3dm",
+        "data/data9.b3dm"
+      ]
     }
   ]
 }

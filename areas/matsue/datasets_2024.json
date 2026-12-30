@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 120129790,
-      "url": "https://assets.cms.plateau.reearth.io/assets/f9/02807f-2639-4ba2-9d49-1f4bfbe2566c/32201_matsue-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/f9/02807f-2639-4ba2-9d49-1f4bfbe2566c/32201_matsue-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "32201_bldg_lod2_no_texture",
@@ -79,7 +80,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 423427,
-      "url": "https://assets.cms.plateau.reearth.io/assets/dd/8cf072-3327-45d7-9c9f-fe8c4d301c35/32201_matsue-shi_city_2024_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/dd/8cf072-3327-45d7-9c9f-fe8c4d301c35/32201_matsue-shi_city_2024_citygml_1_op_brid_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     }
   ]
 }

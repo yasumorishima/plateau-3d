@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 191502400,
-      "url": "https://assets.cms.plateau.reearth.io/assets/5d/b7d2dc-415b-42ea-989e-1893f59c6c2a/07201_fukushima-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/5d/b7d2dc-415b-42ea-989e-1893f59c6c2a/07201_fukushima-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "07201_bldg_lod2_no_texture",

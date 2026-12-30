@@ -1,0 +1,38 @@
+{
+  "title": "京都・西陣と二条城",
+  "name": "西陣・二条城",
+  "datasets_file": "datasets_2025.json",
+  "dataset_ids": [
+    "26102_bldg_lod2", "26104_bldg_lod2", "26100_brid_lod3",
+    "26100_veg_SolitaryVegetationObject_lod3", "26100_veg_PlantCover_lod3"
+  ],
+  "origin": { "lat": 35.0195, "lon": 135.7515 },
+  "geoid_height": 37.44,
+  "tile_error": 32,
+  "ground_height": 46,
+  "texture_detail": 0.45,
+  "photo_gamma": 0.6,
+  "credit": {
+    "text": "3D都市モデル（Project PLATEAU）京都市（2025年度）（国土交通省）",
+    "url": "https://www.geospatial.jp/ckan/dataset/plateau-26100-kyoto-shi-2025"
+  },
+  "flight": {
+    "speed": 55,
+    "focus": [135.7515, 35.0195, 71],
+    "points": [
+      [135.7608, 35.0195, 236, 1],
+      [135.7581, 35.0249, 236, 1],
+      [135.7515, 35.0272, 236, 1],
+      [135.7449, 35.0249, 236, 1],
+      [135.7422, 35.0195, 236, 1],
+      [135.7449, 35.0141, 236, 1],
+      [135.7515, 35.0118, 236, 1],
+      [135.7581, 35.0141, 236, 1]
+    ]
+  },
+  "views": [
+    { "name": "二条城の南から", "camera": [135.7475, 35.007, 246], "target": [135.75, 35.0175, 66] },
+    { "name": "京都御所の側から", "camera": [135.764, 35.0245, 246], "target": [135.7515, 35.0195, 66] },
+    { "name": "真上に近い全体", "camera": [135.7515, 35.007, 1346], "target": [135.7515, 35.0195, 46] }
+  ]
+}

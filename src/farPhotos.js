@@ -22,8 +22,9 @@ export async function openFarPhotos(url) {
 export class FarPhotosPlugin {
   name = 'FAR_PHOTOS_PLUGIN';
 
-  // far は openFarPhotos の結果（Promise）、limitOf(半径) は写真の大きさの上限、onChange は差し替えたときに呼ぶ
-  constructor(far, id, { limitOf, onChange }) {
+  // far は openFarPhotos の結果（Promise）、isOneGray は FetchTilePlugin と同じ、limitOf(半径) は写真の大きさの上限、onChange は差し替えたときに呼ぶ
+  constructor(far, id, { isOneGray, limitOf, onChange }) {
+    this.isOneGray = isOneGray;
     this.limitOf = limitOf;
     this.onChange = onChange;
     this.entries = null;
@@ -47,9 +48,10 @@ export class FarPhotosPlugin {
     if (!/\.b3dm($|\?)/.test(url)) return fetchTile(url, options);
     await this.ready;
     const entry = this.entries[tileKey({ content: { uri: url } })];
-    if (!entry) return fetchTile(url, options);
+    const oneGray = this.isOneGray(url);
+    if (!entry) return fetchTile(url, options, { oneGray });
     const [total, model, start, end, photoStart, photoEnd] = entry;
-    return fetchTile(url, options, { total, model, start, end, photo: this.photos.subarray(photoStart, photoEnd) });
+    return fetchTile(url, options, { oneGray, small: { total, model, start, end, photo: this.photos.subarray(photoStart, photoEnd) } });
   }
 
   processTileModel(scene, tile) {

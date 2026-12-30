@@ -1,0 +1,47 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 44204, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "44204_bldg_lod1",
+      "name": "建築物モデル（日田市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 24533768,
+      "url": "https://assets.cms.plateau.reearth.io/assets/1f/09b8fd-abf0-478a-ab2f-8ad72882906f/44204_hita-shi_city_2020_citygml_7_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "44204_bldg_lod2",
+      "name": "建築物モデル（日田市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 49964870,
+      "url": "https://assets.cms.plateau.reearth.io/assets/7d/a6bad0-bcf9-4712-ae6e-c088845049b9/44204_hita-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "44204_bldg_lod2_no_texture",
+      "name": "建築物モデル（日田市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2020,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 31554240,
+      "url": "https://assets.cms.plateau.reearth.io/assets/7d/4dc6d3-0100-4da0-8ca6-ba984e8e3292/44204_hita-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 324864600,
-      "url": "https://assets.cms.plateau.reearth.io/assets/2a/95b8c4-d747-4f3d-88f4-d33d57157657/38201_matsuyama-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/2a/95b8c4-d747-4f3d-88f4-d33d57157657/38201_matsuyama-shi_city_2020_citygml_7_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "38201_bldg_lod2_no_texture",

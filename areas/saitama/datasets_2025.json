@@ -92,7 +92,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 79743390,
-      "url": "https://assets.cms.plateau.reearth.io/assets/fb/dd5dd6-eae8-4173-9c3c-73516fdc0c10/11100_saitama-shi_city_2025_citygml_1_op_bldg_3dtiles_11103_omiya-ku_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/fb/dd5dd6-eae8-4173-9c3c-73516fdc0c10/11100_saitama-shi_city_2025_citygml_1_op_bldg_3dtiles_11103_omiya-ku_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "11103_bldg_lod2_no_texture",

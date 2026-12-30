@@ -1,0 +1,59 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 38203, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "38203_bldg_lod1",
+      "name": "建築物モデル（宇和島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 63601330,
+      "url": "https://assets.cms.plateau.reearth.io/assets/52/d9a10c-f883-46dd-bb88-7d00428503c3/38203_uwajima-shi_city_2025_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "38203_bldg_lod2",
+      "name": "建築物モデル（宇和島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 94500330,
+      "url": "https://assets.cms.plateau.reearth.io/assets/ff/eb2a76-1307-4dda-9288-0c5853a67470/38203_uwajima-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "38203_bldg_lod2_no_texture",
+      "name": "建築物モデル（宇和島市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 68091090,
+      "url": "https://assets.cms.plateau.reearth.io/assets/d1/0bd048-467f-4d89-8ef2-339c7b4f60e1/38203_uwajima-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    },
+    {
+      "id": "38203_brid_lod2",
+      "name": "橋梁モデル（宇和島市）",
+      "type": "橋梁モデル",
+      "type_en": "brid",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 1647988,
+      "url": "https://assets.cms.plateau.reearth.io/assets/30/4e4325-7217-4fe5-a907-270b52085af7/38203_uwajima-shi_city_2025_citygml_1_op_brid_3dtiles_lod2/tileset.json"
+    }
+  ]
+}

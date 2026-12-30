@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 131271050,
-      "url": "https://assets.cms.plateau.reearth.io/assets/52/20fb30-58fd-47ed-96ed-4fd980a4f27b/42202_sasebo-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/52/20fb30-58fd-47ed-96ed-4fd980a4f27b/42202_sasebo-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "42202_bldg_lod2_no_texture",

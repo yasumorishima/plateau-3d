@@ -40,7 +40,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 846486200,
-      "url": "https://assets.cms.plateau.reearth.io/assets/97/225aa4-1fa1-4767-a1fd-17ab176a3815/21201_gifu-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/97/225aa4-1fa1-4767-a1fd-17ab176a3815/21201_gifu-shi_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "21201_bldg_lod2_no_texture",

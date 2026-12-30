@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 191812720,
-      "url": "https://assets.cms.plateau.reearth.io/assets/c9/c62023-a95e-4c78-b1cf-9abe576fb820/37201_takamatsu-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/c9/c62023-a95e-4c78-b1cf-9abe576fb820/37201_takamatsu-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "37201_bldg_lod2_no_texture",

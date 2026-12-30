@@ -1,0 +1,47 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 13219, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "13219_bldg_lod1",
+      "name": "建築物モデル（狛江市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 22856832,
+      "url": "https://assets.cms.plateau.reearth.io/assets/9c/53484a-1c49-4408-a73a-3cdc8441541e/13219_komae-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "13219_bldg_lod2",
+      "name": "建築物モデル（狛江市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 174315570,
+      "url": "https://assets.cms.plateau.reearth.io/assets/49/3468d5-76cf-49ec-91e5-6bd8b677d50b/13219_komae-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "13219_bldg_lod2_no_texture",
+      "name": "建築物モデル（狛江市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2025,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 28888668,
+      "url": "https://assets.cms.plateau.reearth.io/assets/15/2e27c1-3ac8-41e6-8d14-da2037bb2ee9/13219_komae-shi_pref_2025_citygml_1_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

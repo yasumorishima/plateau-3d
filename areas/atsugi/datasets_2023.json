@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 119087144,
-      "url": "https://assets.cms.plateau.reearth.io/assets/30/24e9f1-ac64-4db3-be10-524d20bebf91/14212_atsugi-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/30/24e9f1-ac64-4db3-be10-524d20bebf91/14212_atsugi-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "14212_bldg_lod2_no_texture",

@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 144711860,
-      "url": "https://assets.cms.plateau.reearth.io/assets/04/8ab6d2-1915-4fb1-87a2-865e9841b382/23207_toyokawa-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/04/8ab6d2-1915-4fb1-87a2-865e9841b382/23207_toyokawa-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "23207_bldg_lod2_no_texture",

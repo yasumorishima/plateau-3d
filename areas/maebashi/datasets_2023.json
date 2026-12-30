@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 176165060,
-      "url": "https://assets.cms.plateau.reearth.io/assets/7c/4010a7-82ca-4fba-9c2f-43b327c6534b/10201_maebashi-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/7c/4010a7-82ca-4fba-9c2f-43b327c6534b/10201_maebashi-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "10201_bldg_lod2_no_texture",

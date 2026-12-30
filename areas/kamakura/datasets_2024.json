@@ -27,7 +27,8 @@
       "lod": "2",
       "texture": true,
       "file_size": 113370400,
-      "url": "https://assets.cms.plateau.reearth.io/assets/fe/641541-cf5c-42a9-bcb8-532d159db8c9/14204_kamakura-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json"
+      "url": "https://assets.cms.plateau.reearth.io/assets/fe/641541-cf5c-42a9-bcb8-532d159db8c9/14204_kamakura-shi_city_2024_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
     },
     {
       "id": "14204_bldg_lod2_no_texture",

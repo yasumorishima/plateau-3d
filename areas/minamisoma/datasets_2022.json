@@ -1,0 +1,99 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 07212, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "07212_bldg_lod1",
+      "name": "建築物モデル（南相馬市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 51041576,
+      "url": "https://assets.cms.plateau.reearth.io/assets/25/d797c2-b571-4092-af62-3d92b3d152a0/07212_minamisouma-shi_city_2022_citygml_4_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "07212_bldg_lod2",
+      "name": "建築物モデル（南相馬市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 205027860,
+      "url": "https://assets.cms.plateau.reearth.io/assets/d6/da863e-5a43-4585-bef2-4744a827e223/07212_minamisouma-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "07212_bldg_lod2_no_texture",
+      "name": "建築物モデル（南相馬市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 68229970,
+      "url": "https://assets.cms.plateau.reearth.io/assets/54/9b66dc-e8da-42cf-a60a-167e8f76dafe/07212_minamisouma-shi_city_2022_citygml_4_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    },
+    {
+      "id": "07212_brid_lod1",
+      "name": "橋梁モデル（南相馬市）",
+      "type": "橋梁モデル",
+      "type_en": "brid",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 307535,
+      "url": "https://assets.cms.plateau.reearth.io/assets/d0/5d8ad3-bfed-414a-9406-bba4d5646879/07212_minamisouma-shi_city_2022_citygml_4_op_brid_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "07212_brid_lod3",
+      "name": "橋梁モデル（南相馬市）",
+      "type": "橋梁モデル",
+      "type_en": "brid",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "3",
+      "texture": true,
+      "file_size": 223377,
+      "url": "https://assets.cms.plateau.reearth.io/assets/d5/ec6480-c86f-4c99-8e53-15f9274f52a9/07212_minamisouma-shi_city_2022_citygml_4_op_brid_3dtiles_lod3/tileset.json"
+    },
+    {
+      "id": "07212_veg_PlantCover_lod2",
+      "name": "植生モデル 植被（南相馬市）",
+      "type": "植生モデル",
+      "type_en": "veg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 9786786,
+      "url": "https://assets.cms.plateau.reearth.io/assets/c5/b7dd05-e59f-44cd-b04c-8633d332ac68/07212_minamisouma-shi_city_2022_citygml_4_op_veg_PlantCover_3dtiles_lod2/tileset.json"
+    },
+    {
+      "id": "07212_veg_SolitaryVegetationObject_lod2",
+      "name": "植生モデル 単独木（南相馬市）",
+      "type": "植生モデル",
+      "type_en": "veg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 5731617,
+      "url": "https://assets.cms.plateau.reearth.io/assets/a3/c8beba-5cfa-4896-b682-df57077a98aa/07212_minamisouma-shi_city_2022_citygml_4_op_veg_SolitaryVegetationObject_3dtiles_lod2/tileset.json"
+    }
+  ]
+}
