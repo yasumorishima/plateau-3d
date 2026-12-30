@@ -2,9 +2,10 @@
 // 対象は、決まった視点からも飛行の道すじからも遠い建物（areas/<街>/far/<場所>.bin。scripts/make-far-photos.mjs で作る）。
 // 自分で動かして近づいたときは、元の写真を受け取って差し替える
 import { Sphere } from 'three';
-import { fetchPart, fetchTile } from './fetchTile.js';
+import { fetchPart } from './fetchTile.js';
 import { tileKey } from './hiddenTiles.js';
 import { loadPhoto } from './photos.js';
+import { receiveTile } from './receiveTile.js';
 
 const NEAR = 0.85; // 視点や道すじからの最短の距離の、この割合より近づいたら、元の写真に差し替える
 const AT_ONCE = 3; // 同時に差し替える数
@@ -45,13 +46,13 @@ export class FarPhotosPlugin {
   }
 
   async fetchData(url, options) {
-    if (!/\.b3dm($|\?)/.test(url)) return fetchTile(url, options);
+    if (!/\.b3dm($|\?)/.test(url)) return receiveTile(url, options);
     await this.ready;
     const entry = this.entries[tileKey({ content: { uri: url } })];
     const oneGray = this.isOneGray(url);
-    if (!entry) return fetchTile(url, options, { oneGray });
+    if (!entry) return receiveTile(url, options, { oneGray });
     const [total, model, start, end, photoStart, photoEnd] = entry;
-    return fetchTile(url, options, { oneGray, small: { total, model, start, end, photo: this.photos.subarray(photoStart, photoEnd) } });
+    return receiveTile(url, options, { oneGray, small: { total, model, start, end, photo: this.photos.slice(photoStart, photoEnd) } });
   }
 
   processTileModel(scene, tile) {

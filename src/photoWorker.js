@@ -27,7 +27,7 @@ async function shrink(file, limit) {
 
 self.onmessage = ({ data }) => {
   read(data).then(
-    (photo) => self.postMessage({ id: data.id, photo }, [photo]),
+    (photo) => self.postMessage({ id: data.id, result: photo }, [photo]),
     (error) => self.postMessage({ id: data.id, error: String(error) }),
   );
 };
