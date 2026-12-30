@@ -15,6 +15,7 @@ import { mergeTile, skipPhotoOnPlain } from './mergeTile.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { photoLoaderPlugin } from './photos.js';
 import { createShadows } from './shadows.js';
+import { FarPhotosPlugin, openFarPhotos } from './farPhotos.js';
 import { SkipAttributesPlugin } from './skipAttributes.js';
 import { createPlaces, describe } from './places.js';
 import { createResolution } from './resolution.js';
@@ -25,6 +26,7 @@ import { HiddenTilesPlugin } from './hiddenTiles.js';
 import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
 
 const treeFiles = import.meta.glob('../areas/*/trees/*.bin', { eager: true, query: '?url', import: 'default' });
+const farFiles = import.meta.glob('../areas/*/far/*.bin', { eager: true, query: '?url', import: 'default' });
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
 const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
 const hiddenTiles = import.meta.glob('../areas/*/hidden/*.json', { eager: true, import: 'default' });
@@ -231,6 +233,10 @@ const hidden = params.has('all') ? {} : hiddenTiles[`../areas/${areaId.replace('
 let shownView = -1;
 const currentSpot = () => (shownView < 0 ? 0 : 1 << shownView);
 
+// 遠くの建物に使う、小さく縮めた写真
+const farUrl = !params.has('all') && farFiles[`../areas/${areaId.replace('/', '/far/')}.bin`];
+const farPhotos = farUrl && openFarPhotos(farUrl);
+
 const dracoLoader = new DRACOLoader();
 let tilesFailed = 0;
 const tilesets = area.dataset_ids.map((id) => {
@@ -250,7 +256,12 @@ const tilesets = area.dataset_ids.map((id) => {
     dracoLoader, autoDispose: false, plugins: [photoLoaderPlugin((radius) => shrink.limitOf(radius))],
   }));
   tiles.registerPlugin(shrink);
-  tiles.registerPlugin(new SkipAttributesPlugin());
+  // 配信元に gzip で置いてあるデータは、一部だけを頼むと圧縮されずに届いて増えるので、丸ごと受け取る
+  if (!dataset.gzip) {
+    tiles.registerPlugin(farPhotos && isBuilding
+      ? new FarPhotosPlugin(farPhotos, id, { limitOf: (radius) => shrink.limitOf(radius), onChange: () => { drawnTime = -Infinity; } })
+      : new SkipAttributesPlugin());
+  }
   if (hidden[id]) tiles.registerPlugin(new HiddenTilesPlugin(hidden[id], currentSpot));
   // 読み込みの途中で、部品をまとめて材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
   tiles.registerPlugin({ name: 'MATERIAL_PLUGIN', async processTileModel(model) {
@@ -433,7 +444,10 @@ function isStill(now) {
 function renderFrame(now) {
   camera.updateMatrixWorld();
   followCamera();
-  tilesets.forEach((tiles) => tiles.update());
+  tilesets.forEach((tiles) => {
+    tiles.update();
+    tiles.getPluginByName('FAR_PHOTOS_PLUGIN')?.update();
+  });
   updateStatus(now);
   if (drawnLastFrame) { // 描いた直後のコマが来るまでの時間を、描くのにかかった時間とみなす
     stillInterval = MathUtils.clamp((now - drawnTime) * STILL_INTERVAL.perDraw, STILL_INTERVAL.min, STILL_INTERVAL.max);
@@ -487,6 +501,8 @@ if (flight && params.has('capture')) {
       if (shownView !== index) setView(area.views[index]);
       return drawNow();
     },
+    tilesInUse: async () => (await import('./makeFarPhotos.js')).tilesInUse(tilesets),
+    shrinkPhoto: async (...values) => (await import('./makeFarPhotos.js')).shrinkPhoto(...values),
     countSeen: async () => (await import('./countSeen.js')).countSeen(renderer, scene, camera, tilesets),
   };
 } else {

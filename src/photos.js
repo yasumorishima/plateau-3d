@@ -1,7 +1,9 @@
 // 写真を広げて縮める。できるだけ別のスレッド（photoWorker.js）で行う
 import { Box3, Sphere, Vector3 } from 'three';
+import { fitSize } from './fitSize.js';
 
 const WORKERS = 3; // 特に大きい写真を同時に広げる数でもある
+const AS_IS = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; // 色を変えずに読む
 const waiting = new Map(); // 番号 → 結果の渡し先
 const workers = []; // 準備ができたもの。使えないブラウザでは空のまま（画面と同じスレッドで行う）
 let lastId = 0;
@@ -35,6 +37,17 @@ function ask(message) {
     waiting.set(id, { resolve, reject });
     entry.worker.postMessage({ id, ...message });
   });
+}
+
+// 圧縮されたままの写真を、limit に収まる大きさに縮めて広げる
+export async function loadPhoto(file, limit) {
+  if (!workers.length) {
+    const full = await createImageBitmap(file, AS_IS);
+    const size = fitSize(full, limit);
+    return size ? createImageBitmap(full, { ...AS_IS, ...size, resizeQuality: 'medium' }).finally(() => full.close()) : full;
+  }
+  const url = URL.createObjectURL(file);
+  return ask({ url, limit }).finally(() => URL.revokeObjectURL(url));
 }
 
 // GLTFLoader の plugin。写真を広げる係を、limitOf(タイルの半径) の大きさに縮めて返すものに差し替える
