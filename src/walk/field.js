@@ -1,5 +1,6 @@
 // 行き先から逆向きに広げて、どのマスからでも「次にどちらへ進めば近いか」が分かる表を作る
 import { BLOCKED, KIND } from './kinds.js';
+import { WIDTHS } from './width.js';
 
 const STEP = 0.6; // m。town.js と同じ
 export const UNREACHED = 255;
@@ -11,13 +12,18 @@ const WEIGHT = { [KIND.sidewalk]: 10, [KIND.street]: 12, [KIND.road]: 30, [KIND.
 const BESIDE_WALL = 5;
 
 export const weightOf = (kind) => WEIGHT[kind] ?? 0; // 0 は通れない
-// 水の深さ（m）で重さを増やす倍率。avoid が 0 なら水を考えない
-export const wetness = (depth, avoid) => 1 + avoid * Math.min(depth, DEEPEST);
-const DEEPEST = 3; // m。これより深い所は、同じ重さにする
+const DEEPEST = 3; // m。これより深い水は、同じ重さにする
+// 避けたいものがある所の重さの倍率を、マスの番号から答える関数。avoid は { water: 水の種類の番号, strength }（深い水）か { narrow: true, strength }（狭い道）。無ければ 1 倍
+// depths は 3 つずつ並ぶ深さ（値 ÷ 25 が m）
+export function burdenOf({ depths, widths }, avoid) {
+  if (!avoid) return () => 1;
+  if (avoid.narrow) return (cell) => 1 + avoid.strength * WIDTHS[widths[cell]].clog;
+  return (cell) => 1 + avoid.strength * Math.min(depths[cell * 3 + avoid.water] / 25, DEEPEST);
+}
 
 // goals はマスの番号の並び。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
-// water は { index: 水の種類の番号, avoid: 避ける強さ }。depths は 3 つずつ並ぶ深さ（値 ÷ 25 が m）
-export function buildField({ width, height, heights, kinds, depths }, goals, water) {
+export function buildField(town, goals, avoid) {
+  const { width, height, heights, kinds } = town, burden = burdenOf(town, avoid);
   const count = width * height;
   const next = new Uint8Array(count).fill(UNREACHED);
   const cost = new Uint32Array(count).fill(0xffffffff);
@@ -28,7 +34,7 @@ export function buildField({ width, height, heights, kinds, depths }, goals, wat
     const weight = weightOf(kinds[i]), column = i % width;
     if (!weight) continue;
     const wall = (column && kinds[i - 1] & BLOCKED) || (column < width - 1 && kinds[i + 1] & BLOCKED) || (i >= width && kinds[i - width] & BLOCKED) || (i < count - width && kinds[i + width] & BLOCKED);
-    weights[i] = Math.round((weight + (wall ? BESIDE_WALL : 0)) * (water ? wetness(depths[i * 3 + water.index] / 25, water.avoid) : 1));
+    weights[i] = Math.round((weight + (wall ? BESIDE_WALL : 0)) * burden(i));
     heaviest = Math.max(heaviest, weights[i]);
   }
   const buckets = Array.from({ length: Math.ceil(heaviest * Math.SQRT2) + 2 }, () => []);
