@@ -39,6 +39,8 @@
   #credit a:hover { color: var(--ink); }
   #fly { flex: 1 1 100%; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 10px; background: var(--accent); color: var(--bg); font-weight: 700; font-size: 17px; white-space: nowrap; }
   #fly:hover { background: #ffdf94; }
+  #walk { flex: 1 1 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 6px 14px; border: 1px solid var(--accent); border-radius: 10px; color: var(--accent); font-weight: 700; text-decoration: none; }
+  #walk:hover { background: var(--box); }
   .group { flex: 1 1 280px; min-width: 0; }
   .group > div:first-child { margin-bottom: 6px; font-size: 13px; line-height: 1.5; color: var(--sub); }
   .choices { display: flex; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
@@ -99,16 +101,17 @@
     h1 .narrow, #count, #close, #find, #top { display: none; }
     #regions ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     #regions a { font-size: 14px; }
-    #bar { display: grid; grid-template-areas: 'about fly' 'view look' 'credit credit'; grid-template-columns: minmax(0, 1fr) 210px; align-items: end; gap: 12px 24px; padding: 14px 20px; max-height: none; overflow: visible; }
+    #bar { display: grid; grid-template-areas: 'about fly' 'walk walk' 'view look' 'credit credit'; grid-template-columns: minmax(0, 1fr) 210px; align-items: end; gap: 12px 24px; padding: 14px 20px; max-height: none; overflow: visible; }
     #about { display: block; grid-area: about; }
     #view-group { grid-area: view; }
     #look-group { grid-area: look; }
     #about h2 { font-size: 22px; line-height: 1.3; }
     #fly { grid-area: fly; min-height: 46px; border-radius: 8px; padding: 0 20px; font-size: 16px; }
     #credit { grid-area: credit; }
+    #walk { grid-area: walk; }
   }
   @media (min-width: 1240px) and (min-height: 561px) {
-    #bar { grid-template-areas: 'about view look fly' 'credit credit credit credit'; grid-template-columns: minmax(150px, 1fr) minmax(230px, auto) 210px auto; }
+    #bar { grid-template-areas: 'about view look fly' 'walk walk walk walk' 'credit credit credit credit'; grid-template-columns: minmax(150px, 1fr) minmax(230px, auto) 210px auto; }
   }
 </style>
 </head>
@@ -128,6 +131,7 @@
   <div id="stage"><div id="notes"><div id="measure" hidden></div><div id="notice" role="status"></div><div id="status" role="status"></div></div></div>
   <div id="bar">
     <div id="about"><h2 id="title" class="name"></h2><p class="where"></p></div>
+    <a id="walk" hidden>街を歩く（水の想定・避難場所）</a>
     <button id="fly" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path id="fly-icon"/></svg><span id="fly-label"></span></button>
     <div id="view-group" class="group" hidden><div id="view-label">見る向き</div><div id="views" class="choices" role="group" aria-labelledby="view-label"></div></div>
     <div id="look-group" class="group" hidden><div id="look-label">時間</div><div id="looks" class="choices" role="group" aria-labelledby="look-label"></div></div>

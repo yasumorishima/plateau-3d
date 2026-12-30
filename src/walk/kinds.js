@@ -1,0 +1,3 @@
+// 地面の種類（<場所>-ground.png の B）。scripts/bake-walk.mjs と画面で同じものを使う
+export const KIND = { water: 0, land: 1, street: 2, road: 3, sidewalk: 4, planting: 5 };
+export const BLOCKED = 128; // 建物があって通れない所には、これを足す

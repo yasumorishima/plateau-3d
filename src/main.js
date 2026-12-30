@@ -30,6 +30,7 @@ const farFiles = import.meta.glob('../areas/*/far/*.bin', { eager: true, query: 
 const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, import: 'default' });
 const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
 const hiddenTiles = import.meta.glob('../areas/*/hidden/*.json', { eager: true, import: 'default' });
+const walks = import.meta.glob('../areas/*/walks/*/scene.json'); // 街を歩く画面（walk.html）がある場所
 const DEFAULT_AREA = 'yokohama/minatomirai'; // <街>/<場所>
 
 const params = new URLSearchParams(location.search);
@@ -39,6 +40,13 @@ const areaId = scenes[scenePath(requested)] ? requested : DEFAULT_AREA;
 const area = scenes[scenePath(areaId)];
 const catalog = catalogs[`../areas/${areaId.split('/')[0]}/${area.datasets_file}`];
 const $ = (id) => document.getElementById(id);
+
+// 同じ街に、歩ける場所があれば案内する
+const walkPath = Object.keys(walks).find((path) => path.startsWith(`../areas/${areaId.split('/')[0]}/`));
+if (walkPath) {
+  $('walk').href = `walk.html?area=${walkPath.match(/areas\/(.+)\/walks\/(.+)\/scene\.json$/).slice(1).join('/')}`;
+  $('walk').hidden = false;
+}
 
 const initialLook = Object.hasOwn(LOOKS, params.get('look') ?? '') ? params.get('look') : DEFAULT_LOOK;
 let lookId = initialLook;

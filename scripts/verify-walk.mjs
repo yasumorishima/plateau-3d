@@ -1,0 +1,149 @@
+// 街を歩く画面（walk.html）を実際に操作して確かめる。手順と合格の条件は .claude/skills/verify/SKILL.md。
+// 使い方：node scripts/verify-walk.mjs <URL（walk.html まで）> <出力フォルダ> [pc|phone]
+import { mkdir, writeFile } from 'node:fs/promises';
+import { chromium, devices } from 'playwright-core';
+
+const [url, output, device = 'phone'] = process.argv.slice(2);
+// 歩き出せるまでの秒数と通信量の上限（GPU の無いクラウド）
+const LIMITS = { phone: { seconds: 60, megabytes: 20 }, pc: { seconds: 60, megabytes: 50 } }[device];
+if (!LIMITS) throw new Error('3 つ目は pc か phone');
+
+const checks = [];
+const check = (name, ok, detail = '') => {
+  checks.push({ name, ok: Boolean(ok), detail });
+  console.log(`${ok ? '合格' : '不合格'}  ${name}${detail === '' ? '' : `：${detail}`}`);
+};
+const browser = await chromium.launch({
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+try {
+  await mkdir(output, { recursive: true });
+  const context = await browser.newContext(device === 'phone' ? { ...devices['Pixel 7'], deviceScaleFactor: 1 } : { viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(60_000);
+  const errors = [];
+  let bytes = 0;
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(`${message.text().slice(0, 200)} ${message.location().url}`); });
+  context.on('requestfinished', async (request) => { try { bytes += (await request.sizes()).responseBodySize; } catch { /* 閉じた後 */ } });
+  await page.addInitScript(() => {
+    globalThis.readbacks = 0;
+    for (const { prototype } of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
+      const original = prototype.getImageData;
+      prototype.getImageData = function getImageData(...args) { globalThis.readbacks++; return original.apply(this, args); };
+    }
+  });
+  const shot = (name) => page.screenshot({ path: `${output}/walk-${device}-${name}.jpg`, quality: 85 });
+  const state = () => page.evaluate(() => globalThis.capture.state());
+  const settle = async () => {
+    await page.waitForTimeout(500);
+    await page.waitForFunction(() => !globalThis.capture.isLoading(), null, { timeout: 30_000 }).catch(() => console.log('（まだ読み込み中のまま進む）'));
+    await page.waitForTimeout(500);
+  };
+  const press = (name) => page.getByRole('button', { name, exact: true }).click();
+  const tab = (name) => page.getByRole('tab', { name }).click();
+
+  // 1. 歩き出せるまで
+  const opened = Date.now();
+  const link = new URL(url);
+  link.searchParams.set('capture', '');
+  await page.goto(link.href);
+  await page.waitForFunction(() => !document.getElementById('start').disabled);
+  const seconds = (Date.now() - opened) / 1000, megabytes = bytes / 1e6;
+  check('歩き出せるまでの時間', seconds <= LIMITS.seconds, `${seconds.toFixed(1)} 秒（上限 ${LIMITS.seconds}）`);
+  check('歩き出せるまでの通信量', megabytes <= LIMITS.megabytes, `${megabytes.toFixed(1)} MB（上限 ${LIMITS.megabytes}）`);
+  await page.click('#start');
+  await settle();
+  await shot('start');
+
+  // 2. 歩く
+  const before = await state();
+  if (device === 'phone') {
+    const session = await context.newCDPSession(page);
+    const touch = (type, x, y) => session.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await touch('touchStart', 100, 400);
+    await touch('touchMove', 100, 330);
+    await page.waitForTimeout(4000);
+    await touch('touchEnd');
+  } else {
+    await page.keyboard.down('ArrowUp');
+    await page.waitForTimeout(4000);
+    await page.keyboard.up('ArrowUp');
+  }
+  const after = await state();
+  const moved = Math.hypot(after.x - before.x, after.z - before.z);
+  check('操作すると歩く', moved > 3, `${moved.toFixed(1)} m`);
+  await page.waitForTimeout(600);
+  const rest = await state();
+  check('手を離すと止まる', Math.hypot(rest.x - after.x, rest.z - after.z) < 1.5);
+
+  // 3. 水の想定：同じ場所で 3 種類を出し、深さの表示が、元の表の値と合うか
+  await tab('水の想定');
+  const facts = await page.evaluate(({ x, z }) => globalThis.capture.facts(x, z), rest);
+  for (const [name, depth] of facts) {
+    await press(name);
+    await page.waitForFunction(() => globalThis.capture.state().rise >= 1);
+    await page.waitForTimeout(400);
+    const text = await page.locator('#depth-value').textContent();
+    const words = await page.locator('#depth-words').textContent();
+    check(`${name}の深さの表示`, Math.abs(parseFloat(text) - depth) <= 0.051, `${text}（${words}）`);
+    if (name === facts[0][0]) await shot('water');
+  }
+  await press(facts[0][0]);
+  check('水を出すと、行き先が避難場所になる', await page.locator('#goal-shelter').getAttribute('aria-pressed') === 'true', await page.locator('#goal-name').textContent());
+
+  // 4. 上から見る
+  await page.waitForTimeout(6500);
+  await page.click('#bird');
+  await settle();
+  await shot('above');
+  await page.click('#bird');
+
+  // 5. 避難場所とスタンプに着く
+  const spots = await page.evaluate(() => globalThis.capture.spots);
+  const go = (spot) => page.evaluate(({ x, z }) => globalThis.capture.place(x, z, 0), spot);
+  for (const [kind, seal] of [['shelter', '避難場所'], ['stamp', 'スタンプ！']]) {
+    await go(spots.find((spot) => spot.kind === kind));
+    await page.waitForSelector('#card[open]');
+    const text = await page.locator('#card-body').innerText();
+    check(`${seal}の案内`, text.includes(seal) && facts.every(([name]) => text.includes(name)), text.split('\n')[1] || text.split('\n')[0]);
+    await shot(kind);
+    await page.click('#card-close');
+  }
+  await tab('行き先');
+  check('スタンプの数が増える', (await page.locator('#stamp-count').textContent()).startsWith('1/'));
+
+  // 6. 夜
+  await tab('水の想定');
+  await press('なし');
+  await tab('時刻と車');
+  const trafficDay = await page.locator('#traffic').textContent();
+  await page.locator('#hour').fill('20');
+  check('時刻で車の数の目安が変わる', await page.locator('#traffic').textContent() !== trafficDay, await page.locator('#traffic').textContent());
+  await page.evaluate(({ x, z }) => globalThis.capture.place(x, z, -0.8), before);
+  await settle();
+  await shot('night');
+
+  // 7. 説明と出典
+  await page.click('#about');
+  const about = await page.locator('#card-body').innerText();
+  check('注意書き（最大の想定・必ずこうなるのではない・公式の確認先）', about.includes('最大') && about.includes('必ずこうなる') && about.includes('ハザードマップ'));
+  await shot('about');
+  await page.click('#card-close');
+  const credit = page.locator('#credit');
+  check('出典が見えている', await credit.isVisible() && /PLATEAU.*地理院タイル/.test(await credit.innerText()));
+  const inside = await credit.evaluate((element) => { const { bottom, right } = element.getBoundingClientRect(); return bottom <= innerHeight && right <= innerWidth; });
+  check('出典が画面からはみ出していない', inside);
+  check('読み込めなかったタイルが無い', !(await page.locator('#notice').textContent()).includes('読み込めなかった'));
+  check('画素の読み返しが 0 回', await page.evaluate(() => globalThis.readbacks) === 0);
+  check('画面のエラーが無い', !errors.length, errors.join(' / '));
+  const end = await state();
+  await writeFile(`${output}/walk-${device}-result.json`, `${JSON.stringify({ seconds, megabytes, total: bytes / 1e6, ...end, checks }, null, 2)}\n`);
+  console.log(`通信の合計 ${(bytes / 1e6).toFixed(1)} MB`);
+} finally {
+  await browser.close();
+}
+const wrong = checks.filter(({ ok }) => !ok);
+console.log(wrong.length ? `不合格 ${wrong.length} 件` : 'すべて合格');
+process.exitCode = wrong.length ? 1 : 0;

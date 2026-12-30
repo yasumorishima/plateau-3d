@@ -14,14 +14,14 @@ PLATEAU の 3D 都市モデルで街並みを 3D で描くプロジェクトで�
 
 | 場所 | 入れるもの |
 | --- | --- |
-| `areas/<街>/` | その街だけのもの。`README.md`（出典・分かっていること）、`datasets_<年度>.json`（配信 URL の一覧）、`scenes/<場所>.json`（視点・使うデータ・原点）、`trees/<場所>.bin`（計算で置いた木の位置。`scripts/plant-trees.mjs` で作る）、`hidden/<場所>.json`（決まった視点と飛行の道すじから見えないタイルの一覧。`scripts/find-hidden.mjs` で作る）、`far/<場所>.bin`（遠くの建物に使う、小さく縮めた写真。`scripts/make-far-photos.mjs` で作る） |
-| `src/` | どの街でも使う描画のコード。街の名前や座標を書き込まない（最初に開く場所の指定だけ例外） |
+| `areas/<街>/` | その街だけのもの。`README.md`（出典・分かっていること）、`datasets_<年度>.json`（配信 URL の一覧）、`scenes/<場所>.json`（視点・使うデータ・原点）、`trees/<場所>.bin`（計算で置いた木の位置。`scripts/plant-trees.mjs` で作る）、`hidden/<場所>.json`（決まった視点と飛行の道すじから見えないタイルの一覧。`scripts/find-hidden.mjs` で作る）、`walks/<場所>/`（街を歩く画面の設定 `scene.json` と、`scripts/bake-walk.mjs`・`scripts/bake-traffic.mjs` で作る表：地面の高さと種類・想定の水の深さ・道・避難場所・木・交通量）、`far/<場所>.bin`（遠くの建物に使う、小さく縮めた写真。`scripts/make-far-photos.mjs` で作る） |
+| `src/` | どの街でも使う描画のコード（街を歩く画面のものは `src/walk/`）。街の名前や座標を書き込まない（最初に開く場所の指定だけ例外） |
 | `scripts/` | 画面を撮るなど、手や Actions で動かす道具 |
 | `docs/` | `next.md`（次にやること）、`worklog.md`（作業の記録）、`how-it-works.md`（作りと、つまずいた所）、`images/`（README とプロフィールに載せる画面。出典が写ったもの） |
 | `.github/workflows/` | 確認と公開の自動化（`pages.yml`） |
 | `work/` | 取ってきたデータや途中の出力。コミットしない |
 
-- 直下に置くのは README・CLAUDE.md・LICENSE・`index.html` と、道具が直下を求める設定ファイル（`package.json`・`vite.config.js` など）だけ。
+- 直下に置くのは README・CLAUDE.md・LICENSE・`index.html`（空から見る画面）・`walk.html`（街を歩く画面）と、道具が直下を求める設定ファイル（`package.json`・`vite.config.js` など）だけ。
 - 街を足すときは `areas/yokohama/` と同じ形にする。フォルダ名は英小文字。空のフォルダは作らない。
 - 分け方を変えるときは、この表も同時に直す。
 

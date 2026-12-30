@@ -1,0 +1,37 @@
+{
+  "title": "横浜・関内を歩く",
+  "name": "横浜・関内",
+  "datasets_file": "datasets_2024.json",
+  "origin": { "lat": 35.4463, "lon": 139.638 },
+  "geoid_height": 36.44,
+  "bounds": { "west": 139.6318, "south": 35.4408, "east": 139.6445, "north": 35.4512 },
+  "start": { "at": [139.63951, 35.44476], "toward": [139.6416, 35.4475] },
+  "buildings": ["14104_bldg_lod3", "14103_bldg_lod2"],
+  "footprints": ["14104_bldg_lod2_no_texture", "14103_bldg_lod2_no_texture"],
+  "roads": { "fine": "14100_tran_lod3", "coarse": "14100_tran_lod1" },
+  "trees": "14100_veg_SolitaryVegetationObject_lod3",
+  "planted": "minatomirai",
+  "furniture": "14100_frn_lod3",
+  "water": [
+    { "id": "tsunami", "name": "津波", "dataset": "14100_tnm_14_1", "shelter": "skhb05" },
+    { "id": "surge", "name": "高潮", "dataset": "14100_htd_14_1", "shelter": "skhb03" },
+    { "id": "flood", "name": "大岡川の洪水", "dataset": "14100_fld_pref_oookagawa_oookagawa-hinogawa-etc_l2", "shelter": "skhb01" }
+  ],
+  "stamps": [
+    { "name": "日本大通り", "at": [139.6425, 35.4468] },
+    { "name": "横浜税関", "building": "横浜税関" },
+    { "name": "横浜公園", "at": [139.6406, 35.4445] },
+    { "name": "横浜スタジアム", "at": [139.6392, 35.4432] },
+    { "name": "関内駅", "at": [139.6365, 35.4437] },
+    { "name": "中区役所", "building": "横浜市中区役所" },
+    { "name": "東京藝大 横浜キャンパス", "building": "東京藝術大学横浜キャンパス" },
+    { "name": "横浜市役所", "building": "横浜市役所" },
+    { "name": "みなと総合高校", "building": "市立みなと総合高等学校" }
+  ],
+  "traffic": { "counter": "3110180", "place": "神奈川区新町の国道", "days": ["20261201", "20261227"] },
+  "official": { "text": "横浜市のハザードマップ", "url": "https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/" },
+  "credit": {
+    "text": "3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省）",
+    "url": "https://www.geospatial.jp/ckan/dataset/plateau-14100-yokohama-shi-2024"
+  }
+}

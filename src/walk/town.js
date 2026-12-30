@@ -1,0 +1,61 @@
+// scripts/bake-walk.mjs で作った表（1 マス 1 m）を読み、地面・歩ける所・水の深さを答える
+import { decodePng } from '../png.js';
+import { BLOCKED, KIND } from './kinds.js';
+
+const STEP = 0.6; // m。1 マスでこれより大きい段差は越えない（bake-walk.mjs と合わせる）
+
+async function loadPng(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  return decodePng(await res.arrayBuffer());
+}
+
+export async function loadTown({ groundUrl, waterUrl, map }) {
+  const [ground, water] = await Promise.all([loadPng(groundUrl), loadPng(waterUrl)]);
+  const { left, top, width, height } = map;
+  const count = width * height;
+  const heights = new Float32Array(count);
+  const kinds = new Uint8Array(count);
+  for (let i = 0; i < count; i++) {
+    heights[i] = (ground.data[i * 3] * 256 + ground.data[i * 3 + 1]) / 100 - 30;
+    kinds[i] = ground.data[i * 3 + 2];
+  }
+
+  const cellAt = (x, z) => {
+    const column = Math.floor(x - left), row = Math.floor(z - top);
+    return column < 0 || row < 0 || column >= width || row >= height ? -1 : row * width + column;
+  };
+  // まわりの 4 マスをつないだ高さ
+  function heightAt(x, z) {
+    const u = Math.min(Math.max(x - left - 0.5, 0), width - 1.001), v = Math.min(Math.max(z - top - 0.5, 0), height - 1.001);
+    const i = Math.floor(u), j = Math.floor(v), at = j * width + i;
+    const near = heights[at] + (heights[at + 1] - heights[at]) * (u - i);
+    const far = heights[at + width] + (heights[at + width + 1] - heights[at + width]) * (u - i);
+    return near + (far - near) * (v - j);
+  }
+  const isBuilding = (x, z) => {
+    const cell = cellAt(x, z);
+    return cell >= 0 && (kinds[cell] & BLOCKED) !== 0;
+  };
+
+  return {
+    left, top, width, height, heights, kinds,
+    depths: water.data, // 3 つずつ並ぶ。値 ÷ 25 が m
+    cellAt,
+    heightAt,
+    isBuilding,
+    isInside: (x, z) => cellAt(x, z) >= 0,
+    // from から to へ踏み出せるか
+    canStep(from, x, z) {
+      const cell = cellAt(x, z);
+      if (cell < 0 || kinds[cell] & BLOCKED || kinds[cell] === KIND.water) return false;
+      const start = cellAt(from.x, from.z);
+      return Math.abs(heights[cell] - heights[start]) <= STEP * Math.max(1, Math.hypot(x - from.x, z - from.z));
+    },
+    // 想定される水の深さ m。index は水の種類の番号
+    depthAt(x, z, index) {
+      const cell = cellAt(x, z);
+      return cell < 0 || index < 0 ? 0 : water.data[cell * 3 + index] / 25;
+    },
+  };
+}

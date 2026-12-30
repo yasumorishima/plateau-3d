@@ -1,0 +1,105 @@
+// 街路樹。位置と高さは PLATEAU のデータ、葉の付き方は計算で付ける（木の種類を表すものではない）
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Quaternion, RGBADepthPacking, SRGBColorSpace, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+const UP = new Vector3(0, 1, 0);
+function random(seed) {
+  let value = seed;
+  return () => { value = (value * 16807) % 2147483647; return value / 2147483647; };
+}
+
+// 葉のかたまりの絵
+function leafTexture() {
+  const SIZE = 256, next = random(7);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const context = canvas.getContext('2d');
+  for (let i = 0; i < 260; i++) {
+    const angle = next() * Math.PI * 2, far = Math.sqrt(next()) * SIZE * 0.4;
+    const shade = 0.45 + 0.55 * (i / 260);
+    context.save();
+    context.translate(SIZE / 2 + Math.cos(angle) * far, SIZE / 2 + Math.sin(angle) * far);
+    context.rotate(next() * Math.PI * 2);
+    context.fillStyle = `rgb(${(112 + next() * 38) * shade},${(134 + next() * 30) * shade},${(62 + next() * 22) * shade})`;
+    context.beginPath();
+    context.ellipse(0, 0, 11 + next() * 5, 4.5 + next() * 2.5, 0, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+// 半径 1 の丸い樹冠。葉の絵を貼った板を、球の外側に寄せて散らす
+function crown(count, seed) {
+  const next = random(seed);
+  const position = [], normal = [], uv = [], color = [], index = [];
+  const at = new Vector3(), turn = new Quaternion(), a = new Vector3(), b = new Vector3(), corner = new Vector3();
+  for (let i = 0; i < count; i++) {
+    at.set(next() * 2 - 1, next() * 2 - 1, next() * 2 - 1);
+    if (at.lengthSq() > 1 || at.lengthSq() < 0.12) { i--; continue; }
+    at.multiplyScalar(0.55 + 0.45 * at.length());
+    turn.set(next() - 0.5, next() - 0.5, next() - 0.5, next() - 0.5).normalize();
+    const size = 0.3 + next() * 0.16;
+    a.set(size, 0, 0).applyQuaternion(turn);
+    b.set(0, size, 0).applyQuaternion(turn);
+    const shade = 0.5 + 0.5 * Math.min(1, at.length() * 0.75 + at.y * 0.35); // 奥と下ほど暗い
+    for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      corner.copy(at).addScaledVector(a, u).addScaledVector(b, v);
+      position.push(...corner);
+      const out = corner.clone().add(new Vector3(0, 0.35, 0)).normalize();
+      normal.push(...out);
+      uv.push((u + 1) / 2, (v + 1) / 2);
+      color.push(shade, shade, shade);
+    }
+    const k = i * 4;
+    index.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const geometry = new BufferGeometry();
+  Object.entries({ position, normal, color }).forEach(([name, values]) => geometry.setAttribute(name, new BufferAttribute(new Float32Array(values), 3)));
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+export function createTrees(trees, town, { leaves, uniforms }) {
+  const group = new Group();
+  const map = leafTexture();
+  const leafMaterial = new MeshLambertMaterial({ map, alphaTest: 0.5, side: 2, vertexColors: true });
+  // 表と裏で向きを変えず、樹冠の丸みに沿った明るさにする
+  leafMaterial.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { night: uniforms.night });
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
+  };
+  const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map, alphaTest: 0.5 });
+  const barkMaterial = new MeshLambertMaterial({ color: '#4a4038' });
+  const trunk = mergeGeometries([
+    new CylinderGeometry(0.7, 1, 1, 8).translate(0, 0.5, 0),
+    ...[0, 2.1, 4.2].map((angle) => new CylinderGeometry(0.25, 0.5, 0.5, 6).translate(0, 0.25, 0).rotateZ(0.09).translate(0, 0.9, 0).rotateY(angle)),
+  ]);
+  const KINDS = 3; // 葉の付き方の違う形
+  const matrix = new Matrix4(), turn = new Quaternion(), place = new Vector3(), size = new Vector3(), tint = new Color();
+  const next = random(31);
+  const trunks = new InstancedMesh(trunk, barkMaterial, trees.length);
+  const crowns = Array.from({ length: KINDS }, (_, k) => new InstancedMesh(crown(leaves, 100 + k * 17), leafMaterial, Math.ceil(trees.length / KINDS)));
+  crowns.forEach((mesh) => { mesh.customDepthMaterial = depthMaterial; mesh.count = 0; });
+  trees.forEach(([x, z, tall], i) => {
+    const height = Math.max(tall, 2.5), ground = town.heightAt(x, z) - 0.1;
+    const wide = Math.min(height * 0.27, 3.4) * (0.9 + next() * 0.2);
+    turn.setFromAxisAngle(UP, next() * 6.28);
+    trunks.setMatrixAt(i, matrix.compose(place.set(x, ground, z), turn, size.set(0.1 + height * 0.012, height * 0.5, 0.1 + height * 0.012)));
+    const mesh = crowns[i % KINDS];
+    mesh.setMatrixAt(mesh.count, matrix.compose(place.set(x, ground + height * 0.66, z), turn, size.set(wide, height * 0.36, wide)));
+    mesh.setColorAt(mesh.count++, tint.setRGB(0.88 + next() * 0.2, 0.92 + next() * 0.12, 0.85 + next() * 0.2));
+  });
+  for (const mesh of [trunks, ...crowns]) {
+    mesh.castShadow = true;
+    mesh.receiveShadow = mesh === trunks;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+  return group;
+}

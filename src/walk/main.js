@@ -1,0 +1,413 @@
+// 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
+import { DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { createFrame } from '../frame.js';
+import { createMeasure } from '../measure.js';
+import { createResolution } from '../resolution.js';
+import { createSky, createSkyUniforms } from '../sky.js';
+import { createNightUniforms } from '../windows.js';
+import { lightAt } from './day.js';
+import { createClouds } from './clouds.js';
+import { createCenterLines, createFlood, createGround, createLampMap, createSurfaceUniforms, townBox } from './ground.js';
+import { createHero, HERO_HEIGHT } from './hero.js';
+import { createInput } from './input.js';
+import { createPanel, depthWords } from './panel.js';
+import { createCars, createFlag, createLamps } from './things.js';
+import { createTiles } from './tiles.js';
+import { createTrees } from './trees.js';
+import { loadTown } from './town.js';
+
+const scenes = import.meta.glob('../../areas/*/walks/*/scene.json', { eager: true, import: 'default' });
+const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'default' });
+const traffics = import.meta.glob('../../areas/*/walks/*/traffic.json', { import: 'default' });
+const images = import.meta.glob('../../areas/*/walks/*/*.png', { eager: true, query: '?url', import: 'default' });
+const catalogs = import.meta.glob('../../areas/*/datasets_*.json', { import: 'default' });
+const DEFAULT_AREA = 'yokohama/kannai';
+
+const params = new URLSearchParams(location.search);
+const folderOf = (id) => `../../areas/${id.replace('/', '/walks/')}`;
+// URL の値はそのまま使わず、用意してある場所の一覧から選ぶ
+const folders = Object.keys(scenes).map((path) => path.replace(/\/scene\.json$/, ''));
+const folder = folders.find((path) => path === folderOf(params.get('area') ?? DEFAULT_AREA)) ?? folderOf(DEFAULT_AREA);
+const [city, place] = folder.replace('../../areas/', '').split('/walks/');
+const areaId = `${city}/${place}`;
+const walk = scenes[`${folder}/scene.json`];
+
+const SPEED = 9; // m/秒。いちばん速く走ったとき（街を見て回りやすいよう、本当の歩く速さより速くしてある）
+const REAL_WALK = 80; // m/分。道のりを、ふつうに歩いたときの時間に直す
+const ARRIVE = 7; // m。旗にこれだけ近づいたら着いたとみなす
+const RISE_SECONDS = 6; // 水が想定の高さまで上がる時間（見せるための演出で、実際の速さではない）
+const VEHICLES_PER_CAR = 40; // 画面の車 1 台が表す、1 時間あたりの台数
+const STAMPS_KEY = `plateau-3d/stamps/${areaId}`;
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+const panel = createPanel(walk);
+
+const isSmallDevice = matchMedia('(pointer: coarse)').matches;
+const quality = isSmallDevice
+  ? { pixelRatio: 1.5, shadowSize: 2048, cacheBytes: 0.35e9, thingRange: 65, wallRange: 340, wallError: 32, leaves: 90, wall: { minSize: 256, maxSize: 2048, pixelsPerMeter: 40 }, thing: { minSize: 64, maxSize: 512, pixelsPerMeter: 60 } }
+  : { pixelRatio: 2, shadowSize: 4096, cacheBytes: 0.8e9, thingRange: 110, wallRange: 900, wallError: 16, leaves: 150, wall: { minSize: 256, maxSize: 4096, pixelsPerMeter: 60 }, thing: { minSize: 64, maxSize: 1024, pixelsPerMeter: 100 } };
+
+let renderer;
+try {
+  renderer = new WebGLRenderer({ antialias: true });
+} catch (error) {
+  panel.fail('このブラウザでは 3D を表示できません（WebGL が使えません）。別のブラウザか端末で開いてください。');
+  throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio));
+renderer.setSize(stage.clientWidth, stage.clientHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+stage.prepend(renderer.domElement);
+
+const scene = new Scene();
+scene.fog = new Fog('#fff', 250, 1100);
+const ambient = new HemisphereLight();
+const sun = new DirectionalLight();
+const SHADOW_RANGE = 110; // m
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(quality.shadowSize);
+sun.shadow.normalBias = 0.12;
+Object.assign(sun.shadow.camera, { left: -SHADOW_RANGE, right: SHADOW_RANGE, top: SHADOW_RANGE, bottom: -SHADOW_RANGE, near: 10, far: 900 });
+const skyUniforms = createSkyUniforms();
+const surfaceUniforms = { ...skyUniforms, ...createSurfaceUniforms() };
+const clouds = createClouds(2900, surfaceUniforms.noiseMap);
+const fill = new DirectionalLight(); // 太陽の反対側から、影の面を起こす
+scene.add(ambient, sun, sun.target, fill, createSky(skyUniforms, 3000), clouds.mesh);
+
+const camera = new PerspectiveCamera(55, stage.clientWidth / stage.clientHeight, 0.3, 4000);
+// 振り向いたときに建物が欠けないよう、タイルは画面より広い範囲で読む
+const loadCamera = new PerspectiveCamera();
+function followCamera() {
+  loadCamera.copy(camera, false);
+  loadCamera.clearViewOffset();
+  loadCamera.zoom = 0.6;
+  loadCamera.updateProjectionMatrix();
+  loadCamera.updateMatrixWorld();
+}
+followCamera();
+
+const frame = createFrame(walk);
+const nightUniforms = createNightUniforms();
+let failed = 0;
+let shadowsDirty = true;
+const tilesets = createTiles({
+  walk,
+  catalog: await catalogs[`../../areas/${city}/${walk.datasets_file}`](),
+  frame,
+  camera: loadCamera,
+  renderer,
+  quality,
+  uniforms: surfaceUniforms,
+  nightUniforms,
+  onChange: () => { shadowsDirty = true; },
+  onError: () => { failed++; },
+});
+tilesets.forEach((tiles) => scene.add(tiles.group));
+
+const [map, traffic] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.()]);
+const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], map })
+  .catch((error) => { panel.fail('街のデータを読み込めませんでした。通信を確かめて、開き直してください。'); throw error; });
+
+const lamps = createLamps(map.lamps, town);
+const cars = createCars(map.roads, town);
+surfaceUniforms.lampMap.value = createLampMap(town, map.lamps);
+surfaceUniforms.townBox.value.copy(townBox(town));
+const ground = createGround(town, {
+  bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, anisotropy: 8, onError: () => { failed++; },
+});
+scene.add(ground.mesh, createCenterLines(town, map.roads), lamps.mesh, cars.group, createTrees(map.trees, town, { leaves: quality.leaves, uniforms: surfaceUniforms }));
+const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
+floods.forEach(({ mesh }) => scene.add(mesh));
+
+// ---- 主人公
+const hero = createHero();
+scene.add(hero.group);
+const at = new Vector3(), aim = new Vector3();
+{
+  const start = frame.toLocal(...walk.start.at, 0), toward = frame.toLocal(...walk.start.toward, 0);
+  at.set(start.x, town.heightAt(start.x, start.z), start.z);
+  aim.copy(toward);
+}
+let heading = Math.atan2(-(aim.x - at.x), -(aim.z - at.z)); // 0 は北向き。左回りが正
+hero.group.rotation.y = heading;
+const view = { yaw: heading, pitch: 0.24, distance: 8, bird: false };
+let walked = 0; // m。水を出してからの道のり
+let edgeTime = -Infinity;
+
+// ---- 行き先の旗
+const stamped = new Set((() => { try { return JSON.parse(localStorage.getItem(STAMPS_KEY)) ?? []; } catch { return []; } })());
+const spots = [
+  ...map.stamps.map((spot) => ({ ...spot, kind: 'stamp', flag: createFlag('#ff6f91', false) })),
+  ...map.shelters.map((spot) => ({ ...spot, kind: 'shelter', flag: createFlag('#28b487', true) })),
+];
+for (const spot of spots) {
+  spot.flag.group.position.set(spot.x, town.heightAt(spot.x, spot.z), spot.z);
+  scene.add(spot.flag.group);
+}
+let goalKind = 'stamp';
+let inside = null; // いま着いている旗（離れるまで、同じ案内を出さない）
+
+// ---- 水
+let waterIndex = -1;
+let rise = 0;
+const depthNow = (x, z) => town.depthAt(x, z, waterIndex) * rise;
+
+function setWater(index) {
+  waterIndex = index;
+  rise = 0;
+  walked = 0;
+  floods.forEach(({ mesh }, i) => { mesh.visible = i === index; });
+  setGoal(index < 0 ? 'stamp' : 'shelter');
+  panel.markWater(index);
+}
+// 避難場所は、選んだ水の種類で指定されている所だけを案内する（選んでいないときは全部）
+const isOpen = (spot) => (spot.kind === 'stamp' ? !stamped.has(spot.name) : waterIndex < 0 || spot.for.includes(walk.water[waterIndex].id));
+function refreshFlags() {
+  for (const spot of spots) spot.flag.setDone(!isOpen(spot) || spot.kind !== goalKind);
+  panel.setStamps(stamped.size, map.stamps.length);
+}
+function setGoal(kind) {
+  goalKind = kind;
+  panel.markGoal(kind);
+  refreshFlags();
+}
+const nearestGoal = () => spots.filter((spot) => spot.kind === goalKind && isOpen(spot))
+  .map((spot) => ({ spot, distance: Math.hypot(spot.x - at.x, spot.z - at.z) }))
+  .sort((a, b) => a.distance - b.distance)[0];
+
+function arrive(spot) {
+  const depths = walk.water.map(({ name }, i) => ({ name, depth: town.depthAt(spot.x, spot.z, i) }));
+  if (spot.kind === 'stamp') {
+    const isNew = !stamped.has(spot.name);
+    stamped.add(spot.name);
+    try { localStorage.setItem(STAMPS_KEY, JSON.stringify([...stamped])); } catch { /* 保存できないブラウザでは、閉じるまで覚えておく */ }
+    refreshFlags();
+    panel.showStamp({ name: spot.name, depths, isNew, count: stamped.size, total: map.stamps.length });
+  } else {
+    panel.showShelter({
+      name: spot.name,
+      depths,
+      allowed: walk.water.map(({ id, name }) => ({ name, ok: spot.for.includes(id) })),
+      walked: waterIndex >= 0 && walked > 30 ? { meters: walked, minutes: walked / REAL_WALK } : null,
+    });
+  }
+}
+
+// ---- 時刻と車
+let hour = 10;
+let dayKind = 'weekday';
+function setHour(next, kind) {
+  hour = next;
+  dayKind = kind;
+  const light = lightAt(hour);
+  scene.fog.color.copy(light.horizon);
+  skyUniforms.skyHorizon.value.copy(light.horizon);
+  skyUniforms.skyZenith.value.copy(light.zenith);
+  skyUniforms.skyGlow.value.copy(light.glow).multiplyScalar(light.glowStrength);
+  skyUniforms.skyGlowPower.value = light.glowPower;
+  clouds.uniforms.cloudColor.value.copy(light.sky).lerp(light.horizon, 0.35).multiplyScalar(1 - 0.75 * light.night);
+  clouds.uniforms.strength.value = 0.85 - 0.5 * light.night;
+  fill.color.copy(light.fill);
+  fill.intensity = light.fillPower;
+  ambient.color.copy(light.sky);
+  ambient.groundColor.copy(light.ground);
+  ambient.intensity = light.skyPower;
+  sun.color.copy(light.sun);
+  sun.intensity = light.sunPower;
+  const azimuth = light.azimuth * MathUtils.DEG2RAD, altitude = light.altitude * MathUtils.DEG2RAD;
+  skyUniforms.sunDirection.value.set(Math.sin(azimuth) * Math.cos(altitude), Math.sin(altitude), -Math.cos(azimuth) * Math.cos(altitude));
+  fill.position.copy(skyUniforms.sunDirection.value).multiply(new Vector3(-1, 0.6, -1));
+  surfaceUniforms.night.value = light.night;
+  nightUniforms.windowLight.value = light.night * 1.0;
+  nightUniforms.streetGlow.value = light.night * 0.3;
+  cars.setNight(light.night);
+  lamps.setNight(light.night);
+  shadowsDirty = true;
+  const [vehicles, large] = traffic?.[dayKind][hour] ?? [0, 0];
+  cars.setCount(Math.round(vehicles / VEHICLES_PER_CAR), Math.round(large / VEHICLES_PER_CAR));
+  panel.setHour(hour, dayKind, traffic && { vehicles, perCar: VEHICLES_PER_CAR });
+}
+
+panel.connect({
+  setWater, setGoal, setHour,
+  setBird(bird) { view.bird = bird; },
+  isReady: () => ready,
+});
+const input = createInput(stage, $('stick'));
+setWater(-1);
+setHour(hour, dayKind);
+
+// ---- 毎コマ
+function move(seconds) {
+  const { x, y } = panel.isOpen() ? { x: 0, y: 0 } : input.move();
+  const strength = Math.min(1, Math.hypot(x, y));
+  if (strength < 0.08) return 0;
+  const depth = depthNow(at.x, at.z);
+  const speed = SPEED * strength * (depth > 0.3 ? 0.55 : 1) * (view.bird ? 3 : 1);
+  const direction = view.yaw + Math.atan2(-x, y);
+  // 速いときも壁をすり抜けないよう、少しずつ進む。ぶつかったら、進める向きにすべる
+  const total = speed * seconds, steps = Math.ceil(total / 0.4);
+  let moved = 0;
+  for (let i = 0; i < steps; i++) {
+    const dx = -Math.sin(direction) * total / steps, dz = -Math.cos(direction) * total / steps;
+    const next = [[dx, dz], [dx, 0], [0, dz]].find(([mx, mz]) => canStand(at.x + mx, at.z + mz));
+    if (!next) break;
+    at.x += next[0];
+    at.z += next[1];
+    moved += Math.hypot(...next);
+  }
+  if (!moved && !town.isInside(at.x - Math.sin(direction) * 2, at.z - Math.cos(direction) * 2)) edgeTime = performance.now();
+  walked += moved;
+  heading += wrap(direction - heading) * Math.min(1, seconds * 10);
+  if (!view.bird && performance.now() - lookTime > 1500) view.yaw += wrap(heading - view.yaw) * Math.min(1, seconds * 0.9) * (y > -0.3 ? 1 : 0);
+  return moved / seconds;
+}
+const BODY = 0.45; // m。主人公の横幅の半分
+const canStand = (x, z) => town.canStep(at, x, z)
+  && [[BODY, 0], [-BODY, 0], [0, BODY], [0, -BODY]].every(([dx, dz]) => !town.isBuilding(x + dx, z + dz));
+const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+let lookTime = -Infinity;
+const focus = new Vector3(), wanted = new Vector3();
+let reach = view.distance;
+let height = at.y;
+function placeCamera(seconds, now) {
+  const { x, y, zoom } = input.takeLook();
+  if (x || y) lookTime = now;
+  view.yaw -= x * 0.0055;
+  view.pitch = MathUtils.clamp(view.pitch + y * 0.004, -0.12, 1.2);
+  view.distance = MathUtils.clamp(view.distance * Math.exp(zoom * 0.001), 4, 26);
+  height += (at.y + (depthNow(at.x, at.z) > 1 ? depthNow(at.x, at.z) - 0.75 : 0) - height) * Math.min(1, seconds * 8);
+  focus.set(at.x, height + HERO_HEIGHT * (view.bird ? 1 : 1.15), at.z);
+  const pitch = view.bird ? 0.95 : view.pitch;
+  const back = view.bird ? 260 : view.distance;
+  const dx = Math.sin(view.yaw) * Math.cos(pitch), dz = Math.cos(view.yaw) * Math.cos(pitch);
+  // 後ろに建物があるときは、その手前まで寄る
+  let free = back;
+  if (!view.bird) {
+    for (let d = 0.8; d <= back; d += 0.4) {
+      if (town.isBuilding(focus.x + dx * d, focus.z + dz * d)) { free = Math.max(1.6, d - 0.7); break; }
+    }
+  }
+  reach = free < reach ? free : reach + (free - reach) * Math.min(1, seconds * 3);
+  wanted.set(focus.x + dx * reach, focus.y + Math.sin(pitch) * reach, focus.z + dz * reach);
+  wanted.y = Math.max(wanted.y, town.heightAt(wanted.x, wanted.z) + 0.6, town.heightAt(wanted.x, wanted.z) + depthNow(wanted.x, wanted.z) + 0.4);
+  camera.position.copy(wanted);
+  camera.lookAt(focus);
+  camera.updateMatrixWorld();
+  // 読む範囲の端が、霧に溶けるようにする
+  scene.fog.near = quality.wallRange * (view.bird ? 0.75 : 0.35);
+  scene.fog.far = quality.wallRange * 1.25;
+}
+
+const SHADOW_MOVE = 25; // m。これだけ歩いたら、影の範囲を動かす
+const SHADOW_INTERVAL = 600; // ms
+let shadowTime = -Infinity;
+function updateShadows(now) {
+  if (Math.hypot(at.x - sun.target.position.x, at.z - sun.target.position.z) > SHADOW_MOVE) shadowsDirty = true;
+  if (!shadowsDirty || now - shadowTime < SHADOW_INTERVAL) return;
+  sun.target.position.copy(at);
+  sun.position.copy(skyUniforms.sunDirection.value).multiplyScalar(450).add(at);
+  renderer.shadowMap.needsUpdate = true;
+  shadowsDirty = false;
+  shadowTime = now;
+}
+
+const countPending = () => tilesets.reduce((sum, { stats }) => sum + stats.queued + stats.downloading + stats.parsing, 0);
+let photoReady = false;
+ground.ready.then(() => { photoReady = true; });
+const isLoading = () => !photoReady || tilesets.some((tiles) => !tiles.root) || countPending() > 0;
+let ready = false;
+const openedAt = performance.now();
+const READY_WAIT = 25_000; // ms。遠くの建物を待たずに歩き出せるようにする
+
+const HUD_INTERVAL = 120; // ms
+let hudTime = -Infinity;
+function updateHud(now) {
+  if (now - hudTime < HUD_INTERVAL) return;
+  hudTime = now;
+  if (!ready && (!isLoading() || now - openedAt > READY_WAIT)) { ready = true; panel.ready(); }
+  if (!ready) panel.loading(countPending());
+  const depth = town.depthAt(at.x, at.z, waterIndex);
+  panel.setDepth(waterIndex < 0 ? null : { depth, words: depthWords(depth) });
+  const goal = nearestGoal();
+  panel.setGoal(goal && {
+    name: goal.spot.name,
+    distance: goal.distance,
+    minutes: goal.distance / REAL_WALK,
+    angle: wrap(view.yaw - Math.atan2(-(goal.spot.x - at.x), -(goal.spot.z - at.z))),
+  }, goalKind);
+  panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : '');
+}
+
+const measure = params.has('measure') ? createMeasure($('measure')) : null;
+$('measure').hidden = !measure;
+const fitResolution = createResolution(renderer);
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const seconds = MathUtils.clamp((now - last) / 1000, 0.001, 0.25);
+  last = now;
+  surfaceUniforms.time.value = clouds.uniforms.time.value = now / 1000;
+  clouds.mesh.position.set(at.x, 0, at.z);
+  const speed = move(seconds);
+  at.y = town.heightAt(at.x, at.z);
+  if (waterIndex >= 0) {
+    rise = Math.min(1, rise + seconds / RISE_SECONDS);
+    floods[waterIndex].rise.value = MathUtils.smoothstep(rise, 0, 1);
+  }
+  const size = view.bird ? 9 : 1;
+  hero.group.position.copy(at);
+  hero.group.rotation.y = heading;
+  hero.group.scale.setScalar(size);
+  hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000 });
+  cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1);
+  spots.forEach(({ flag }) => flag.spin(now / 1000));
+  if (ready && !panel.isOpen()) {
+    const near = spots.find((spot) => Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE);
+    if (near && near !== inside) arrive(near);
+    inside = near ?? null;
+  }
+  placeCamera(seconds, now);
+  followCamera();
+  tilesets.forEach((tiles) => tiles.update());
+  updateShadows(now);
+  updateHud(now);
+  fitResolution(now, speed > 0);
+  renderer.render(scene, camera);
+  measure?.(now, { loading: isLoading(), flying: speed > 0, memoryBytes: tilesets[0].lruCache.resourceTracker?.getTotalBytes?.() ?? 0 });
+});
+
+// 主人公が、下の枠に隠れない所の真ん中に来るように、写す範囲をずらす
+function centerView() {
+  const width = Math.max(1, stage.clientWidth), tall = Math.max(1, stage.clientHeight);
+  const { x, y } = panel.freeCenter();
+  camera.aspect = width / tall;
+  camera.setViewOffset(width, tall, width / 2 - x, tall / 2 - y, width, tall);
+}
+centerView();
+new ResizeObserver(centerView).observe($('bottom'));
+new ResizeObserver(() => {
+  const width = Math.max(1, stage.clientWidth), tall = Math.max(1, stage.clientHeight);
+  centerView();
+  renderer.setSize(width, tall);
+  tilesets.forEach((tiles) => tiles.setResolutionFromRenderer(loadCamera, renderer));
+}).observe(stage);
+
+// ?capture：外から場所や向きを決める（画面の確認用）
+if (params.has('capture')) {
+  globalThis.capture = {
+    spots: spots.map(({ name, kind, x, z }) => ({ name, kind, x, z })),
+    isLoading,
+    state: () => ({ x: at.x, y: at.y, z: at.z, depth: depthNow(at.x, at.z), rise, stamps: stamped.size, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    place(x, z, yaw, pitch = view.pitch, distance = view.distance) {
+      at.set(x, town.heightAt(x, z), z);
+      Object.assign(view, { yaw, pitch, distance });
+      heading = yaw;
+      lookTime = performance.now();
+    },
+    facts: (x, z) => walk.water.map(({ name }, i) => [name, town.depthAt(x, z, i)]),
+  };
+}

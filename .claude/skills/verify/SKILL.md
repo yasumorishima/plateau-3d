@@ -46,6 +46,18 @@ wait
 6. 上から見て端まで動かし（`phone` は 2 本指、`pc` は右ドラッグ）、そこで地面に寄る。端と、近づける限界で、案内が出るのを確かめる。
 7. 地方ごとの場所の一覧から別の場所を選び（`phone` は「場所を変える」で開く）、題名が変わり、時間帯が引き継がれるのを確かめる。
 
+### 街を歩く画面（`walk.html`）
+
+`src/walk/`・`walk.html`・`areas/*/walks/` を変えたときは、こちらも動かす。
+
+```sh
+node scripts/verify-walk.mjs http://localhost:4173/walk.html work/verify phone &
+node scripts/verify-walk.mjs http://localhost:4173/walk.html work/verify pc &
+wait
+```
+
+歩く・止まる、3 種類の水と深さの表示、上から見る、避難場所とスタンプの案内、夜と車の数、注意書きと出典を順に確かめる。合格は「すべて合格」と出ること（歩き出せるまで 60 秒以内、通信はスマホ 20 MB・PC 50 MB 以内を含む）。そのうえで `work/verify/walk-*.jpg` を見て、街が実際の街らしく見えるか、カモメが建物や地面に埋まっていないかを確かめる。`?capture` を付けると、`capture.place(x, z, 向き)` で好きな所に立てる。
+
 ## 3. 合格の条件
 
 最後に「すべて合格」と出て、終了コードが 0 であること。見ているのは次の点。
