@@ -30,7 +30,7 @@ three.js + 3d-tiles-renderer + Vite。
 | `src/fetchTile.js`・`src/receiveTile.js`・`src/fetchWorker.js` | 建物のタイルを別のスレッドで受け取る。要る所だけを受け取る（属性の表・面の向き・点ごとの色・遠くの写真を飛ばす） |
 | `src/hiddenTiles.js`・`src/countSeen.js` | 決まった視点と飛行で、手前の建物に隠れて見えないタイルを受け取らない。`countSeen.js` は、その一覧を作るときに写った画素を数える |
 | `src/farPhotos.js`・`src/makeFarPhotos.js` | 遠くにしか見えない建物では、写真を受け取らず、小さく縮めた写真を使う。近づいたら元の写真に差し替える。`makeFarPhotos.js` は、縮めた写真を作るときに使う |
-| `walk.html`・`src/walk/` | 街を歩く画面。`main.js`（全体）・`town.js`（1 m ごとの表を読む）・`tiles.js`（建物・道・信号や標識）・`ground.js`（地面と水）・`surface.js`（アスファルトなどの質感）・`trees.js`・`things.js`（街灯の灯り・旗・車）・`hero.js`（カモメ）・`day.js`（時刻の光）・`panel.js`（文字とボタン）・`input.js`（操作） |
+| `walk.html`・`src/walk/` | 街を歩く画面。`main.js`（全体）・`town.js`（1 m ごとの表を読む）・`tiles.js`（建物・道・信号や標識）・`ground.js`（地面と水）・`surface.js`（アスファルトなどの質感）・`trees.js`・`things.js`（街灯の灯り・旗・車）・`hero.js`（カモメ）・`day.js`（時刻の光）・`field.js`・`field-worker.js`・`route.js`（行き先までの道すじ）・`panel.js`（文字とボタン）・`input.js`（操作） |
 | `scripts/bake-walk.mjs`・`scripts/bake-traffic.mjs` | 街を歩く画面で使う表（`areas/<街>/walks/<場所>/`）を作る |
 | `scripts/verify-walk.mjs` | 街を歩く画面を操作して確かめる |
 | `scripts/screenshot.mjs` | 画面を開いて撮る。GitHub Actions が使う |
@@ -47,6 +47,7 @@ three.js + 3d-tiles-renderer + Vite。
 - 信号や標識は 773 タイルに分かれているので、近く（スマホ 65 m、PC 110 m）だけ読む。種類の表は受け取らないので、仮の色を見て実物に近い色に替える。
 - 初めの通信量は、読む建物の範囲をスマホ 340 m・PC 900 m に絞って、スマホの大きさで 32 → 16 MB にした（目標 20 MB 以下）。範囲の端は霧に溶かす。
 - 歩けるか・水の深さは、描いている形ではなく 1 m ごとの表で決める。タイルが届く前でも動ける。
+- 道すじは、行き先から逆向きに広げた表（1 マス 1 m、`field.js`）をたどる。表は別スレッド（`field-worker.js`）で作り、クラウドで約 0.15 秒。行き先が変わったときだけ作り直し、歩いている間はたどるだけ。歩道を軽く、車道・敷地・植え込みを重くしている。折れ線をまっすぐに直すとき、重さの合計が増えないことを確かめないと、大通りを斜めに長く渡る。
 - 旗は 3 種類（スタンプ・避難場所・給水所）。重なる所では、いまの行き先の旗だけを立てる。津波避難施設は津波だけの避難先で、選んだ時刻に受け入れている所だけを案内する。
 - **行政のオープンデータは、使う前に更新日を見て、今の公式ページと比べる**。カタログの更新日が新しくても、中身が 9 年前のことがあった。
 - 足すときは `areas/<街>/walks/<場所>/scene.json` を作り、2 つの bake を動かす。
