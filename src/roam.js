@@ -69,7 +69,7 @@ export function createRoam(camera, controls, { solids, buildings }) {
     notice(now, loading) {
       if (now - edgeTime < NOTICE_MS) return 'ここが端です。この先へは行けません';
       const distance = camera.position.distanceTo(controls.target);
-      if (distance < controls.minDistance * 1.01) return 'これ以上は近づけません';
+      if (distance < controls.minDistance * 1.05) return 'これ以上は近づけません';
       if (distance > controls.maxDistance * 0.99) return 'これ以上は離れられません';
       if (!loading && !hasBuildings()) return 'このあたりには建物の 3D データがありません';
       return '';
