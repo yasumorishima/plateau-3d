@@ -56,6 +56,7 @@ function mergeParts(parts, map, photoColor, plainColor) {
     turn.getNormalMatrix(mesh.matrix);
     const from = geometry.attributes;
     const { count } = from.position;
+    if (geometry.userData.noNormals) from.normal = faceNormals(from.position, geometry.index);
     const tint = material.map ? photoColor : plainColor;
     const vertexColor = material.vertexColors && from.color;
     for (let k = 0; k < count; k++) {
@@ -87,6 +88,21 @@ function mergeParts(parts, map, photoColor, plainColor) {
   if (uv) merged.setAttribute('uv', new BufferAttribute(uv.slice(0, kept * 2), 2));
   merged.setIndex(new BufferAttribute(kept > 65535 ? index : new Uint16Array(index), 1));
   return merged;
+}
+
+// 面の向きを受け取っていない部品（fetchTile.js）で、三角形の 3 点の位置から向きを求める
+function faceNormals(position, index) {
+  const normal = new Float32Array(position.count * 3);
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    a.fromBufferAttribute(position, corners[0]);
+    b.fromBufferAttribute(position, corners[1]).sub(a);
+    c.fromBufferAttribute(position, corners[2]).sub(a);
+    b.cross(c).normalize();
+    for (const corner of corners) b.toArray(normal, corner * 3);
+  }
+  return new BufferAttribute(normal, 3);
 }
 
 // 元のデータは、隣り合う三角形が角の点を共有せず、同じ点を何度も持っている。

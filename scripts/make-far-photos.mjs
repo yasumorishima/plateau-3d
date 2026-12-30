@@ -8,10 +8,11 @@ import { chromium } from 'playwright-core';
 
 const ids = process.argv.slice(2);
 const url = process.env.URL ?? 'http://localhost:4173/';
-const FAR = 1200; // m。これより近づくことがある建物は、対象にしない
-const LONGEST = 128; // 縮めた写真の長い辺（画素）
+// いちばん近づいたときの距離（m）ごとの、縮めた写真の長い辺（画素）。どれよりも近い建物は、対象にしない
+const SIZES = [[1200, 128], [600, 512]];
 const QUALITY = 0.6;
 const WORTH = 100_000; // バイト。1 枚で減るのがこれ以下なら、入れない
+const WORTH_TIMES = 20; // 減るのが、縮めた写真の大きさのこの倍数より小さければ、入れない
 const WORTH_ALL = 10_000_000; // バイト。1 か所で減るのがこれ以下なら、ファイルを作らない
 
 const browser = await chromium.launch({
@@ -54,16 +55,18 @@ async function make(id) {
   });
   await page.unrouteAll();
 
-  const far = tiles.filter(({ nearest }) => nearest >= FAR);
+  const sizeAt = (nearest) => SIZES.find(([distance]) => nearest >= distance)?.[1];
+  const far = tiles.filter(({ nearest }) => sizeAt(nearest));
   const index = {}, photos = [];
   let at = 0, saved = 0;
   const work = far.values();
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (const tile of work) {
-      const result = await shrink(page, tile.address);
-      if (!result || result.saved < WORTH) continue;
+      const result = await shrink(page, tile.address, sizeAt(tile.nearest));
+      if (!result) continue;
       const photo = Buffer.from(result.photo, 'base64');
-      (index[tile.dataset] ??= {})[tile.key] = [...result.place, at, at + photo.length];
+      if (result.saved < Math.max(WORTH, photo.length * WORTH_TIMES)) continue;
+      (index[tile.dataset] ??= {})[tile.key] = [...result.place, at, at + photo.length, Math.floor(tile.nearest)];
       photos.push(photo);
       at += photo.length;
       saved += result.saved;
@@ -84,10 +87,10 @@ async function make(id) {
 }
 
 // 配信元がまれに受け取りを断るので、頼み直す。それでもだめなら、この写真は入れない
-async function shrink(page, address) {
+async function shrink(page, address, longest) {
   for (let count = 1; ; count++) {
     try {
-      return await page.evaluate((values) => globalThis.capture.shrinkPhoto(...values), [address, LONGEST, QUALITY]);
+      return await page.evaluate((values) => globalThis.capture.shrinkPhoto(...values), [address, longest, QUALITY]);
     } catch (error) {
       if (count === 3) {
         console.warn(`入れなかった写真：${address}（${error.message.split('\n')[0]}）`);
