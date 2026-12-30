@@ -15,6 +15,7 @@ import { mergeTile, skipPhotoOnPlain } from './mergeTile.js';
 import { DEFAULT_LOOK, LOOKS } from './looks.js';
 import { photoLoaderPlugin } from './photos.js';
 import { createShadows } from './shadows.js';
+import { SkipAttributesPlugin } from './skipAttributes.js';
 import { createPlaces, describe } from './places.js';
 import { createResolution } from './resolution.js';
 import { createRoam } from './roam.js';
@@ -242,6 +243,7 @@ const tilesets = area.dataset_ids.map((id) => {
     dracoLoader, autoDispose: false, plugins: [photoLoaderPlugin((radius) => shrink.limitOf(radius))],
   }));
   tiles.registerPlugin(shrink);
+  tiles.registerPlugin(new SkipAttributesPlugin());
   // 読み込みの途中で、部品をまとめて材質を替える（ここで替えたものは、タイルと一緒に片付けられる）
   tiles.registerPlugin({ name: 'MATERIAL_PLUGIN', async processTileModel(model) {
     mergeTile(model, {
