@@ -9,25 +9,30 @@ const BACK = [2, 3, 0, 1, 6, 7, 4, 5];
 // 1 m 進む重さ。歩道を通り、車道は短く横切り、建物のまわりの敷地や植え込みは避ける
 const WEIGHT = { [KIND.sidewalk]: 10, [KIND.street]: 12, [KIND.road]: 30, [KIND.land]: 26, [KIND.planting]: 34 };
 const BESIDE_WALL = 5;
-const LONGEST = Math.ceil((34 + BESIDE_WALL) * Math.SQRT2) + 1;
 
 export const weightOf = (kind) => WEIGHT[kind] ?? 0; // 0 は通れない
+// 水の深さ（m）で重さを増やす倍率。avoid が 0 なら水を考えない
+export const wetness = (depth, avoid) => 1 + avoid * Math.min(depth, DEEPEST);
+const DEEPEST = 3; // m。これより深い所は、同じ重さにする
 
 // goals はマスの番号の並び。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
-export function buildField({ width, height, heights, kinds }, goals) {
+// water は { index: 水の種類の番号, avoid: 避ける強さ }。depths は 3 つずつ並ぶ深さ（値 ÷ 25 が m）
+export function buildField({ width, height, heights, kinds, depths }, goals, water) {
   const count = width * height;
   const next = new Uint8Array(count).fill(UNREACHED);
   const cost = new Uint32Array(count).fill(0xffffffff);
-  const buckets = Array.from({ length: LONGEST + 1 }, () => []);
-  for (const goal of goals) { cost[goal] = 0; next[goal] = 254; buckets[0].push(goal); }
-  const weights = new Uint8Array(count);
+  const weights = new Uint16Array(count);
+  let heaviest = 0;
   for (let i = 0; i < count; i++) {
     if (kinds[i] & BLOCKED) continue;
     const weight = weightOf(kinds[i]), column = i % width;
     if (!weight) continue;
     const wall = (column && kinds[i - 1] & BLOCKED) || (column < width - 1 && kinds[i + 1] & BLOCKED) || (i >= width && kinds[i - width] & BLOCKED) || (i < count - width && kinds[i + width] & BLOCKED);
-    weights[i] = weight + (wall ? BESIDE_WALL : 0);
+    weights[i] = Math.round((weight + (wall ? BESIDE_WALL : 0)) * (water ? wetness(depths[i * 3 + water.index] / 25, water.avoid) : 1));
+    heaviest = Math.max(heaviest, weights[i]);
   }
+  const buckets = Array.from({ length: Math.ceil(heaviest * Math.SQRT2) + 2 }, () => []);
+  for (const goal of goals) { cost[goal] = 0; next[goal] = 254; buckets[0].push(goal); }
   let waiting = goals.length;
   for (let now = 0; waiting; now++) {
     const bucket = buckets[now % buckets.length];

@@ -113,9 +113,33 @@ try {
   await shot('above');
   await page.click('#bird');
 
-  // 5. 避難場所とスタンプに着く
   const spots = await page.evaluate(() => globalThis.capture.spots);
   const go = (spot) => page.evaluate(({ x, z }) => globalThis.capture.place(x, z, 0), spot);
+
+  // 近い道と水の浅い道：高潮の想定で、差のはっきり出る所を選んで見くらべる
+  await press(facts[1][0]);
+  let routes = null;
+  for (const spot of spots.filter(({ kind }) => kind === 'stamp')) {
+    await go({ x: spot.x + 9, z: spot.z });
+    await page.waitForTimeout(700);
+    routes = await page.evaluate(() => globalThis.capture.routes());
+    if (routes?.near.deep - routes?.shallow.deep >= 20) break;
+  }
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
+  const words = ({ goal, meters, deep, deepest }) => `${goal} ${meters.toFixed(0)} m・深い水 ${deep.toFixed(0)} m・最大 ${deepest.toFixed(1)} m`;
+  check('水の浅い道は、深い水を歩く長さが短い', routes?.near.deep - routes?.shallow.deep >= 20, routes && `近い道 ${words(routes.near)} → 浅い道 ${words(routes.shallow)}`);
+  await page.getByRole('button', { name: '水の浅い道' }).click();
+  await page.waitForTimeout(700);
+  const chosen = await page.evaluate(() => [globalThis.capture.route().meters, globalThis.capture.routes().shallow.meters]);
+  check('水の浅い道を選ぶと、矢印が変わる', Math.abs(chosen[0] - chosen[1]) < 1 && await page.getByRole('button', { name: '水の浅い道' }).getAttribute('aria-pressed') === 'true', await page.locator('#routes-buttons').innerText().then((text) => text.replace(/\n+/g, ' ')));
+  await page.click('#bird');
+  await settle();
+  await shot('shallow');
+  await page.click('#bird');
+  await page.getByRole('button', { name: '近い道' }).click();
+  await press(facts[0][0]);
+
+  // 5. 避難場所とスタンプに着く
   for (const [kind, seal] of [['shelter', '避難場所'], ['stamp', 'スタンプ！']]) {
     await go(spots.find((spot) => spot.kind === kind));
     await page.waitForSelector('#card[open]');

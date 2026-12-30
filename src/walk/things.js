@@ -142,8 +142,8 @@ export function createCars(roads, town) {
       }
     },
     setNight: models.setNight,
-    // 水が来た所（isWet）と、主人公のすぐ手前では止まる
-    update(seconds, hero, isWet) {
+    // 水が来た所（isWet）と、主人公のすぐ手前では止まる。カメラと主人公の間（isInView）に入った車は描かない
+    update(seconds, hero, isWet, isInView) {
       for (let i = 0; i < count; i++) {
         const car = cars[i];
         const heroAhead = Math.hypot(hero.x - car.x, hero.z - car.z) < 9
@@ -169,7 +169,7 @@ export function createCars(roads, town) {
         car.x += (x - car.x) * ease;
         car.z += (z - car.z) * ease;
         car.angle += Math.atan2(Math.sin(angle - car.angle), Math.cos(angle - car.angle)) * ease;
-        matrix.compose(place.set(car.x, town.heightAt(car.x, car.z), car.z), turn.setFromAxisAngle(UP, car.angle), size.set(1, 1, 1));
+        matrix.compose(place.set(car.x, town.heightAt(car.x, car.z), car.z), turn.setFromAxisAngle(UP, car.angle), size.setScalar(isInView(car.x, car.z) ? 0 : 1));
         if (i < large) fleets.truck.forEach((mesh) => mesh.setMatrixAt(i, matrix));
         else fleets.car.forEach((mesh) => mesh.setMatrixAt(i - large, matrix));
       }

@@ -1,26 +1,28 @@
 // 行き先までの道すじ：表をたどって折れ線にし、地面に矢印を並べる
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED } from './kinds.js';
-import { UNREACHED, WAYS, weightOf } from './field.js';
+import { UNREACHED, WAYS, weightOf, wetness } from './field.js';
 
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
 const MOST = 700; // 矢印の数の上限
+const AVOID = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 278 → 82 m になる（道のりは 537 → 641 m）
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
 export function createRoute(town, onChange) {
-  const { left, top, width, height, heights, kinds } = town;
+  const { left, top, width, height, heights, kinds, depths } = town;
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
-  worker.postMessage({ town: { width, height, heights, kinds } });
-  let next = null, asked = 0;
+  worker.postMessage({ town: { width, height, heights, kinds, depths } });
+  let fields = {}, asked = 0, waterIndex = -1;
   worker.onmessage = ({ data }) => {
     if (data.id !== asked) return;
-    next = data.next;
+    fields[data.mode] = data.next;
     onChange();
   };
-  worker.onerror = () => { next = null; };
+  worker.onerror = () => { fields = {}; };
+  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : weightOf(kinds[cell]) * (mode === 'shallow' ? wetness(depths[cell * 3 + waterIndex] / 25, AVOID) : 1));
 
   const xOf = (cell) => left + cell % width + 0.5, zOf = (cell) => top + Math.floor(cell / width) + 0.5;
-  function startCell(x, z) {
+  function startCell(next, x, z) {
     let best = -1, nearest = Infinity;
     for (let b = -NEAR; b <= NEAR; b++) for (let a = -NEAR; a <= NEAR; a++) {
       const cell = town.cellAt(x + a, z + b), far = Math.hypot(a, b);
@@ -29,14 +31,14 @@ export function createRoute(town, onChange) {
     return best;
   }
   // from から to まで、もとの道すじ（重さの合計が limit）より車道などを長く通らずに、まっすぐ行けるか
-  function isStraight(from, to, limit) {
+  function isStraight(from, to, limit, mode) {
     const x = from % width, z = Math.floor(from / width), dx = to % width - x, dz = Math.floor(to / width) - z;
     const steps = Math.ceil(Math.hypot(dx, dz) * 2);
     const stride = Math.hypot(dx, dz) / steps;
     let before = from, sum = 0;
     for (let i = 1; i <= steps; i++) {
       const cell = Math.round(z + dz * i / steps) * width + Math.round(x + dx * i / steps);
-      const weight = kinds[cell] & BLOCKED ? 0 : weightOf(kinds[cell]);
+      const weight = weightAt(cell, mode);
       sum += weight * stride;
       if (!weight || sum > limit || Math.abs(heights[cell] - heights[before]) > 0.6) return false;
       before = cell;
@@ -44,9 +46,10 @@ export function createRoute(town, onChange) {
     return true;
   }
   // いまの所から行き先までの点 [x, z] の並び。着けないときは null
-  function trace(x, z) {
+  function trace(mode, x, z) {
+    const next = fields[mode];
     if (!next) return null;
-    let cell = startCell(x, z);
+    let cell = startCell(next, x, z);
     if (cell < 0) return null;
     const cells = [cell];
     while (next[cell] < 8 && cells.length < width * height) {
@@ -58,8 +61,8 @@ export function createRoute(town, onChange) {
       let far = i + 1, sum = 0;
       for (let j = i + 1; j < Math.min(cells.length, i + PULL); j++) {
         const gap = Math.abs(cells[j] - cells[j - 1]);
-        sum += weightOf(kinds[cells[j]]) * (gap === 1 || gap === width ? 1 : Math.SQRT2);
-        if (j > i + 1 && isStraight(cells[i], cells[j], sum)) far = j;
+        sum += weightAt(cells[j], mode) * (gap === 1 || gap === width ? 1 : Math.SQRT2);
+        if (j > i + 1 && isStraight(cells[i], cells[j], sum, mode)) far = j;
       }
       corners.push(cells[far]);
       i = far;
@@ -78,15 +81,18 @@ export function createRoute(town, onChange) {
 
   return {
     mesh,
-    // 行き先を決め直す。前の道すじは、新しい表が届くまで消しておく
-    setGoals(spots) {
-      next = null;
+    // 行き先を決め直す。water（水の種類の番号）が 0 以上なら、水の浅い道（shallow）も作る。前の道すじは、新しい表が届くまで消しておく
+    setGoals(spots, water) {
+      fields = {};
+      waterIndex = water;
       mesh.count = 0;
-      worker.postMessage({ id: ++asked, goals: spots.map(({ x, z }) => town.cellAt(x, z)) });
+      const goals = spots.map(({ x, z }) => town.cellAt(x, z));
+      worker.postMessage({ id: ++asked, mode: 'near', goals });
+      if (water >= 0) worker.postMessage({ id: asked, mode: 'shallow', goals, water: { index: water, avoid: AVOID } });
     },
     // 道すじをたどって { points, meters, ahead } を返す。ahead は少し先の点（矢印の向きに使う）
-    find(x, z, lookAhead) {
-      const points = trace(x, z);
+    find(mode, x, z, lookAhead) {
+      const points = trace(mode, x, z);
       if (!points) return null;
       points[0] = [x, z];
       let meters = 0, ahead = points.at(-1), found = false;

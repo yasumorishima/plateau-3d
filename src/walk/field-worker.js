@@ -4,6 +4,6 @@ import { buildField } from './field.js';
 let town;
 onmessage = ({ data }) => {
   if (data.town) { town = data.town; return; }
-  const next = buildField(town, data.goals);
-  postMessage({ id: data.id, next }, [next.buffer]);
+  const next = buildField(town, data.goals, data.water);
+  postMessage({ id: data.id, mode: data.mode, next }, [next.buffer]);
 };
