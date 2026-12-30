@@ -8,6 +8,7 @@
   ],
   "origin": { "lat": 35.7295, "lon": 139.713 },
   "geoid_height": 37.30,
+  "tile_error": 48,
   "credit": {
     "text": "3D都市モデル（Project PLATEAU）豊島区（2025年度）（国土交通省）",
     "url": "https://www.geospatial.jp/ckan/dataset/plateau-13116-toshima-ku-2025"

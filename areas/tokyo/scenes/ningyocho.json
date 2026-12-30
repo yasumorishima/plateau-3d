@@ -10,6 +10,7 @@
   "origin": { "lat": 35.686, "lon": 139.782 },
   "geoid_height": 36.74,
   "texture_detail": 0.7,
+  "tile_error": 48,
   "credit": [
     {
       "text": "3D都市モデル（Project PLATEAU）中央区（2025年度）",
