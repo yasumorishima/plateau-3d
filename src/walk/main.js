@@ -140,13 +140,16 @@ let edgeTime = -Infinity;
 // ---- 行き先の旗
 const stamped = new Set((() => { try { return JSON.parse(localStorage.getItem(STAMPS_KEY)) ?? []; } catch { return []; } })());
 const spots = [
-  ...map.stamps.map((spot) => ({ ...spot, kind: 'stamp', flag: createFlag('#ff6f91', false) })),
-  ...map.shelters.map((spot) => ({ ...spot, kind: 'shelter', flag: createFlag('#28b487', true) })),
+  ...map.stamps.map((spot) => ({ ...spot, kind: 'stamp', flag: createFlag('#ff6f91', 'stamp') })),
+  ...map.shelters.map((spot) => ({ ...spot, kind: 'shelter', flag: createFlag('#28b487', 'shelter') })),
+  ...map.supplies.map((spot) => ({ ...spot, kind: 'supply', flag: createFlag('#2f8fe0', 'supply') })),
 ];
 for (const spot of spots) {
   spot.flag.group.position.set(spot.x, town.heightAt(spot.x, spot.z), spot.z);
   scene.add(spot.flag.group);
 }
+let hour = 10;
+let dayKind = 'weekday';
 let goalKind = 'stamp';
 let inside = null; // いま着いている旗（離れるまで、同じ案内を出さない）
 
@@ -163,10 +166,23 @@ function setWater(index) {
   setGoal(index < 0 ? 'stamp' : 'shelter');
   panel.markWater(index);
 }
-// 避難場所は、選んだ水の種類で指定されている所だけを案内する（選んでいないときは全部）
-const isOpen = (spot) => (spot.kind === 'stamp' ? !stamped.has(spot.name) : waterIndex < 0 || spot.for.includes(walk.water[waterIndex].id));
+// 避難場所は、選んだ水の種類で指定されていて、選んだ時刻に受け入れている所だけを案内する（水を選んでいないときは、種類を問わない）
+function isOpen(spot) {
+  if (spot.kind === 'stamp') return !stamped.has(spot.name);
+  if (spot.kind === 'supply') return true;
+  return (waterIndex < 0 || spot.for.includes(walk.water[waterIndex].id)) && isWithinHours(spot);
+}
+function isWithinHours({ open }) {
+  if (!open) return true;
+  const [from, to] = open[dayKind] ?? [0, 0];
+  return hour >= from && hour < to;
+}
 function refreshFlags() {
-  for (const spot of spots) spot.flag.setDone(!isOpen(spot) || spot.kind !== goalKind);
+  for (const spot of spots) {
+    spot.flag.setDone(!isOpen(spot) || spot.kind !== goalKind);
+    // 旗が重なる所では、いまの行き先の旗だけを立てる
+    spot.flag.group.visible = spot.kind === goalKind || !spots.some((other) => other.kind === goalKind && Math.hypot(other.x - spot.x, other.z - spot.z) < ARRIVE);
+  }
   panel.setStamps(stamped.size, map.stamps.length);
 }
 function setGoal(kind) {
@@ -186,9 +202,11 @@ function arrive(spot) {
     try { localStorage.setItem(STAMPS_KEY, JSON.stringify([...stamped])); } catch { /* 保存できないブラウザでは、閉じるまで覚えておく */ }
     refreshFlags();
     panel.showStamp({ name: spot.name, depths, isNew, count: stamped.size, total: map.stamps.length });
-  } else {
+  } else if (spot.kind === 'supply') panel.showSupply({ name: spot.name, equipment: spot.equipment, depths });
+  else {
     panel.showShelter({
       name: spot.name,
+      building: spot.building && { hours: spot.hours, isOpen: isWithinHours(spot), hour, dayKind },
       depths,
       allowed: walk.water.map(({ id, name }) => ({ name, ok: spot.for.includes(id) })),
       walked: waterIndex >= 0 && walked > 30 ? { meters: walked, minutes: walked / REAL_WALK } : null,
@@ -197,8 +215,6 @@ function arrive(spot) {
 }
 
 // ---- 時刻と車
-let hour = 10;
-let dayKind = 'weekday';
 function setHour(next, kind) {
   hour = next;
   dayKind = kind;
@@ -228,7 +244,8 @@ function setHour(next, kind) {
   shadowsDirty = true;
   const [vehicles, large] = traffic?.[dayKind][hour] ?? [0, 0];
   cars.setCount(Math.round(vehicles / VEHICLES_PER_CAR), Math.round(large / VEHICLES_PER_CAR));
-  panel.setHour(hour, dayKind, traffic && { vehicles, perCar: VEHICLES_PER_CAR });
+  panel.setHour(hour, dayKind, traffic && { vehicles, from: traffic.from, to: traffic.to });
+  refreshFlags(); // 受け入れ時間で、案内する避難先が変わる
 }
 
 panel.connect({
@@ -366,7 +383,8 @@ renderer.setAnimationLoop((now) => {
   cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1);
   spots.forEach(({ flag }) => flag.spin(now / 1000));
   if (ready && !panel.isOpen()) {
-    const near = spots.find((spot) => Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE);
+    const near = spots.filter((spot) => spot.flag.group.visible && Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE)
+      .sort((a, b) => (b.kind === goalKind) - (a.kind === goalKind))[0];
     if (near && near !== inside) arrive(near);
     inside = near ?? null;
   }
@@ -399,7 +417,7 @@ new ResizeObserver(() => {
 // ?capture：外から場所や向きを決める（画面の確認用）
 if (params.has('capture')) {
   globalThis.capture = {
-    spots: spots.map(({ name, kind, x, z }) => ({ name, kind, x, z })),
+    spots: spots.map(({ name, kind, x, z, open }) => ({ name, kind, x, z, open })),
     isLoading,
     state: () => ({ x: at.x, y: at.y, z: at.z, depth: depthNow(at.x, at.z), rise, stamps: stamped.size, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     place(x, z, yaw, pitch = view.pitch, distance = view.distance) {

@@ -111,6 +111,31 @@ try {
     await shot(kind);
     await page.click('#card-close');
   }
+  // 津波避難施設は、選んだ時刻に受け入れている所だけを案内する
+  const limited = spots.find((spot) => spot.open && !spot.open.weekend);
+  const setHour = async (hour) => { await tab('時刻と車'); await page.locator('#hour').fill(String(hour)); };
+  const goalName = () => page.locator('#goal-name').textContent();
+  await setHour(10);
+  await go(limited);
+  await page.waitForSelector('#card[open]');
+  const building = await page.locator('#card-body').innerText();
+  check('津波避難施設の案内（受け入れの時間・市の一覧）', ['津波避難施設', '時間内です', '市の一覧'].every((word) => building.includes(word)), limited.name);
+  await shot('building');
+  await page.click('#card-close');
+  await page.waitForTimeout(400);
+  const byDay = await goalName();
+  await setHour(3);
+  await page.waitForTimeout(800);
+  check('時間外の施設は案内しない', byDay === limited.name && await goalName() !== limited.name, `10 時 ${byDay} → 3 時 ${await goalName()}`);
+  await setHour(10);
+  await tab('行き先');
+  await press('給水所');
+  await go(spots.find((spot) => spot.kind === 'supply'));
+  await page.waitForSelector('#card[open]');
+  const supply = await page.locator('#card-body').innerText();
+  check('給水所の案内', ['災害時給水所', '容器', '3 日分'].every((word) => supply.includes(word)), await page.locator('#card-body h2').textContent());
+  await shot('supply');
+  await page.click('#card-close');
   await tab('行き先');
   check('スタンプの数が増える', (await page.locator('#stamp-count').textContent()).startsWith('1/'));
 
@@ -132,7 +157,7 @@ try {
   await shot('about');
   await page.click('#card-close');
   const credit = page.locator('#credit');
-  check('出典が見えている', await credit.isVisible() && /PLATEAU.*地理院タイル/.test(await credit.innerText()));
+  check('出典が見えている', await credit.isVisible() && /PLATEAU.*地理院タイル.*横浜市.*交通量/.test(await credit.innerText()));
   const inside = await credit.evaluate((element) => { const { bottom, right } = element.getBoundingClientRect(); return bottom <= innerHeight && right <= innerWidth; });
   check('出典が画面からはみ出していない', inside);
   check('読み込めなかったタイルが無い', !(await page.locator('#notice').textContent()).includes('読み込めなかった'));

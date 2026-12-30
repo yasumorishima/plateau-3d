@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '41 20 * * 1' # 毎週火曜 5:41（日本時間）。街を歩く画面の交通量を新しくする
   workflow_dispatch:
     inputs:
       memo:
@@ -28,6 +30,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Refresh the traffic averages (keeps the committed values if the source is unavailable)
+        run: |
+          for file in areas/*/walks/*/traffic.json; do
+            place=$(echo "$file" | cut -d/ -f2,4)
+            node scripts/bake-traffic.mjs "$place" || echo "::warning::交通量を更新できませんでした（$place）。前の値のまま公開します"
+          done
       - run: npm run build
       - name: Install Japanese fonts for the screenshots
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk
