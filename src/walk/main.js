@@ -8,7 +8,7 @@ import { createSky, createSkyUniforms } from '../sky.js';
 import { createNightUniforms } from '../windows.js';
 import { lightAt } from './day.js';
 import { createClouds } from './clouds.js';
-import { createCenterLines, createFlood, createGround, createLampMap, createSurfaceUniforms, townBox } from './ground.js';
+import { createCenterLines, createFlood, createGround, createLampMap, createLandLayer, createSurfaceUniforms, townBox } from './ground.js';
 import { createHero, HERO_HEIGHT } from './hero.js';
 import { createInput } from './input.js';
 import { createPanel, depthWords } from './panel.js';
@@ -109,7 +109,7 @@ const tilesets = createTiles({
 tilesets.forEach((tiles) => scene.add(tiles.group));
 
 const [map, traffic] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.()]);
-const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], map })
+const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map })
   .catch((error) => { panel.fail('街のデータを読み込めませんでした。通信を確かめて、開き直してください。'); throw error; });
 
 const lamps = createLamps(map.lamps, town);
@@ -122,6 +122,9 @@ const ground = createGround(town, {
 scene.add(ground.mesh, createCenterLines(town, map.roads), lamps.mesh, cars.group, createTrees(map.trees, town, { leaves: quality.leaves, uniforms: surfaceUniforms }));
 const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
 floods.forEach(({ mesh }) => scene.add(mesh));
+const LAND_OPACITY = { walk: 0.2, bird: 0.45 }; // 歩く高さでは、街が実物らしく見えるように薄くする
+const landLayer = createLandLayer(town, LAND_OPACITY.walk);
+scene.add(landLayer);
 
 // ---- 主人公
 const hero = createHero();
@@ -144,6 +147,7 @@ const spots = [
   ...map.stamps.map((spot) => ({ ...spot, kind: 'stamp', flag: createFlag('#ff6f91', 'stamp') })),
   ...map.shelters.map((spot) => ({ ...spot, kind: 'shelter', flag: createFlag('#28b487', 'shelter') })),
   ...map.supplies.map((spot) => ({ ...spot, kind: 'supply', flag: createFlag('#2f8fe0', 'supply') })),
+  ...map.toilets.map((spot) => ({ ...spot, kind: 'toilet', flag: createFlag('#9a78e0', 'toilet') })),
 ];
 for (const spot of spots) {
   spot.flag.group.position.set(spot.x, town.heightAt(spot.x, spot.z), spot.z);
@@ -183,19 +187,25 @@ let waterIndex = -1;
 let rise = 0;
 const depthNow = (x, z) => town.depthAt(x, z, waterIndex) * rise;
 
-function setWater(index) {
+let isQuake = false; // 「地震と地面」を選んでいるか（水の想定とは、どちらか片方だけ）
+// index は水の種類の番号。-1 は水なし
+function setWater(index, quake = false) {
   waterIndex = index;
+  isQuake = quake;
+  landLayer.visible = quake;
   rise = 0;
   walked = 0;
   floods.forEach(({ mesh }, i) => { mesh.visible = i === index; });
-  setGoal(index < 0 ? 'stamp' : 'shelter');
-  panel.markWater(index);
+  setGoal(index < 0 && !quake ? 'stamp' : 'shelter');
+  panel.markWater(quake ? walk.water.length : index);
+  panel.showLand(quake);
 }
-// 避難場所は、選んだ水の種類で指定されていて、選んだ時刻に受け入れている所だけを案内する（水を選んでいないときは、種類を問わない）
+// 避難場所は、選んだ災害の種類で指定されていて、選んだ時刻に受け入れている所だけを案内する（災害を選んでいないときは、種類を問わない）
 function isOpen(spot) {
   if (spot.kind === 'stamp') return !stamped.has(spot.name);
-  if (spot.kind === 'supply') return true;
-  return (waterIndex < 0 || spot.for.includes(walk.water[waterIndex].id)) && isWithinHours(spot);
+  if (spot.kind !== 'shelter') return true;
+  const hazard = isQuake ? walk.land.id : walk.water[waterIndex]?.id;
+  return (!hazard || spot.for.includes(hazard)) && isWithinHours(spot);
 }
 function isWithinHours({ open }) {
   if (!open) return true;
@@ -225,7 +235,7 @@ const DEEP = 0.5; // m。ひざの上。これより深い所を歩く長さを�
 function measurePath(found) {
   if (!found) return null;
   const { points } = found;
-  let deepest = 0, deep = 0;
+  let deepest = town.depthAt(...points[0], waterIndex), deep = 0;
   for (let i = 1; i < points.length; i++) {
     const [px, pz] = points[i - 1], [qx, qz] = points[i], length = Math.hypot(qx - px, qz - pz), steps = Math.ceil(length);
     for (let k = 1; k <= steps; k++) {
@@ -259,14 +269,15 @@ function arrive(spot) {
     stamped.add(spot.name);
     try { localStorage.setItem(STAMPS_KEY, JSON.stringify([...stamped])); } catch { /* 保存できないブラウザでは、閉じるまで覚えておく */ }
     refreshFlags();
-    panel.showStamp({ name: spot.name, depths, isNew, count: stamped.size, total: map.stamps.length });
+    panel.showStamp({ name: spot.name, depths, isNew, land: town.landAt(spot.x, spot.z), count: stamped.size, total: map.stamps.length });
   } else if (spot.kind === 'supply') panel.showSupply({ name: spot.name, equipment: spot.equipment, depths });
+  else if (spot.kind === 'toilet') panel.showToilet(spot);
   else {
     panel.showShelter({
       name: spot.name,
       building: spot.building && { hours: spot.hours, isOpen: isWithinHours(spot), hour, dayKind },
       depths,
-      allowed: walk.water.map(({ id, name }) => ({ name, ok: spot.for.includes(id) })),
+      allowed: [...walk.water, { id: walk.land.id, name: walk.land.hazard }].map(({ id, name }) => ({ name, ok: spot.for.includes(id) })),
       walked: waterIndex >= 0 && walked > 30 ? { meters: walked, minutes: walked / REAL_WALK } : null,
     });
   }
@@ -309,9 +320,10 @@ function setHour(next, kind) {
 panel.connect({
   setHour, setAuto,
   setWater(index) { setAuto(false); setWater(index); faceRoute(); },
+  setQuake() { setAuto(false); setWater(-1, true); faceRoute(); },
   setGoal(kind) { setAuto(false); setGoal(kind); faceRoute(); },
   setRouteMode(mode) { routeMode = mode; faceRoute(); },
-  setBird(bird) { view.bird = bird; centerView(); faceRoute(); },
+  setBird(bird) { view.bird = bird; landLayer.material.opacity = LAND_OPACITY[bird ? 'bird' : 'walk']; centerView(); faceRoute(); },
   isReady: () => ready,
 });
 const input = createInput(stage, $('stick'), { isPad: panel.isPad, onTouch: panel.setTouch });
@@ -480,6 +492,7 @@ function updateHud(now) {
   if (!ready) panel.loading(countPending());
   const depth = town.depthAt(at.x, at.z, waterIndex);
   panel.setDepth(waterIndex < 0 ? null : { depth, words: depthWords(depth) });
+  panel.setLand(isQuake ? town.landAt(at.x, at.z) : null);
   updateRoute();
   const nearest = path ? null : nearestGoal(at.x, at.z); // 道すじが出る前や、道から離れた所では、まっすぐの距離を出す
   const spot = path?.goal ?? nearest?.spot;
@@ -590,6 +603,7 @@ if (params.has('capture')) {
     isBuilding: town.isBuilding,
     routes: () => paths.near && paths.shallow && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, goal }]) => [mode, { meters, deepest, deep, goal: goal.name }])),
     route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, deepest: path.deepest, arrows: route.mesh.count },
+    land: town.landAt,
     facts: (x, z) => walk.water.map(({ name }, i) => [name, town.depthAt(x, z, i)]),
   };
 }

@@ -88,7 +88,7 @@ try {
   if (device === 'phone') await page.click('#menu');
 
   // 3. 水の想定：同じ場所で 3 種類を出し、深さの表示が、元の表の値と合うか
-  await tab('水の想定');
+  await tab('災害の想定');
   const facts = await page.evaluate(({ x, z }) => globalThis.capture.facts(x, z), rest);
   for (const [name, depth] of facts) {
     await press(name);
@@ -215,8 +215,31 @@ try {
   await tab('行き先');
   check('スタンプの数が増える', (await page.locator('#stamp-count').textContent()).startsWith('1/'));
 
+  await press('トイレ');
+  await go(spots.find((spot) => spot.kind === 'toilet'));
+  await page.waitForSelector('#card[open]');
+  const toilet = await page.locator('#card-body').innerText();
+  check('トイレの案内', ['車いす', '携帯トイレ', '公衆トイレ一覧'].every((word) => toilet.includes(word)), await page.locator('#card-body h2').textContent());
+  await shot('toilet');
+  await page.click('#card-close');
+
+  // 地震と地面：地面の色、いる所の土地の説明、地震で指定された避難場所
+  await tab('災害の想定');
+  await page.evaluate(({ x, z }) => globalThis.capture.place(x, z, -0.8), before);
+  await press('地震と地面');
+  await page.waitForTimeout(2500);
+  const land = await page.evaluate(({ x, z }) => globalThis.capture.land(x, z), before);
+  const landText = (await page.locator('#land').innerText()).replace(/\s+/g, ' ');
+  check('いる所の土地の成り立ちと、液状化の起こりやすさが出る', landText.includes(land.name) && landText.includes(land.tendency), landText);
+  check('一般的な傾向だという注意と、市の液状化マップへの案内', /一般的な傾向.*液状化マップ/.test((await page.locator('#land-note').innerText()).replace(/\s+/g, '')));
+  check('地震で指定された避難場所を案内する', await page.locator('#goal-shelter').getAttribute('aria-pressed') === 'true' && await page.locator('#goal-arrow').isVisible(), await goalName());
+  await shot('land');
+  await page.click('#bird');
+  await settle();
+  await shot('land-above');
+  await page.click('#bird');
+
   // 6. 夜
-  await tab('水の想定');
   await press('なし');
   await tab('時刻と車');
   const trafficDay = await page.locator('#traffic').textContent();

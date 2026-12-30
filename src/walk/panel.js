@@ -1,4 +1,5 @@
 // 画面の文字とボタン
+import { LEVELS as LAND_LEVELS } from './land.js';
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...children) => {
   const element = Object.assign(document.createElement(tag), props);
@@ -60,16 +61,23 @@ export function createPanel(walk) {
     ),
     make('div', {},
       fold('水の深さと「水の浅い道」', text('深さは、国や県が想定した最大のものを、3D都市モデルの浸水想定区域データから出しています。水が上がる速さは、見せるための演出です。「水の浅い道」は、想定で最大の深さのときに、深い所をなるべく避けた道です。浅い所でも、流れやふたの外れた穴で危ないことがあり、安全な道という意味ではありません。')),
+      fold('地震と地面', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。揺れの強さや建物の倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
       fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
-      fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・指定緊急避難場所）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
+      fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
     ),
   );
   $('about').addEventListener('click', about);
   const text = (value, className = '') => make('p', { textContent: value, className });
 
-  const waterButtons = [{ name: 'なし' }, ...walk.water].map(({ name }, i) => make('button', { type: 'button', textContent: name, onclick: () => handlers.setWater(i - 1) }));
+  const waterButtons = [{ name: 'なし' }, ...walk.water, walk.land].map(({ name }, i) => make('button', { type: 'button', textContent: name, onclick: () => (i > walk.water.length ? handlers.setQuake() : handlers.setWater(i - 1)) }));
+  $('land-legend').append(...LAND_LEVELS.slice(1).map(({ name, color }) => {
+    const mark = make('i');
+    mark.style.background = color;
+    return make('li', {}, mark, name);
+  }));
+  $('land-note').append('色は、強い地震で液状化する傾向の強さ。土地の成り立ちごとの一般的な傾向で、ここを調べた結果ではありません。', link(walk.land.official), 'も見てください。');
   $('waters').append(...waterButtons);
   const routeButtons = Object.fromEntries([['near', '近い道'], ['shallow', '水の浅い道']].map(([mode, name]) => {
     const facts = make('small');
@@ -84,8 +92,9 @@ export function createPanel(walk) {
   });
   pages.forEach((id) => $(`tab-${id}`).addEventListener('click', () => openPage(id)));
   openPage('goal');
-  const goalButtons = { stamp: $('goal-stamp'), shelter: $('goal-shelter'), supply: $('goal-supply') };
+  const goalButtons = { stamp: $('goal-stamp'), shelter: $('goal-shelter'), supply: $('goal-supply'), toilet: $('goal-toilet') };
   goalButtons.supply.hidden = !walk.supply;
+  goalButtons.toilet.hidden = !walk.toilet;
   Object.entries(goalButtons).forEach(([kind, button]) => button.addEventListener('click', () => handlers.setGoal(kind)));
   $('bird').addEventListener('click', () => {
     const bird = $('bird').getAttribute('aria-pressed') !== 'true';
@@ -101,7 +110,7 @@ export function createPanel(walk) {
   let isTouch = false;
   const setWalking = (walking) => {
     document.body.classList.toggle('walking', isTouch && walking);
-    $('menu').textContent = walking ? '行き先・水・時刻' : 'とじて歩く';
+    $('menu').textContent = walking ? '行き先・災害・時刻' : 'とじて歩く';
     $('menu').setAttribute('aria-expanded', !walking);
   };
   const setTouch = () => {
@@ -181,6 +190,14 @@ export function createPanel(walk) {
       set('depth-words', value.words);
       $('depth-level').style.height = `${Math.min(value.depth / 1.65, 1) * 100}%`;
     },
+    showLand: (on) => { $('land-box').hidden = !on; },
+    setLand(land) {
+      $('land').hidden = !land;
+      if (!land) return;
+      set('land-name', land.name);
+      set('land-level', land.level ? `強い地震での液状化の傾向：${land.tendency}` : land.caution ?? '');
+      $('land-mark').style.background = LAND_LEVELS[land.level].color;
+    },
     setGoal(goal, kind) {
       set('goal-name', goal ? goal.name : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
       set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分` : '');
@@ -215,12 +232,13 @@ export function createPanel(walk) {
       const date = (value) => `${Number(value.slice(4, 6))}/${Number(value.slice(6))}`;
       set('traffic', traffic ? `車の数の目安：${walk.traffic.place} ${traffic.vehicles.toLocaleString()} 台/時（${DAYS[kind]}の平均、${date(traffic.from)}～${date(traffic.to)}）` : '');
     },
-    showStamp({ name, depths, isNew, count, total }) {
+    showStamp({ name, depths, isNew, land, count, total }) {
       open(
         make('div', { className: 'seal', textContent: isNew ? 'スタンプ！' : '来ました' }),
         make('h2', { textContent: name }),
         text('ここに水が来る想定の深さを、3 つで見くらべます。'),
         bars(depths),
+        ...(land ? [make('h3', { textContent: `土地の成り立ち：${land.name}` }), text(`${land.story}です。${land.level ? `強い地震で液状化する傾向は「${land.tendency}」とされています。` : ''}${land.caution ?? ''}`)] : []),
         text(count === total ? `${total} か所すべて集まりました。おつかれさまでした！` : `あと ${total - count} か所です。`, 'strong'),
       );
     },
@@ -236,6 +254,16 @@ export function createPanel(walk) {
         text('このあたりの、水の想定の深さ：'),
         bars(depths),
         make('p', { className: 'small' }, link({ text: walk.supply.name, url: walk.supply.page }), 'の一覧から。いつ開くかは、災害のときの市の案内で確かめてください。'),
+      );
+    },
+    showToilet({ name, where, wheelchair, ostomate, baby }) {
+      open(
+        make('div', { className: 'seal violet', textContent: 'トイレ' }),
+        make('h2', { textContent: name }),
+        text(`場所：${where}`),
+        make('ul', { className: 'allowed' }, ...[['車いす', wheelchair], ['オストメイト', ostomate], ['おむつ替えなど', baby]].map(([label, ok]) => make('li', { className: ok ? 'ok' : 'no', textContent: `${label}：${ok ? 'あり' : 'なし'}` }))),
+        text('地震や断水のあとは、水が流れず使えないことがあります。携帯トイレを持っておくと安心です。', 'strong'),
+        make('p', { className: 'small' }, link({ text: walk.toilet.name, url: walk.toilet.page }), 'から。開いている時間や、いま使えるかは載っていません。'),
       );
     },
     showShelter({ name, building, depths, allowed, walked }) {

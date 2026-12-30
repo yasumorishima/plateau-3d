@@ -18,6 +18,10 @@
     { "id": "surge", "name": "高潮", "dataset": "14100_htd_14_1", "shelter": "skhb03" },
     { "id": "flood", "name": "大岡川の洪水", "dataset": "14100_fld_pref_oookagawa_oookagawa-hinogawa-etc_l2", "shelter": "skhb01" }
   ],
+  "land": {
+    "id": "quake", "name": "地震と地面", "hazard": "地震", "shelter": "skhb04",
+    "official": { "text": "横浜市の液状化マップ", "url": "https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/ekijioka/ekijouka-map.html" }
+  },
   "tsunami_date": "2026 年 11 月 16 日",
   "tsunami_page": "https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/tsunami/tsunami.html",
   "tsunami_buildings": "tsunami-buildings.json",
@@ -25,6 +29,11 @@
     "name": "横浜市水道局「災害時給水所」",
     "page": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/suido-gesui/suido/torikumi/saigai/oukyu-kyusui.html",
     "file": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/suido-gesui/suido/torikumi/saigai/oukyu-kyusui.files/opendate-saigaijikyuusuijyo.csv"
+  },
+  "toilet": {
+    "name": "横浜市「公衆トイレ一覧」",
+    "page": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/gomi-recycle/shinyo/toilet.html",
+    "file": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/gomi-recycle/shinyo/toilet.files/0023_20261228.csv"
   },
   "stamps": [
     { "name": "日本大通り", "at": [139.6425, 35.4468] },

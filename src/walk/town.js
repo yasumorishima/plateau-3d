@@ -1,6 +1,7 @@
 // scripts/bake-walk.mjs で作った表（1 マス 1 m）を読み、地面・歩ける所・水の深さを答える
 import { decodePng } from '../png.js';
 import { BLOCKED, KIND } from './kinds.js';
+import { describeLand } from './land.js';
 
 const STEP = 0.6; // m。1 マスでこれより大きい段差は越えない（bake-walk.mjs と合わせる）
 
@@ -10,8 +11,8 @@ async function loadPng(url) {
   return decodePng(await res.arrayBuffer());
 }
 
-export async function loadTown({ groundUrl, waterUrl, map }) {
-  const [ground, water] = await Promise.all([loadPng(groundUrl), loadPng(waterUrl)]);
+export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
+  const [ground, water, land] = await Promise.all([loadPng(groundUrl), loadPng(waterUrl), loadPng(landUrl)]);
   const { left, top, width, height } = map;
   const count = width * height;
   const heights = new Float32Array(count);
@@ -41,6 +42,7 @@ export async function loadTown({ groundUrl, waterUrl, map }) {
   return {
     left, top, width, height, heights, kinds,
     depths: water.data, // 3 つずつ並ぶ。値 ÷ 25 が m
+    lands: land.data, // 3 つずつ並ぶ。元の地形・人が手を加えた地形（land.js の番号）・空き
     cellAt,
     heightAt,
     isBuilding,
@@ -51,6 +53,10 @@ export async function loadTown({ groundUrl, waterUrl, map }) {
       if (cell < 0 || kinds[cell] & BLOCKED || kinds[cell] === KIND.water) return false;
       const start = cellAt(from.x, from.z);
       return Math.abs(heights[cell] - heights[start]) <= STEP * Math.max(1, Math.hypot(x - from.x, z - from.z));
+    },
+    landAt(x, z) {
+      const cell = cellAt(x, z);
+      return cell < 0 ? null : describeLand(land.data[cell * 3], land.data[cell * 3 + 1]);
     },
     // 想定される水の深さ m。index は水の種類の番号
     depthAt(x, z, index) {
