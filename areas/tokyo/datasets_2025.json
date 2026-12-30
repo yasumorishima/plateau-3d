@@ -1136,6 +1136,7 @@
     },
     {
       "id": "13104_bldg_lod2",
+      "gzip": true,
       "name": "建築物モデル（新宿区）",
       "type": "建築物モデル",
       "type_en": "bldg",
@@ -3112,6 +3113,7 @@
     },
     {
       "id": "13116_brid_lod2",
+      "gzip": true,
       "name": "橋梁モデル（豊島区）",
       "type": "橋梁モデル",
       "type_en": "brid",
