@@ -1,0 +1,47 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 11442, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "11442_bldg_lod1",
+      "name": "建築物モデル（宮代町）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 10923723,
+      "url": "https://assets.cms.plateau.reearth.io/assets/37/86fe72-0e31-4c6f-ae98-f60467f0eea0/11442_miyashiro-machi_pref_2023_citygml_2_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "11442_bldg_lod2",
+      "name": "建築物モデル（宮代町）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 33563424,
+      "url": "https://assets.cms.plateau.reearth.io/assets/c7/28c040-2896-4abf-b619-aa879c7f50a3/11442_miyashiro-machi_pref_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "11442_bldg_lod2_no_texture",
+      "name": "建築物モデル（宮代町）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 12643586,
+      "url": "https://assets.cms.plateau.reearth.io/assets/0a/cf3a00-de25-4cbd-a96e-6abb670dee3f/11442_miyashiro-machi_pref_2023_citygml_2_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

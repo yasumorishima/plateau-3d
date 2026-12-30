@@ -1,0 +1,47 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 41423, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "41423_bldg_lod1",
+      "name": "建築物モデル（大町町）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 4604732,
+      "url": "https://assets.cms.plateau.reearth.io/assets/7e/ed97e7-1d7a-4029-9a4c-3195f0b88085/41423_omachi-cho_city_2022_citygml_4_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "41423_bldg_lod2",
+      "name": "建築物モデル（大町町）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 13244098,
+      "url": "https://assets.cms.plateau.reearth.io/assets/07/b9092d-ba78-4618-830a-ac49693f70de/41423_omachi-cho_city_2022_citygml_4_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "41423_bldg_lod2_no_texture",
+      "name": "建築物モデル（大町町）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2022,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 5601783,
+      "url": "https://assets.cms.plateau.reearth.io/assets/a6/d34c44-ec55-487f-9d9c-dabe9f2d1a26/41423_omachi-cho_city_2022_citygml_4_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}

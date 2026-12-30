@@ -1,0 +1,47 @@
+{
+  "source": "https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets",
+  "retrieved": "2026-12-30",
+  "filter": "city_code == 20214, type_en in bldg, brid, veg",
+  "datasets": [
+    {
+      "id": "20214_bldg_lod1",
+      "name": "建築物モデル（茅野市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "1",
+      "texture": true,
+      "file_size": 41815824,
+      "url": "https://assets.cms.plateau.reearth.io/assets/ac/e2b3b9-9d03-47a8-946f-02717ec5b2fc/20214_chino-shi_city_2023_citygml_2_op_bldg_3dtiles_lod1/tileset.json"
+    },
+    {
+      "id": "20214_bldg_lod2",
+      "name": "建築物モデル（茅野市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": true,
+      "file_size": 59541556,
+      "url": "https://assets.cms.plateau.reearth.io/assets/d8/9a5be8-45fb-44c5-951c-37287af1bc5a/20214_chino-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2/tileset.json",
+      "mixed_colors": []
+    },
+    {
+      "id": "20214_bldg_lod2_no_texture",
+      "name": "建築物モデル（茅野市）",
+      "type": "建築物モデル",
+      "type_en": "bldg",
+      "ward": null,
+      "year": 2023,
+      "format": "3D Tiles",
+      "lod": "2",
+      "texture": false,
+      "file_size": 42809310,
+      "url": "https://assets.cms.plateau.reearth.io/assets/6b/4b2f80-2628-4a09-b6dd-3f2f5da20420/20214_chino-shi_city_2023_citygml_2_op_bldg_3dtiles_lod2_no_texture/tileset.json"
+    }
+  ]
+}
