@@ -1,6 +1,7 @@
 // 写真を広げて縮める。できるだけ別のスレッド（photoWorker.js）で行う
 import { Box3, Sphere, Vector3 } from 'three';
 import { fitSize } from './fitSize.js';
+import { finishPhoto } from './photoUrls.js';
 import { createWorkers } from './workers.js';
 
 const WORKERS = 3; // 特に大きい写真を同時に広げる数でもある
@@ -30,7 +31,11 @@ export const photoLoaderPlugin = (limitOf) => (parser) => {
         const read = workers.ready()
           ? workers.ask({ url, limit })
           : new Promise((resolve, reject) => { usual.load(url, resolve, onProgress, reject); });
-        read.finally(() => URL.revokeObjectURL(url)).then(onLoad).catch(onError);
+        read.then((photo) => { finishPhoto(url); return photo; }, (error) => {
+          // 途中で要らなくなったタイルは、できあがっても使われずに捨てられるので、1 画素の写真を渡して終わらせる
+          if (finishPhoto(url)) return createImageBitmap(new ImageData(1, 1));
+          throw error;
+        }).then(onLoad).catch(onError);
       },
     };
   }

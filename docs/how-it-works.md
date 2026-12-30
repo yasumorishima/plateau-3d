@@ -61,6 +61,7 @@ three.js + 3d-tiles-renderer + Vite。
 
 ## つまずいた所（2026-12-24 に確認）
 
+- すばやく場所を移すと、ときどき「Couldn't load texture blob:…」というエラーが出た（59 回の移動で 2 回）。要らなくなったタイルの写真を、別のスレッドが読んでいる途中で片付けていたため。捨てるタイルの写真だけを見分けて静かに終わらせ、使うタイルの失敗はエラーのまま出す（`src/photoUrls.js`、2026-12-30）。
 - merge できても、公開できたとは限らない。`main` のビルドは PR とは別に走り、日本語フォントの取得で落ちたことがある（2026-12-30。`scripts/install-fonts.sh` を、apt から版を固定した GitHub の配布元に変えた）。公開したと書く前に、`main` の Build and publish が成功したことと、公開ページに新しい部品（足した id など）があることを見る。
 - 配信 URL は `Access-Control-Allow-Origin: *` で、別サイトのブラウザからも直接読める。見たのは横浜の西区の建物 LOD2・橋・道路・広場。クラウドからも届く。
 - 建物は 3D Tiles 1.0（b3dm）。中の glTF は Draco 圧縮と WebP テクスチャ（`KHR_draco_mesh_compression`・`EXT_texture_webp`）なので、Draco を解ける読み込み側が要る。見たのは横浜の西区・中区の LOD2・LOD3。
