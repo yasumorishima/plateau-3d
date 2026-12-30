@@ -12,7 +12,7 @@ self.onmessage = async ({ data: { id, cancel, url, options, using } }) => {
   running.set(id, controller);
   try {
     const result = await fetchTile(url, { ...options, signal: controller.signal }, using);
-    self.postMessage({ id, result }, [result]);
+    self.postMessage({ id, result }, [result.content]);
   } catch (error) {
     self.postMessage({ id, error: String(error) });
   } finally {

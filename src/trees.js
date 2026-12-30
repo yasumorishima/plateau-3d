@@ -1,5 +1,5 @@
 import {
-  Color, Group, IcosahedronGeometry, InstancedMesh, LOD, Matrix4, MeshLambertMaterial, OctahedronGeometry, Quaternion, Vector3,
+  Color, Frustum, Group, IcosahedronGeometry, InstancedMesh, LOD, Matrix4, MeshLambertMaterial, OctahedronGeometry, Quaternion, Sphere, Vector3,
 } from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -49,6 +49,9 @@ export function createTrees(buffer, place, { density, castsShadow }) {
       blocks.get(key).push({ cx, cy, light, position });
     }
 
+    const tile = new Group();
+    tile.userData.bounds = new Sphere().makeEmpty();
+    tile.userData.castsShadow = castsShadow(x, y); // 遠い木の影は見えないので、描かない
     for (const trees of blocks.values()) {
       const block = new LOD();
       trees.forEach(({ position }) => block.position.addScaledVector(position, 1 / trees.length));
@@ -68,10 +71,27 @@ export function createTrees(buffer, place, { density, castsShadow }) {
         level.computeBoundingSphere();
         level.receiveShadow = true;
       }
-      mesh.castShadow = castsShadow(x, y); // 遠い木の影は見えないので、描かない
+      mesh.castShadow = tile.userData.castsShadow;
       block.addLevel(mesh, 0).addLevel(farMesh, FAR, 0.05);
-      group.add(block);
+      tile.add(block);
+      const { center, radius } = mesh.boundingSphere;
+      tile.userData.bounds.union(new Sphere(center.clone().add(block.position), radius * 1.2)); // 遠い形は 1 割ほど大きい
     }
+    if (blocks.size) group.add(tile);
   }
+
+  // 木は動かないので、位置の計算は 1 回だけにする
+  group.updateMatrixWorld(true);
+  group.updateMatrixWorld = () => {};
   return group;
+}
+
+// 画面の外のタイルの木を、まとめて隠す（1 本ずつのかたまりを、毎コマ調べなくて済む）。
+// 影を落とす木は、画面の外でも影が見えることがあるので、隠さない
+const frustum = new Frustum(), view = new Matrix4();
+export function cullTrees(group, camera) {
+  frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const tile of group.children) {
+    tile.visible = tile.userData.castsShadow || frustum.intersectsSphere(tile.userData.bounds);
+  }
 }

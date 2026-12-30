@@ -27,8 +27,10 @@ export const photoLoaderPlugin = (limitOf) => (parser) => {
       isImageBitmapLoader: true,
       load(url, onLoad, onProgress, onError) {
         limit ??= limitOf(radiusOf(parser.json));
-        if (!workers.ready()) usual.load(url, onLoad, onProgress, onError);
-        else workers.ask({ url, limit }).then(onLoad).catch(onError);
+        const read = workers.ready()
+          ? workers.ask({ url, limit })
+          : new Promise((resolve, reject) => { usual.load(url, resolve, onProgress, reject); });
+        read.finally(() => URL.revokeObjectURL(url)).then(onLoad).catch(onError);
       },
     };
   }

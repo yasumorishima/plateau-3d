@@ -5,11 +5,17 @@ import { createWorkers } from './workers.js';
 const workers = createWorkers(1, () => new Worker(new URL('./fetchWorker.js', import.meta.url), { type: 'module' }));
 
 // using は fetchTile と同じ。ただし small.photo は、渡した後は使えなくなるので、写しを渡す
-export function receiveTile(url, options, using = {}) {
+export async function receiveTile(url, options, using = {}) {
   if (!/\.(b3dm|glb)($|\?)/.test(url)) return fetch(url, options);
-  if (!workers.ready()) return fetchTile(url, options, using);
   const { signal, ...rest } = options; // signal は別のスレッドに渡せない
-  return workers.ask({ url, options: rest, using }, using.small ? [using.small.photo.buffer] : [], signal);
+  const { content, photos } = await (workers.ready()
+    ? workers.ask({ url, options: rest, using }, using.small ? [using.small.photo.buffer] : [], signal)
+    : fetchTile(url, options, using));
+  // 写真は、読み終えたら片付く（photos.js）。その前にタイルが要らなくなったときは、ここで片付ける
+  const clear = () => photos.forEach((photo) => URL.revokeObjectURL(photo));
+  if (signal?.aborted) clear();
+  else if (photos.length) signal?.addEventListener('abort', clear, { once: true });
+  return content;
 }
 
 export class FetchTilePlugin {

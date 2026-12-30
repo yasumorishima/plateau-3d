@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshLambertMaterial, SRGBColorSpace, Vector3,
 } from 'three';
 import { decodePng } from './png.js';
-import { createTrees } from './trees.js';
+import { createTrees, cullTrees } from './trees.js';
 import { addWater, createWaterMask } from './water.js';
 import { addStreetGlow } from './windows.js';
 
@@ -223,6 +223,7 @@ export async function createGround({ origin, ground_balance: balance = [1, 1, 1]
     group.add(mesh);
   }));
 
+  let planted;
   if (trees) {
     try {
       const place = (x, y, u, v) => {
@@ -232,11 +233,14 @@ export async function createGround({ origin, ground_balance: balance = [1, 1, 1]
       };
       const castsShadow = (x, y) => Math.max(Math.abs(x - cx), Math.abs(y - cy)) <= 1;
       const res = await load(trees.url);
-      if (res) group.add(createTrees(await res.arrayBuffer(), place, { density: trees.density, castsShadow }));
+      if (res) {
+        planted = createTrees(await res.arrayBuffer(), place, { density: trees.density, castsShadow });
+        group.add(planted);
+      }
     } catch (error) {
       console.warn(error);
       failed++;
     }
   }
-  return { group, failed };
+  return { group, failed, cull: (camera) => planted && cullTrees(planted, camera) };
 }
