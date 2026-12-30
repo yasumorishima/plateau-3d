@@ -1,5 +1,6 @@
 // 画面の文字とボタン
 import { LEVELS as LAND_LEVELS } from './land.js';
+import { WIDTHS } from './width.js';
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...children) => {
   const element = Object.assign(document.createElement(tag), props);
@@ -61,7 +62,7 @@ export function createPanel(walk) {
     ),
     make('div', {},
       fold('水の深さと「水の浅い道」', text('深さは、国や県が想定した最大のものを、3D都市モデルの浸水想定区域データから出しています。水が上がる速さは、見せるための演出です。「水の浅い道」は、想定で最大の深さのときに、深い所をなるべく避けた道です。浅い所でも、流れやふたの外れた穴で危ないことがあり、安全な道という意味ではありません。')),
-      fold('地震と地面', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。揺れの強さや建物の倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
+      fold('地震と地面', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。「広い道」は、内閣府（2013 年）の道のふさがり方の式で、狭い道ほど係数が大きいことをもとに、狭い道を避けて選んだ道すじです。道の幅は 3D 都市モデルの道路の形から測った目安です。揺れの強さや、建物ごとの倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
       fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
@@ -77,13 +78,13 @@ export function createPanel(walk) {
     mark.style.background = color;
     return make('li', {}, mark, name);
   }));
-  $('land-note').append('色は、強い地震で液状化する傾向の強さ。土地の成り立ちごとの一般的な傾向で、ここを調べた結果ではありません。', link(walk.land.official), 'も見てください。');
+  $('land-note').append('液状化の一般的な傾向（ここを調べた結果ではありません）。', link(walk.land.official));
   $('waters').append(...waterButtons);
-  const routeButtons = Object.fromEntries([['near', '近い道'], ['shallow', '水の浅い道']].map(([mode, name]) => {
-    const facts = make('small');
-    const button = make('button', { type: 'button', onclick: () => handlers.setRouteMode(mode) }, make('b', { textContent: name }), facts);
+  const routeButtons = Object.fromEntries([['near', '近い道'], ['careful', '']].map(([mode, name]) => {
+    const facts = make('small'), title = make('b', { textContent: name });
+    const button = make('button', { type: 'button', onclick: () => handlers.setRouteMode(mode) }, title, facts);
     $('routes-buttons').append(button);
-    return [mode, { button, facts }];
+    return [mode, { button, facts, title }];
   }));
   const pages = ['goal', 'water', 'hour'];
   const openPage = (chosen) => pages.forEach((id) => {
@@ -191,11 +192,12 @@ export function createPanel(walk) {
       $('depth-level').style.height = `${Math.min(value.depth / 1.65, 1) * 100}%`;
     },
     showLand: (on) => { $('land-box').hidden = !on; },
-    setLand(land) {
+    setLand(land, width) {
       $('land').hidden = !land;
       if (!land) return;
       set('land-name', land.name);
       set('land-level', land.level ? `強い地震での液状化の傾向：${land.tendency}` : land.caution ?? '');
+      set('land-width', width ? `道の幅：${WIDTHS[width].name}` : '');
       $('land-mark').style.background = LAND_LEVELS[land.level].color;
     },
     setGoal(goal, kind) {
@@ -209,17 +211,24 @@ export function createPanel(walk) {
       if (goal) $('goal-arrow').style.transform = `rotate(${goal.angle}rad)`;
     },
     // 近い道と水の浅い道の見くらべ。差が小さいときは、そう伝える
-    setRoutes(paths, chosen) {
+    setRoutes(paths, chosen, isQuake) {
       $('routes').hidden = !paths;
       if (!paths) return;
+      const title = isQuake ? '広い道' : '水の浅い道';
+      if (routeButtons.careful.title.textContent !== title) routeButtons.careful.title.textContent = title;
       for (const [mode, { button, facts }] of Object.entries(routeButtons)) {
-        const { meters, deep } = paths[mode];
+        const { meters, deep, narrow } = paths[mode], bad = isQuake ? narrow : deep;
         button.setAttribute('aria-pressed', mode === chosen);
-        const value = `${farOf(meters)}・深い水 ${deep < 1 ? 'なし' : farOf(deep)}`;
+        const value = `${farOf(meters)}・${isQuake ? '狭い道' : '深い水'} ${bad < 5 ? 'なし' : farOf(bad)}`;
         if (facts.textContent !== value) facts.textContent = value;
       }
-      const { near, shallow } = paths;
-      const isBetter = near.deep - shallow.deep >= 20 || near.deepest - shallow.deepest >= 0.2;
+      const { near, careful } = paths;
+      if (isQuake) {
+        const isShorter = near.narrow - careful.narrow >= 20;
+        set('routes-note', isShorter ? '幅 13 m 未満の狭い道は、くずれた物でふさがりやすいとされています。広い道でも、落ちてくる物に注意。' : 'ここからは、狭い道を歩く長さはほとんど変わりません。広い道でも、落ちてくる物に注意。');
+        return;
+      }
+      const isBetter = near.deep - careful.deep >= 20 || near.deepest - careful.deepest >= 0.2;
       set('routes-note', isBetter ? '深い水＝0.5 m 以上の所を歩く長さ。浅い道でも安全とは限りません。' : 'ここからは、回り道をしても水の深さはほとんど変わりません。水が来る前に動くのが大切です。');
     },
     setNotice(value) { set('notice', value); },

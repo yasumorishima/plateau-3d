@@ -17,9 +17,11 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
   const count = width * height;
   const heights = new Float32Array(count);
   const kinds = new Uint8Array(count);
+  const widths = new Uint8Array(count); // 面した道の幅の区分（width.js の番号）
   for (let i = 0; i < count; i++) {
     heights[i] = (ground.data[i * 3] * 256 + ground.data[i * 3 + 1]) / 100 - 30;
     kinds[i] = ground.data[i * 3 + 2];
+    widths[i] = land.data[i * 3 + 2];
   }
 
   const cellAt = (x, z) => {
@@ -40,9 +42,9 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
   };
 
   return {
-    left, top, width, height, heights, kinds,
+    left, top, width, height, heights, kinds, widths,
     depths: water.data, // 3 つずつ並ぶ。値 ÷ 25 が m
-    lands: land.data, // 3 つずつ並ぶ。元の地形・人が手を加えた地形（land.js の番号）・空き
+    lands: land.data, // 3 つずつ並ぶ。元の地形・人が手を加えた地形（land.js の番号）・道の幅
     cellAt,
     heightAt,
     isBuilding,
@@ -57,6 +59,11 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
     landAt(x, z) {
       const cell = cellAt(x, z);
       return cell < 0 ? null : describeLand(land.data[cell * 3], land.data[cell * 3 + 1]);
+    },
+    // いる道の幅の区分。道の上でなければ 0
+    widthAt(x, z) {
+      const cell = cellAt(x, z);
+      return cell < 0 || [KIND.land, KIND.water].includes(kinds[cell] & ~BLOCKED) ? 0 : widths[cell];
     },
     // 想定される水の深さ m。index は水の種類の番号
     depthAt(x, z, index) {

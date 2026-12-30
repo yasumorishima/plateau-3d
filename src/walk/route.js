@@ -1,25 +1,26 @@
 // 行き先までの道すじ：表をたどって折れ線にし、地面に矢印を並べる
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED } from './kinds.js';
-import { UNREACHED, WAYS, weightOf, wetness } from './field.js';
+import { UNREACHED, WAYS, weightOf, burdenOf } from './field.js';
 
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
 const MOST = 700; // 矢印の数の上限
-const AVOID = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 278 → 82 m になる（道のりは 537 → 641 m）
+const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 278 → 82 m になる（道のりは 537 → 641 m）
+const NARROW = 8; // 広い道で、狭い道を避ける強さ。13 m 未満の道を歩く長さが、平均 129 → 34 m になる（道のりは 545 → 581 m）
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
 export function createRoute(town, onChange) {
-  const { left, top, width, height, heights, kinds, depths } = town;
+  const { left, top, width, height, heights, kinds, depths, widths } = town;
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
-  worker.postMessage({ town: { width, height, heights, kinds, depths } });
-  let fields = {}, asked = 0, waterIndex = -1;
+  worker.postMessage({ town: { width, height, heights, kinds, depths, widths } });
+  let fields = {}, asked = 0, burden = burdenOf(town);
   worker.onmessage = ({ data }) => {
     if (data.id !== asked) return;
     fields[data.mode] = data.next;
     onChange();
   };
   worker.onerror = () => { fields = {}; };
-  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : weightOf(kinds[cell]) * (mode === 'shallow' ? wetness(depths[cell * 3 + waterIndex] / 25, AVOID) : 1));
+  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : weightOf(kinds[cell]) * (mode === 'careful' ? burden(cell) : 1));
 
   const xOf = (cell) => left + cell % width + 0.5, zOf = (cell) => top + Math.floor(cell / width) + 0.5;
   function startCell(next, x, z) {
@@ -81,14 +82,15 @@ export function createRoute(town, onChange) {
 
   return {
     mesh,
-    // 行き先を決め直す。water（水の種類の番号）が 0 以上なら、水の浅い道（shallow）も作る。前の道すじは、新しい表が届くまで消しておく
-    setGoals(spots, water) {
+    // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
+    setGoals(spots, hazard) {
       fields = {};
-      waterIndex = water;
+      const avoid = hazard && { ...hazard, strength: hazard.narrow ? NARROW : WET };
+      burden = burdenOf(town, avoid);
       mesh.count = 0;
       const goals = spots.map(({ x, z }) => town.cellAt(x, z));
       worker.postMessage({ id: ++asked, mode: 'near', goals });
-      if (water >= 0) worker.postMessage({ id: asked, mode: 'shallow', goals, water: { index: water, avoid: AVOID } });
+      if (avoid) worker.postMessage({ id: asked, mode: 'careful', goals, avoid });
     },
     // 道すじをたどって { points, meters, ahead } を返す。ahead は少し先の点（矢印の向きに使う）
     find(mode, x, z, lookAhead) {

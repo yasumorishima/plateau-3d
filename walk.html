@@ -51,7 +51,7 @@
   #land-mark { flex: none; width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 7px; }
   #land small { display: block; font-size: 12px; color: var(--sub); line-height: 1.35; }
   #land b { display: block; line-height: 1.3; }
-  #land-level { font-size: 13px; }
+  #land-level, #land-width { display: block; font-size: 13px; line-height: 1.4; }
   #waters { flex-wrap: wrap; }
   #land-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 8px 0 4px; font-size: 12px; font-weight: 700; }
   #land-legend li { display: flex; align-items: center; gap: 5px; }
@@ -167,7 +167,7 @@
         <div><small>ここの想定（最大）</small><b id="depth-value"></b> <span id="depth-words"></span></div>
         <div id="way"><small>途中の最大</small><b id="way-value"></b></div>
       </div>
-      <div id="land" hidden><i id="land-mark"></i><div><small>ここの土地</small><b id="land-name"></b><span id="land-level"></span></div></div>
+      <div id="land" hidden><i id="land-mark"></i><div><small>ここの土地</small><b id="land-name"></b><span id="land-level"></span><span id="land-width"></span></div></div>
       <p id="goal-note" hidden>歩く道の目安。市の避難経路ではありません</p>
     </div>
     <div id="measure" hidden></div>

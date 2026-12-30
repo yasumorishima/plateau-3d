@@ -143,18 +143,18 @@ try {
     await go({ x: spot.x + 9, z: spot.z });
     await page.waitForTimeout(700);
     routes = await page.evaluate(() => globalThis.capture.routes());
-    if (routes?.near.deep - routes?.shallow.deep >= 20) break;
+    if (routes?.near.deep - routes?.careful.deep >= 20) break;
   }
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
   const words = ({ goal, meters, deep, deepest }) => `${goal} ${meters.toFixed(0)} m・深い水 ${deep.toFixed(0)} m・最大 ${deepest.toFixed(1)} m`;
-  check('水の浅い道は、深い水を歩く長さが短い', routes?.near.deep - routes?.shallow.deep >= 20, routes && `近い道 ${words(routes.near)} → 浅い道 ${words(routes.shallow)}`);
+  check('水の浅い道は、深い水を歩く長さが短い', routes?.near.deep - routes?.careful.deep >= 20, routes && `近い道 ${words(routes.near)} → 浅い道 ${words(routes.careful)}`);
   await page.getByRole('button', { name: '水の浅い道' }).click();
   await page.waitForTimeout(700);
-  const chosen = await page.evaluate(() => [globalThis.capture.route().meters, globalThis.capture.routes().shallow.meters]);
+  const chosen = await page.evaluate(() => [globalThis.capture.route().meters, globalThis.capture.routes().careful.meters]);
   check('水の浅い道を選ぶと、矢印が変わる', Math.abs(chosen[0] - chosen[1]) < 1 && await page.getByRole('button', { name: '水の浅い道' }).getAttribute('aria-pressed') === 'true', await page.locator('#routes-buttons').innerText().then((text) => text.replace(/\n+/g, ' ')));
   await page.click('#bird');
   await settle();
-  await shot('shallow');
+  await shot('careful');
   const tag = await page.locator('#goal-tag').boundingBox();
   const between = [await page.locator('#goal').evaluate((element) => element.getBoundingClientRect().bottom), (await heroAt()).y];
   check('上から見ると、遠い行き先の名前と道のりが上の側に出る', tag && tag.x >= 0 && tag.x + tag.width <= page.viewportSize().width && tag.y >= between[0] && tag.y + tag.height < between[1], `${(await page.locator('#goal-tag').innerText()).replace(/\s+/g, ' ')}（${tag?.y.toFixed(0)} px、主人公 ${between[1].toFixed(0)} px）`);
@@ -233,6 +233,22 @@ try {
   check('いる所の土地の成り立ちと、液状化の起こりやすさが出る', landText.includes(land.name) && landText.includes(land.tendency), landText);
   check('一般的な傾向だという注意と、市の液状化マップへの案内', /一般的な傾向.*液状化マップ/.test((await page.locator('#land-note').innerText()).replace(/\s+/g, '')));
   check('地震で指定された避難場所を案内する', await page.locator('#goal-shelter').getAttribute('aria-pressed') === 'true' && await page.locator('#goal-arrow').isVisible(), await goalName());
+  // スタンプの場所を順に回り、2 つの道を見くらべる。差がいちばん大きい所で、道を選ぶ
+  const compared = [];
+  for (const spot of spots.filter(({ kind }) => kind === 'stamp')) {
+    await page.evaluate(({ x, z }) => globalThis.capture.place(x + 12, z, 0), spot);
+    await page.waitForTimeout(700);
+    if (await page.locator('#card[open]').count()) await page.click('#card-close');
+    const found = await page.evaluate(() => globalThis.capture.routes());
+    if (found) compared.push({ spot, near: found.near, careful: found.careful, gain: found.near.narrow - found.careful.narrow });
+  }
+  const best = compared.sort((p, q) => q.gain - p.gain)[0];
+  check('広い道は、狭い道を歩く長さが短い', compared.length >= 5 && best.gain >= 20 && compared.every(({ gain, near, careful }) => gain > -10 && careful.meters < near.meters * 1.6), compared.map(({ spot, near, careful }) => `${spot.name} ${Math.round(near.narrow)}→${Math.round(careful.narrow)} m（道のり ${Math.round(near.meters)}→${Math.round(careful.meters)} m）`).join('、'));
+  await page.evaluate(({ x, z }) => globalThis.capture.place(x + 12, z, 0), best.spot);
+  await page.getByRole('button', { name: '広い道' }).click();
+  await page.waitForTimeout(2500);
+  check('広い道を選ぶと、道すじが変わる', Math.abs(await page.evaluate(() => globalThis.capture.route().meters - globalThis.capture.routes().careful.meters)) < 1 && await page.getByRole('button', { name: '広い道' }).getAttribute('aria-pressed') === 'true', (await page.locator('#routes-buttons').innerText()).replace(/\n+/g, ' '));
+  check('道の幅が出る', /道の幅：/.test(await page.locator('#land').innerText()));
   await shot('land');
   await page.click('#bird');
   await settle();

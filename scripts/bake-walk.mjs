@@ -4,7 +4,7 @@
 // 書くもの：同じフォルダの ground.png・water.png・land.png・map.json
 //   ground：R・G＝地面の高さ（(R×256＋G)÷100−30 m）、B＝種類（下の KIND。建物のある所は BLOCKED を足す）
 //   water：R・G・B＝water に書いた順の、想定される水の深さ（値÷25 m。0 は水が来ない）
-//   land：R＝元の地形、G＝人が手を加えた地形（番号は src/walk/land.js の LANDS の順。0 は無し）
+//   land：R＝元の地形、G＝人が手を加えた地形（番号は src/walk/land.js の LANDS の順。0 は無し）、B＝その道（道沿いの敷地なら、面した道）の幅の区分（src/walk/width.js の番号。0 は道から離れた所）
 //   map：車の走る道の線、避難場所、スタンプの場所、街路樹と街灯（どれも画面の座標 x=東・z=南 m）
 // どれも 1 マス 1 m。左上が北西の角。
 import { readFile, writeFile } from 'node:fs/promises';
@@ -17,6 +17,7 @@ import { createFrame } from '../src/frame.js';
 import { decodePng } from '../src/png.js';
 import { BLOCKED, KIND } from '../src/walk/kinds.js';
 import { LANDS } from '../src/walk/land.js';
+import { WIDTHS } from '../src/walk/width.js';
 
 const id = process.argv[2];
 const [city, place] = id.split('/');
@@ -522,7 +523,41 @@ const waterPng = png((i) => [0, 1, 2].map((k) => Math.min(255, Math.ceil((depths
 const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, toilets, stamps, trees: [...trees, ...planted], lamps });
 await writeFile(new URL('ground.png', folder), groundPng);
 await writeFile(new URL('water.png', folder), waterPng);
-const landPng = png((i) => [lands[0][i], lands[1][i], 0]);
+// 道の幅（歩道もふくむ）：PLATEAU の道路の形の中で、そのマスをふくむいちばん大きな円の直径を幅とみなす。
+// 国土地理院の「幅員区分」は、歩道をふくむかが仕様に書かれておらず、関内では測った幅の半分ほどだったので使わない
+const WIDEST = Math.max(...WIDTHS.map(({ below }) => below ?? 0).filter(Number.isFinite)) / 2 + 1; // これより大きい円は区別しない
+const disk = [];
+for (let b = -Math.ceil(WIDEST); b <= WIDEST; b++) for (let a = -Math.ceil(WIDEST); a <= WIDEST; a++) if (Math.hypot(a, b) <= WIDEST) disk.push([a, b, Math.hypot(a, b)]);
+disk.sort((a, b) => a[2] - b[2]);
+const PAVED = [KIND.street, KIND.road, KIND.sidewalk, KIND.planting];
+const wide = new Float32Array(cells);
+for (let i = 0; i < cells; i++) {
+  if (!PAVED.includes(kind[i])) continue;
+  const column = i % width, row = (i - column) / width;
+  const at = ([a, b]) => { const c = column + a, r = row + b; return c < 0 || r < 0 || c >= width || r >= height ? -1 : r * width + c; };
+  const reach = disk.find((step) => { const cell = at(step); return cell >= 0 && !PAVED.includes(kind[cell]); })?.[2] ?? WIDEST;
+  const size = reach * 2 - 0.5; // マスの中心どうしの距離なので、半マスずつ引く
+  for (const step of disk) {
+    if (step[2] >= reach) break;
+    const cell = at(step);
+    if (cell >= 0) wide[cell] = Math.max(wide[cell], size);
+  }
+}
+// 道沿いの敷地は、いちばん近い道と同じ幅として扱う（敷地を抜けて狭い道を避けることが無いように）
+const widths = new Uint8Array(cells);
+let edge = [];
+for (let i = 0; i < cells; i++) if (wide[i]) { widths[i] = WIDTHS.findIndex(({ below }) => wide[i] < below); edge.push(i); }
+for (let far = 0; far < 12; far++) {
+  const next = [];
+  for (const cell of edge) for (const step of [1, -1, width, -width]) {
+    const other = cell + step;
+    if (other < 0 || other >= cells || widths[other] || (Math.abs(step) === 1 && Math.floor(other / width) !== Math.floor(cell / width))) continue;
+    widths[other] = widths[cell];
+    next.push(other);
+  }
+  edge = next;
+}
+const landPng = png((i) => [lands[0][i], lands[1][i], widths[i]]);
 await writeFile(new URL('land.png', folder), landPng);
 await writeFile(new URL('map.json', folder), `${map}\n`);
 console.log(`${width}×${height} マス、ground ${groundPng.length >> 10} KB、water ${waterPng.length >> 10} KB、land ${landPng.length >> 10} KB、map ${map.length >> 10} KB、道 ${roads.length} 本、避難場所と津波避難施設 ${shelters.length} か所、給水所 ${supplies.length} か所、トイレ ${toilets.length} か所、木 ${trees.length}＋${planted.length} 本、街灯 ${lamps.length} 本`);

@@ -1,9 +1,12 @@
 #!/bin/sh
-# 画面を撮るときの日本語フォントを入れる（GitHub Actions 用）。配布元の応答が無いときは、打ち切って取り直す
-for attempt in 1 2 3 4; do
-  sudo timeout -k 10 60 apt-get -o Acquire::http::Timeout=15 -o Acquire::Retries=2 update -qq
-  sudo timeout -k 10 90 apt-get -o Acquire::http::Timeout=15 -o Acquire::Retries=2 install -y -qq --no-install-recommends fonts-noto-cjk && exit 0
-  echo "::warning::日本語フォントを取れませんでした（$attempt 回目）"
-  sleep 10
+# 画面を撮るときの日本語フォント（Noto Sans JP、SIL Open Font License）を入れる（GitHub Actions 用）
+# apt の配布元は応答が無いことが続いたので、版を固定した GitHub の配布元から直接取る
+set -e
+folder="$HOME/.local/share/fonts"
+mkdir -p "$folder"
+for weight in Regular Bold; do
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --connect-timeout 15 --max-time 60 \
+    -o "$folder/NotoSansJP-$weight.otf" "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/SubsetOTF/JP/NotoSansJP-$weight.otf"
 done
-exit 1
+fc-cache -f "$folder"
+fc-list :lang=ja | grep -q NotoSansJP
