@@ -1,8 +1,9 @@
-// 操作。画面の左半分に触れるとそこが十字キーになり、右半分のドラッグで見回す。
+// 操作。指では、画面のいちばん下の帯（isPad）に触れるとそこが十字キーになり、ほかの所をなぞると見回す。
+// 街が指で隠れないよう、歩く指は下の帯だけに置いてもらう。
 // キーボードは矢印か WASD で歩き、Shift で走る。マウスはドラッグで見回し、ホイールで近づく・離れる
-const REACH = 56; // px。指をこれだけ動かすと、いちばん速く走る
+const REACH = 40; // px。指をこれだけ動かすと、いちばん速く走る
 
-export function createInput(stage, stick) {
+export function createInput(stage, stick, { isPad, onTouch }) {
   const keys = new Set();
   const move = { x: 0, y: 0 }; // 右・前が正。長さは 0〜1
   const look = { x: 0, y: 0, zoom: 0 }; // 前に読んでから動いた量（px）
@@ -18,7 +19,8 @@ export function createInput(stage, stick) {
     const box = stage.getBoundingClientRect();
     const x = event.clientX - box.left, y = event.clientY - box.top;
     const walking = [...held.values()].some(({ kind }) => kind === 'move');
-    const kind = event.pointerType !== 'mouse' && !walking && x < box.width * 0.5 ? 'move' : 'look';
+    if (event.pointerType === 'touch') onTouch();
+    const kind = event.pointerType !== 'mouse' && !walking && isPad(event.clientX, event.clientY) ? 'move' : 'look';
     held.set(event.pointerId, { kind, x: event.clientX, y: event.clientY });
     try { stage.setPointerCapture(event.pointerId); } catch { /* もう離れている */ }
     if (kind === 'move') {

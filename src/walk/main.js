@@ -163,6 +163,15 @@ function refreshRoute() {
   path = null;
   route.setGoals(goals, waterIndex);
 }
+// 行き先や見方を選んだら、道すじの進む方（上から見るときは行き先の方）へ、視点を回す
+const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
+let isTurnWanted = false, turnTo = null;
+function faceRoute() {
+  isTurnWanted = true;
+  turnTo = null;
+  routeAt = null;
+}
+const yawTo = (x, z) => Math.atan2(-(x - at.x), -(z - at.z));
 
 let hour = 10;
 let dayKind = 'weekday';
@@ -237,6 +246,10 @@ function updateRoute() {
   if (waterIndex < 0) panel.setRoutes(null);
   else if (paths.near && paths.shallow) panel.setRoutes(paths, routeMode); // 作っている間は、前の値を出しておく
   route.draw(path, { size: view.bird ? 7 : 1.3, spacing: view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
+  if (isTurnWanted && path && (waterIndex < 0 || paths[routeMode])) {
+    isTurnWanted = false;
+    turnTo = view.bird ? yawTo(path.goal.x, path.goal.z) : yawTo(...path.ahead);
+  }
 }
 
 function arrive(spot) {
@@ -294,20 +307,76 @@ function setHour(next, kind) {
 }
 
 panel.connect({
-  setWater, setGoal, setHour,
-  setRouteMode(mode) { routeMode = mode; routeAt = null; },
-  setBird(bird) { view.bird = bird; },
+  setHour, setAuto,
+  setWater(index) { setAuto(false); setWater(index); faceRoute(); },
+  setGoal(kind) { setAuto(false); setGoal(kind); faceRoute(); },
+  setRouteMode(mode) { routeMode = mode; faceRoute(); },
+  setBird(bird) { view.bird = bird; centerView(); faceRoute(); },
   isReady: () => ready,
 });
-const input = createInput(stage, $('stick'));
+const input = createInput(stage, $('stick'), { isPad: panel.isPad, onTouch: panel.setTouch });
+setAuto(false);
 setWater(-1);
 setHour(hour, dayKind);
 
 // ---- 毎コマ
+// 矢印の道を自動で歩く。指を離したまま、街を見て回れる
+let isAuto = false, stuckFor = 0;
+function setAuto(on) {
+  isAuto = on;
+  stuckFor = 0;
+  panel.setAuto(on);
+}
+const AUTO_PACE = 0.5; // いちばん速く走るときに対する速さ
+const LEAD = 1.5; // m。道すじの、これだけ先へ向かって進む
+// 道すじの、いまの所から lead m 先の点
+function pointAhead(points, lead) {
+  let best = { off: Infinity };
+  for (let i = 1; i < points.length; i++) {
+    const [px, pz] = points[i - 1], dx = points[i][0] - px, dz = points[i][1] - pz;
+    const t = MathUtils.clamp(((at.x - px) * dx + (at.z - pz) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    const off = Math.hypot(at.x - px - dx * t, at.z - pz - dz * t);
+    if (off < best.off) best = { off, i, x: px + dx * t, z: pz + dz * t };
+  }
+  let { i, x, z } = best;
+  for (; i < points.length; i++) {
+    const [qx, qz] = points[i], length = Math.hypot(qx - x, qz - z);
+    if (length >= lead) return [x + (qx - x) * lead / length, z + (qz - z) * lead / length];
+    lead -= length;
+    [x, z] = points[i];
+  }
+  return [x, z];
+}
+function moveAlong(seconds) {
+  if (!path || panel.isOpen()) return 0;
+  const total = SPEED * AUTO_PACE * (depthNow(at.x, at.z) > 0.3 ? 0.55 : 1) * (view.bird ? 3 : 1) * seconds;
+  const steps = Math.ceil(total / 0.4), step = total / steps;
+  let moved = 0, direction = heading;
+  for (let i = 0; i < steps; i++) {
+    const [x, z] = pointAhead(path.points, LEAD), length = Math.hypot(x - at.x, z - at.z);
+    if (length < 0.2) break;
+    const dx = (x - at.x) * Math.min(1, step / length), dz = (z - at.z) * Math.min(1, step / length);
+    direction = yawTo(x, z);
+    // 道すじは歩ける所だけを通るので、壁ぎわで体の幅が当たるときも、足もとが歩ければ進む
+    const next = [[dx, dz], [dx, 0], [0, dz]].find(([mx, mz]) => canStand(at.x + mx, at.z + mz)) ?? (town.canStep(at, at.x + dx, at.z + dz) ? [dx, dz] : null);
+    if (!next) break;
+    at.x += next[0];
+    at.z += next[1];
+    moved += Math.hypot(...next);
+  }
+  stuckFor = moved < total * 0.2 ? stuckFor + seconds : 0;
+  if (stuckFor > 2) setAuto(false);
+  walked += moved;
+  heading += wrap(direction - heading) * Math.min(1, seconds * 8);
+  if (!view.bird && performance.now() - lookTime > AUTO_LOOK) view.yaw += wrap(heading - view.yaw) * Math.min(1, seconds * 1.5);
+  return moved / seconds;
+}
+const AUTO_LOOK = 5000; // ms。自動で歩く間は、見回したあと、これだけ待ってから前へ向き直る
 function move(seconds) {
   const { x, y } = panel.isOpen() ? { x: 0, y: 0 } : input.move();
   const strength = Math.min(1, Math.hypot(x, y));
-  if (strength < 0.08) return 0;
+  if (strength < 0.08) return isAuto ? moveAlong(seconds) : 0;
+  if (isAuto) setAuto(false);
   const depth = depthNow(at.x, at.z);
   const speed = SPEED * strength * (depth > 0.3 ? 0.55 : 1) * (view.bird ? 3 : 1);
   const direction = view.yaw + Math.atan2(-x, y);
@@ -339,13 +408,19 @@ let reach = view.distance;
 let height = at.y;
 function placeCamera(seconds, now) {
   const { x, y, zoom } = input.takeLook();
-  if (x || y) lookTime = now;
+  if (x || y) { lookTime = now; turnTo = null; }
   view.yaw -= x * 0.0055;
+  if (turnTo !== null) {
+    const rate = isCalm.matches ? 1 : Math.min(1, seconds * 5);
+    view.yaw += wrap(turnTo - view.yaw) * rate;
+    if (!isAuto) heading += wrap(turnTo - heading) * rate;
+    if (Math.abs(wrap(turnTo - view.yaw)) < 0.01) turnTo = null;
+  }
   view.pitch = MathUtils.clamp(view.pitch + y * 0.004, -0.12, 1.2);
   view.distance = MathUtils.clamp(view.distance * Math.exp(zoom * 0.001), 4, 26);
   height += (at.y + (depthNow(at.x, at.z) > 1 ? depthNow(at.x, at.z) - 0.75 : 0) - height) * Math.min(1, seconds * 8);
   focus.set(at.x, height + HERO_HEIGHT * (view.bird ? 1 : 1.15), at.z);
-  const pitch = view.bird ? 0.95 : view.pitch;
+  const pitch = view.bird ? 1.1 : view.pitch;
   const back = view.bird ? 260 : view.distance;
   const dx = Math.sin(view.yaw) * Math.cos(pitch), dz = Math.cos(view.yaw) * Math.cos(pitch);
   // 後ろに建物があるときは、その手前まで寄る
@@ -416,9 +491,26 @@ function updateHud(now) {
     distance: meters,
     minutes: meters / REAL_WALK,
     deepest: waterIndex >= 0 ? path?.deepest : undefined,
-    angle: wrap(view.yaw - Math.atan2(-(ax - at.x), -(az - at.z))),
+    angle: wrap(view.yaw - yawTo(ax, az)),
   }, goalKind);
   panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : '');
+}
+
+// 上から見ているあいだ、行き先の名前と道のりを、旗の所か、旗のある側の画面の端に出す
+const point = new Vector3();
+function onScreen(x, y, z) {
+  point.set(x, y, z).project(camera);
+  return point.z < 1 ? { x: (point.x + 1) / 2 * stage.clientWidth, y: (1 - point.y) / 2 * stage.clientHeight } : null;
+}
+function updateTag() {
+  const hereAt = view.bird ? onScreen(at.x, at.y + HERO_HEIGHT * 4.5, at.z) : null; // 上から見るときは 9 倍の大きさなので、その真ん中
+  panel.setHere(hereAt);
+  if (!view.bird || !path || panel.isOpen()) { panel.setTag(null); return; }
+  const { goal, meters } = path;
+  panel.setTag({
+    name: goal.name, meters, kind: goal.kind, angle: wrap(view.yaw - yawTo(goal.x, goal.z)),
+    seen: onScreen(goal.x, town.heightAt(goal.x, goal.z), goal.z), hero: onScreen(at.x, at.y, at.z),
+  });
 }
 
 const measure = params.has('measure') ? createMeasure($('measure')) : null;
@@ -444,9 +536,13 @@ renderer.setAnimationLoop((now) => {
   cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1, blocksView);
   spots.forEach(({ flag }) => flag.spin(now / 1000));
   if (ready && !panel.isOpen()) {
-    const near = spots.filter((spot) => spot.flag.group.visible && Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE)
+    // 自動で歩く間は、通りすがりの旗では止まらない
+    const near = spots.filter((spot) => spot.flag.group.visible && (!isAuto || spot.kind === goalKind) && Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE)
       .sort((a, b) => (b.kind === goalKind) - (a.kind === goalKind))[0];
-    if (near && near !== inside) arrive(near);
+    if (near && near !== inside) {
+      if (near.kind === goalKind && isOpen(near)) setAuto(false);
+      arrive(near);
+    }
     inside = near ?? null;
   }
   placeCamera(seconds, now);
@@ -454,6 +550,7 @@ renderer.setAnimationLoop((now) => {
   tilesets.forEach((tiles) => tiles.update());
   updateShadows(now);
   updateHud(now);
+  updateTag();
   fitResolution(now, speed > 0);
   renderer.render(scene, camera);
   measure?.(now, { loading: isLoading(), flying: speed > 0, memoryBytes: tilesets[0].lruCache.resourceTracker?.getTotalBytes?.() ?? 0 });
@@ -462,12 +559,12 @@ renderer.setAnimationLoop((now) => {
 // 主人公が、下の枠に隠れない所の真ん中に来るように、写す範囲をずらす
 function centerView() {
   const width = Math.max(1, stage.clientWidth), tall = Math.max(1, stage.clientHeight);
-  const { x, y } = panel.freeCenter();
+  const { x, y } = panel.freeCenter(view.bird);
   camera.aspect = width / tall;
   camera.setViewOffset(width, tall, width / 2 - x, tall / 2 - y, width, tall);
 }
 centerView();
-new ResizeObserver(centerView).observe($('bottom'));
+new ResizeObserver(centerView).observe($('dock'));
 new ResizeObserver(() => {
   const width = Math.max(1, stage.clientWidth), tall = Math.max(1, stage.clientHeight);
   centerView();
@@ -486,7 +583,10 @@ if (params.has('capture')) {
       Object.assign(view, { yaw, pitch, distance });
       heading = yaw;
       lookTime = performance.now();
+      isTurnWanted = false;
+      turnTo = null;
     },
+    onScreen: (x, z) => onScreen(x, town.heightAt(x, z) + depthNow(x, z), z),
     isBuilding: town.isBuilding,
     routes: () => paths.near && paths.shallow && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, goal }]) => [mode, { meters, deepest, deep, goal: goal.name }])),
     route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, deepest: path.deepest, arrows: route.mesh.count },

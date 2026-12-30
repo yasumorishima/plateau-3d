@@ -21,8 +21,8 @@
 
   #stage { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   canvas { position: absolute; inset: 0; display: block; }
-  #stick { position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border: 3px solid #ffffffd9; border-radius: 50%; background: #26324a33; pointer-events: none; }
-  #stick i { position: absolute; left: 32px; top: 32px; width: 46px; height: 46px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px #0004; }
+  #stick { position: absolute; width: 84px; height: 84px; margin: -42px 0 0 -42px; border: 3px solid #ffffffd9; border-radius: 50%; background: #26324a33; pointer-events: none; }
+  #stick i { position: absolute; left: 21px; top: 21px; width: 36px; height: 36px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px #0004; }
 
   .box { border: 2px solid var(--line); border-radius: 16px; background: var(--paper); }
   #hud { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 10px; gap: 10px; pointer-events: none; }
@@ -33,21 +33,46 @@
   #head a, #head button { display: flex; align-items: center; min-height: 44px; padding: 4px 12px; border: 2px solid var(--line); border-radius: 14px; background: var(--paper); font-weight: 700; text-decoration: none; }
   #head #bird[aria-pressed=true] { background: var(--yellow); }
   #bird { margin-left: auto; }
-  #goal { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; max-width: min(420px, 100%); }
+  #goal { max-width: min(420px, 100%); overflow: hidden; }
+  #goal-row { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; }
+  #goal-note { padding: 4px 12px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; }
   #goal-arrow { flex: none; width: 38px; height: 38px; }
   #goal-name { font-weight: 700; line-height: 1.3; }
   #goal-far { font-size: 13px; color: var(--sub); }
-  #depth { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; }
-  #figure { position: relative; flex: none; width: 34px; height: 62px; }
+  #depth { display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 14px; border-top: 1px solid #c9ccd4; }
+  #depth > div:nth-child(2) { flex: 1; }
+  #figure { position: relative; flex: none; width: 24px; height: 42px; }
   #figure svg { position: absolute; inset: 0; }
   #figure div { position: absolute; left: -4px; right: -4px; bottom: 0; background: #2f9bdcb3; border-top: 2px solid var(--blue); transition: height .25s; }
   #depth small { display: block; font-size: 12px; color: var(--sub); line-height: 1.35; }
-  #depth b { font-size: 24px; line-height: 1.2; }
+  #depth b { font-size: 21px; line-height: 1.2; }
+  #depth-words { font-size: 13px; }
+  /* 上から見たときの、行き先の名前と道のり */
+  #goal-tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 20px); padding: 5px 14px; border: 2px solid var(--line); border-radius: 999px; background: #28b487; color: #0d2a20; font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #here { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 2px var(--line); }
+  #goal-tag[data-kind=stamp] { background: #ff9db3; }
+  #goal-tag[data-kind=supply] { background: #8cc6f5; }
+  #goal-tag svg { flex: none; }
+  #goal-tag b { overflow: hidden; text-overflow: ellipsis; }
   #notice { align-self: center; padding: 6px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 700; font-size: 14px; }
   #notice:empty { display: none; }
   #measure { padding: 2px 8px; border-radius: 6px; background: #26324acc; color: #fff; font-size: 12px; }
 
-  #bottom { padding: 8px 10px; display: grid; gap: 6px; width: 100%; max-width: 760px; margin: 0 auto; }
+  #dock { display: grid; gap: 6px; width: 100%; max-width: 760px; margin: 0 auto; }
+  #bottom { padding: 8px 10px; display: grid; gap: 6px; }
+  #credit { padding: 3px 10px; border-radius: 10px; background: #fffdf6eb; }
+  #drive { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+  #drive button { padding: 4px 12px; font-size: 14px; line-height: 1.3; }
+  #auto { margin-left: auto; }
+  #menu, #pad { display: none; }
+  .touch #menu { display: block; }
+  /* 指で歩く間は、選ぶ枠をしまって、いちばん下を親指の場所にする */
+  .walking #bottom { display: none; }
+  .walking #drive { height: 104px; }
+  .walking #auto { margin-left: 0; }
+  .walking #drive button { width: 104px; min-height: 56px; padding: 4px 6px; }
+  .walking #pad { display: grid; place-items: center; align-self: center; width: 84px; height: 84px; border: 3px dashed #ffffffd9; border-radius: 50%; background: #26324a40; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center; text-shadow: 0 0 4px #000; }
+  .walking #stage:has(#stick:not([hidden])) ~ #hud #pad { visibility: hidden; }
   .row { display: flex; align-items: center; gap: 8px; }
   #tabs { display: flex; gap: 4px; }
   #tabs button { flex: 1; min-height: 40px; padding: 2px 6px; border-color: transparent; background: none; color: var(--sub); font-size: 14px; }
@@ -79,6 +104,13 @@
   #routes-buttons button { display: grid; justify-items: center; line-height: 1.35; }
   #routes-buttons small { font-size: 11px; font-weight: 500; }
   #routes-note { margin-top: 4px; }
+  .key { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fff0b8; }
+  .key b { display: block; }
+  .key span { font-size: 14px; }
+  #card details { border-top: 1px solid #c9ccd4; }
+  #card details + details { margin-top: -10px; }
+  #card summary { padding: 11px 0; font-weight: 700; cursor: pointer; }
+  #card details p { margin-bottom: 12px; font-size: 14px; }
   .seal.blue { border-color: #2f8fe0; color: #1c62a3; }
   .seal.green { border-color: var(--green); color: #16785a; }
   h2 { font-size: 22px; line-height: 1.35; }
@@ -99,8 +131,9 @@
   @media (orientation: landscape) and (max-height: 560px) {
     #hud { flex-direction: row; }
     #top { flex: 1; }
-    #bottom { width: 330px; margin: 0; align-self: flex-end; padding: 8px 10px; gap: 5px; max-height: 100%; overflow: auto; pointer-events: auto; }
-    #figure { height: 44px; width: 24px; }
+    #dock { width: 330px; margin: 0; align-self: flex-end; gap: 5px; max-height: 100%; overflow: auto; }
+    body:not(.walking) #dock { pointer-events: auto; }
+    #bottom { gap: 5px; }
   }
 </style>
 </head>
@@ -114,22 +147,31 @@
       <button id="bird" type="button" aria-pressed="false">上から見る</button>
     </div>
     <div id="goal" class="box">
-      <svg id="goal-arrow" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="17" fill="#ffd23f" stroke="#26324a" stroke-width="2"/><path d="M19 7l8 18-8-4-8 4z" fill="#26324a"/></svg>
-      <div><div id="goal-name"></div><div id="goal-far"></div></div>
-    </div>
-    <div id="depth" class="box" hidden>
-      <div id="figure"><svg viewBox="0 0 34 62" aria-hidden="true"><circle cx="17" cy="8" r="7" fill="#26324a"/><path d="M8 18h18l3 20h-5l-1 23h-5V42h-2v19h-5l-1-23H5z" fill="#26324a"/></svg><div id="depth-level"></div></div>
-      <div><small>ここの水の想定（いちばん深いとき）</small><b id="depth-value"></b> <span id="depth-words"></span></div>
+      <div id="goal-row">
+        <svg id="goal-arrow" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="19" r="17" fill="#ffd23f" stroke="#26324a" stroke-width="2"/><path d="M19 7l8 18-8-4-8 4z" fill="#26324a"/></svg>
+        <div><div id="goal-name"></div><div id="goal-far"></div></div>
+      </div>
+      <div id="depth" hidden>
+        <div id="figure"><svg viewBox="0 0 34 62" aria-hidden="true"><circle cx="17" cy="8" r="7" fill="#26324a"/><path d="M8 18h18l3 20h-5l-1 23h-5V42h-2v19h-5l-1-23H5z" fill="#26324a"/></svg><div id="depth-level"></div></div>
+        <div><small>ここの想定（最大）</small><b id="depth-value"></b> <span id="depth-words"></span></div>
+        <div id="way"><small>途中の最大</small><b id="way-value"></b></div>
+      </div>
+      <p id="goal-note" hidden>歩く道の目安。市の避難経路ではありません</p>
     </div>
     <div id="measure" hidden></div>
     <div id="notice" role="status"></div>
   </div>
+  <div id="here" hidden></div>
+  <div id="goal-tag" hidden><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1l6 11H1z" fill="#0d2a20"/></svg><b></b><span></span></div>
+  <div id="dock">
+  <div id="drive"><button id="menu" type="button" aria-controls="bottom"></button><div id="pad" aria-hidden="true">ここで<br>歩く</div><button id="auto" type="button" aria-pressed="false"></button></div>
   <div id="bottom" class="box">
     <div id="tabs" role="tablist"><button type="button" role="tab" id="tab-goal" aria-controls="page-goal">行き先</button><button type="button" role="tab" id="tab-water" aria-controls="page-water">水の想定</button><button type="button" role="tab" id="tab-hour" aria-controls="page-hour">時刻と車</button></div>
     <div id="page-goal" role="tabpanel" aria-labelledby="tab-goal" class="choices"><button id="goal-stamp" type="button">スタンプ <span id="stamp-count"></span></button><button id="goal-shelter" type="button">避難場所</button><button id="goal-supply" type="button">給水所</button></div>
     <div id="page-water" role="tabpanel" aria-labelledby="tab-water" hidden><div id="waters" class="choices"></div><div id="routes" hidden><div id="routes-buttons" class="choices" role="group" aria-label="道の選び方"></div><p id="routes-note" class="note"></p></div></div>
     <div id="page-hour" role="tabpanel" aria-labelledby="tab-hour" hidden><div class="row"><label for="hour" id="hour-label"></label><input id="hour" type="range" min="0" max="23" step="1"><div class="day" role="group" aria-label="曜日"><button id="weekday" type="button">平日</button><button id="weekend" type="button">土日祝</button></div></div><p id="traffic"></p></div>
-    <p id="credit"></p>
+  </div>
+  <p id="credit"></p>
   </div>
 </div>
 <div id="intro">
@@ -141,7 +183,7 @@
       <li>🏫 避難場所と、津波から逃げ込める建物まで、歩いて何分かを知る</li>
       <li>🚰 断水のときに水をもらえる場所を見つける</li>
     </ul>
-    <p class="note">スマホ：画面の左半分で歩く、右半分で見回す。パソコン：矢印か WASD で歩く（Shift で走る）、ドラッグで見回す。</p>
+    <p class="note">スマホ：いちばん下の丸で歩く、街をなぞって見回す。パソコン：矢印か WASD で歩く（Shift で走る）、ドラッグで見回す。「自動で歩く」を押すと、手を離したまま矢印の道を進みます。</p>
     <button id="start" type="button" disabled>街を組み立てています</button>
   </div>
 </div>
