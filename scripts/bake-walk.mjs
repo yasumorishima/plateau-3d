@@ -246,6 +246,56 @@ for (let i = 0; i < cells; i++) {
 }
 console.log(`細かい道路 ${painted} マス、標高との差は平均 ${(gap / painted).toFixed(2)} m`, Object.fromEntries(functions));
 
+// ---- 高速道路：人は入れない。中心線のまわりと、そこから続く、まわりの道より低い掘割。高架の下とトンネルの上は、ふつうに歩ける
+{
+  const DEEP = 1; // m。まわりの道の高さ（中央値）より、これだけ低ければ掘割とみなす
+  const AROUND = 60; // m。まわりの道の高さを見る広さ
+  const HALF = { '3m未満': 1.5, '3m-5.5m未満': 2.75, '5.5m-13m未満': 5, '13m-19.5m未満': 8, '19.5m以上': 10 }; // m。道幅の区分ごとの、中心線からの幅
+  const isPaved = (cell) => kind[cell] === KIND.street || kind[cell] === KIND.road;
+  const levels = new Map(); // AROUND m ごとの、まわりの道の高さ
+  const levelAt = (column, row) => {
+    const key = `${Math.floor(column / AROUND)}/${Math.floor(row / AROUND)}`;
+    if (!levels.has(key)) {
+      const c = (Math.floor(column / AROUND) + 0.5) * AROUND, r = (Math.floor(row / AROUND) + 0.5) * AROUND, found = [];
+      for (let j = Math.max(0, Math.round(r - AROUND * 1.5)); j < Math.min(height, r + AROUND * 1.5); j += 3) {
+        for (let i = Math.max(0, Math.round(c - AROUND * 1.5)); i < Math.min(width, c + AROUND * 1.5); i += 3) if (isPaved(j * width + i)) found.push(ground[j * width + i]);
+      }
+      levels.set(key, found.sort((a, b) => a - b)[found.length >> 1] ?? -Infinity);
+    }
+    return levels.get(key);
+  };
+  const queue = [], mark = new Uint8Array(cells);
+  const add = (cell) => { if (!mark[cell]) { mark[cell] = 1; queue.push(cell); } };
+  await Promise.all(tilesAt(16).map(async ([x, y]) => {
+    const file = await get(`${GSI}/experimental_rdcl/16/${x}/${y}.geojson`, true);
+    for (const { geometry, properties } of file ? JSON.parse(Buffer.from(file).toString()).features : []) {
+      if (geometry.type !== 'LineString' || properties.motorway !== 1 && properties.rdCtg !== '高速自動車国道等' || properties.state !== '通常部') continue;
+      const half = HALF[properties.rnkWidth] ?? 5, points = geometry.coordinates.map(([lon, lat]) => frame.toLocal(lon, lat, 0));
+      for (let k = 1; k < points.length; k++) {
+        const a = points[k - 1], b = points[k], long = Math.hypot(b.x - a.x, b.z - a.z);
+        for (let d = 0; d <= long; d += 0.5) {
+          const px = a.x + (b.x - a.x) * d / (long || 1) - left, pz = a.z + (b.z - a.z) * d / (long || 1) - top;
+          for (let j = Math.max(0, Math.floor(pz - half)); j <= Math.min(height - 1, pz + half); j++) {
+            for (let i = Math.max(0, Math.floor(px - half)); i <= Math.min(width - 1, px + half); i++) {
+              if (Math.hypot(i + 0.5 - px, j + 0.5 - pz) <= half && isPaved(j * width + i)) add(j * width + i);
+            }
+          }
+        }
+      }
+    }
+  }));
+  const lines = queue.length;
+  for (let k = 0; k < queue.length; k++) {
+    const cell = queue[k], column = cell % width;
+    for (const next of [column && cell - 1, column < width - 1 && cell + 1, cell - width, cell + width]) {
+      if (next === false || next < 0 || next >= cells || mark[next] || !isPaved(next)) continue;
+      if (ground[next] < levelAt(next % width, Math.floor(next / width)) - DEEP) add(next);
+    }
+  }
+  for (const cell of queue) kind[cell] = KIND.motorway;
+  console.log(`高速道路 ${queue.length} マス（中心線のまわり ${lines}）`);
+}
+
 // ---- 建物：人の高さにかかっている所は通れない（高い所だけにある屋根や渡り廊下の下は通れる）
 const CLEAR = 2.2; // m
 const lowest = new Float32Array(cells).fill(Infinity), highest = new Float32Array(cells).fill(-Infinity);
@@ -283,7 +333,7 @@ const reached = new Uint8Array(cells);
     const cell = queue[k], column = cell % width;
     for (const next of [column && cell - 1, column < width - 1 && cell + 1, cell - width, cell + width]) {
       if (next === false || next < 0 || next >= cells || reached[next]) continue;
-      if (kind[next] & BLOCKED || kind[next] === KIND.water || Math.abs(ground[next] - ground[cell]) > STEP) continue;
+      if (kind[next] & BLOCKED || kind[next] === KIND.water || kind[next] === KIND.motorway || Math.abs(ground[next] - ground[cell]) > STEP) continue;
       reached[next] = 1;
       queue.push(next);
     }
@@ -558,7 +608,7 @@ const WIDEST = Math.max(...WIDTHS.map(({ below }) => below ?? 0).filter(Number.i
 const disk = [];
 for (let b = -Math.ceil(WIDEST); b <= WIDEST; b++) for (let a = -Math.ceil(WIDEST); a <= WIDEST; a++) if (Math.hypot(a, b) <= WIDEST) disk.push([a, b, Math.hypot(a, b)]);
 disk.sort((a, b) => a[2] - b[2]);
-const PAVED = [KIND.street, KIND.road, KIND.sidewalk, KIND.planting];
+const PAVED = [KIND.street, KIND.road, KIND.sidewalk, KIND.planting, KIND.motorway];
 const wide = new Float32Array(cells);
 for (let i = 0; i < cells; i++) {
   if (!PAVED.includes(kind[i])) continue;

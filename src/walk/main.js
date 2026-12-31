@@ -735,6 +735,7 @@ if (params.has('capture')) {
     reachTo: reachArea.metersTo,
     reachLimits: REACH_LIMITS,
     isNearWall: town.isNearWall,
+    kindAt: (x, z) => town.kinds[town.cellAt(x, z)],
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),
   };
 }
