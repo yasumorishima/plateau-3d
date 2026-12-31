@@ -29,6 +29,7 @@
 | `map.json` の `hospitals`：災害時救急病院 | 横浜市の「災害時救急病院一覧」（PDF、2026-02-01 時点）から、名前だけを手で写した（`scene.json` の `hospital`）。位置は、住所を地理院の住所検索で調べ、地理院地図の建物の名前と合うことを確かめた。範囲に 2 か所 |
 | `map.json` の `supplies`：給水所 | 横浜市水道局の「災害時給水所」の CSV（CC BY 4.0） |
 | `model.bin`：横浜スタジアムの外側の形と歩ける床 | `3d-prints` の模型（STL）を `scripts/bake-model.mjs` で加工。もとは PLATEAU と © OpenStreetMap contributors（ODbL）。このファイルも ODbL |
+| `tilesets.bin`：建物・道・信号などのタイルの一覧 | PLATEAU の配信 URL にある `tileset.json` 4 つを、中身を変えずに縮めたもの（3.44 → 0.31 MB、`scripts/bake-tilesets.mjs`）。形や写真は入っていない |
 | `tsunami-buildings.json`：津波避難施設（手で作った表） | 横浜市の「津波避難施設一覧」（PDF、2026-11-16 現在）。位置の決め方は下 |
 
 - **街の人の目線の写真（車から撮ったものなど）があるのは、みなと大通りと尾上町付近の約 120 棟だけ**。ほかの建物の写真は空から撮ったもので、歩く高さではぼける。

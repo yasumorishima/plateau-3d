@@ -61,7 +61,16 @@
     "page": "https://github.com/yasumorishima/3d-prints/tree/main/works/2026-12-yokohama-stadium",
     "file": "https://raw.githubusercontent.com/yasumorishima/3d-prints/334aeeedd26c362bb56fc3bfa7c5a7f4cda0d171/works/2026-12-yokohama-stadium/stl/yokohama_stadium_2026.stl",
     "building": "bldg_3f8ab431-23f6-40f4-9ddb-0d47443b6737",
-    "scale": 1.672, "turn": 302.3125, "at": [185.75, -2.01, 320.94]
+    "scale": 1.672, "turn": 302.3125, "at": [185.75, -2.01, 320.94],
+    "stairs": [
+      { "from": [321.47, 298.4], "to": [313.41, 309.68], "wide": 3.0, "low": 1.33, "high": 7.54 },
+      { "from": [225.35, 451.92], "to": [231.75, 442.1], "wide": 2.97, "low": 1.33, "high": 8.54 },
+      { "from": [217.86, 453.75], "to": [207.43, 448.83], "wide": 2.77, "low": 1.33, "high": 8.54 },
+      { "from": [68.64, 350.13], "to": [81.65, 348.64], "wide": 6.03, "low": 1.33, "high": 8.84 },
+      { "from": [212.79, 229.88], "to": [200.22, 235.05], "wide": 5.58, "low": 1.34, "high": 9.13 },
+      { "from": [237.33, 238.31], "to": [232.05, 247.65], "wide": 4.0, "low": 1.34, "high": 9.13 },
+      { "from": [72.65, 301.9], "to": [80.85, 289.23], "wide": 3.7, "low": 1.34, "high": 9.13 }
+    ]
   },
   "stamps": [
     { "name": "日本大通り", "at": [139.6425, 35.4468] },

@@ -24,9 +24,10 @@ try {
   page.setDefaultTimeout(60_000);
   const errors = [];
   let bytes = 0;
+  const sizes = []; // 数え終わっていない通信。数える前に待たないと、終わりぎわの分が抜ける
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(`${message.text().slice(0, 200)} ${message.location().url}`); });
-  context.on('requestfinished', async (request) => { try { bytes += (await request.sizes()).responseBodySize; } catch { /* 閉じた後 */ } });
+  context.on('requestfinished', (request) => { sizes.push(request.sizes().then(({ responseBodySize }) => { bytes += responseBodySize; }, () => { /* 閉じた後 */ })); });
   await page.addInitScript(() => {
     globalThis.readbacks = 0;
     for (const { prototype } of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
@@ -50,7 +51,9 @@ try {
   link.searchParams.set('capture', '');
   await page.goto(link.href);
   await page.waitForFunction(() => !document.getElementById('start').disabled);
-  const seconds = (Date.now() - opened) / 1000, megabytes = bytes / 1e6;
+  const seconds = (Date.now() - opened) / 1000;
+  await Promise.all(sizes);
+  const megabytes = bytes / 1e6;
   check('歩き出せるまでの時間', seconds <= LIMITS.seconds, `${seconds.toFixed(1)} 秒（上限 ${LIMITS.seconds}）`);
   check('歩き出せるまでの通信量', megabytes <= LIMITS.megabytes, `${megabytes.toFixed(1)} MB（上限 ${LIMITS.megabytes}）`);
   check('始める前に「あくまで参考」が出る', (await page.locator('#intro-reference').innerText()).includes('避難の判断には使わず'));
@@ -164,6 +167,16 @@ try {
     return { decks: spots.map(([x, z]) => capture.isOnDeck(x, z)), heights };
   });
   check('球場のスロープを上ると、2 階の通路に着く', climbed.decks.slice(1).every(Boolean) && climbed.heights[0] < 2.5 && climbed.heights.at(-1) > 7.5 && climbed.heights.every((y, i, all) => !i || y >= all[i - 1] - 0.1), climbed.heights.map((y) => y.toFixed(1)).join(' → '));
+
+  // 球場の階段：どれも、下から上の端まで 1 歩ずつ上れる。階段の外の段差は、いままでどおり越えない
+  const stairs = await page.evaluate(() => (globalThis.capture.stairs ?? []).map(({ from, to, high }) => {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]), steps = Math.ceil((length + 3) / 0.25);
+    const at = (k) => { const far = -1.5 + k * 0.25; return { x: from[0] + (to[0] - from[0]) * far / length, z: from[1] + (to[1] - from[1]) * far / length }; };
+    let stuck = null;
+    for (let k = 1; k <= steps && stuck === null; k++) if (!globalThis.capture.canStep(at(k - 1), at(k).x, at(k).z)) stuck = k * 0.25 - 1.5;
+    return { stuck, top: globalThis.capture.heightAt(at(steps).x, at(steps).z), high };
+  }));
+  check('球場の階段を、下から上まで上れる', stairs.length === 7 && stairs.every(({ stuck, top, high }) => stuck === null && Math.abs(top - high) < 1.2), stairs.map(({ stuck, top }) => (stuck === null ? `${top.toFixed(1)} m` : `${stuck} m で止まる`)).join('、'));
 
   // 川の橋：歩いて渡れる。津波のときは、無理なく避けられるなら渡らない（橋を避けないと、ここからは大岡川を渡る）
   const bridges = await page.evaluate(() => [[-539, -160], [-526, -192], [-475, -245], [-439, -309], [-425, -386]].filter(([x, z]) => globalThis.capture.isOverWater(x, z) && [2, 3, 4].includes(globalThis.capture.kindAt(x, z))).length);

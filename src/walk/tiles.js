@@ -11,6 +11,13 @@ import { addWindows } from '../windows.js';
 import { cutBuilding } from './model.js';
 import { passPlace, SURFACE_GLSL } from './surface.js';
 
+// 縮めてまとめたタイルの一覧（scripts/bake-tilesets.mjs）。{ 配信 URL: 中身 } を返す
+export async function loadTilesets(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  return new Response(res.body.pipeThrough(new DecompressionStream('deflate'))).json();
+}
+
 const ROAD_LOOK = { 歩道部: 1, 歩道部の段差: 2, 島: 2, 植栽: 3 }; // surface.js の質感。書いていないものは 0（アスファルト）
 
 const dracoLoader = new DRACOLoader();
@@ -124,7 +131,7 @@ function markRoad(model) {
   });
 }
 
-export function createTiles({ walk, catalog, frame, camera, renderer, quality, uniforms, nightUniforms, model, onChange, onError }) {
+export function createTiles({ walk, catalog, frame, camera, renderer, quality, uniforms, nightUniforms, model, tilesets, onChange, onError }) {
   const roadMaterial = createRoadMaterial(uniforms);
   const plainBox = { value: new Vector4(...(model?.box ?? [0, 0, 0, 0])) };
 
@@ -133,6 +140,8 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
     const dataset = catalog.datasets.find((d) => d.id === id);
     if (!dataset) throw new Error(`データの一覧に ${id} がありません`);
     const tiles = new TilesRenderer(dataset.url);
+    // 一覧は、手元にあればそれを使う。無ければ null を返し、配信元から読む
+    tiles.registerPlugin({ name: 'TILESET_PLUGIN', fetchData: (url) => (tilesets[url] ? Promise.resolve(tilesets[url]) : null) });
     const shrink = new ShrinkTexturesPlugin(photos);
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false, plugins: [photoLoaderPlugin((radius) => shrink.limitOf(radius))] }));
     tiles.registerPlugin(shrink);

@@ -17,7 +17,7 @@ import { createInput } from './input.js';
 import { createPanel, depthWords } from './panel.js';
 import { createCars, createFlag, createLamps } from './things.js';
 import { createModelMesh, layFloors, loadModel, paveUnder } from './model.js';
-import { createTiles } from './tiles.js';
+import { createTiles, loadTilesets } from './tiles.js';
 import { createTrees } from './trees.js';
 import { loadTown } from './town.js';
 
@@ -27,6 +27,7 @@ const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import
 const traffics = import.meta.glob('../../areas/*/walks/*/traffic.json', { import: 'default' });
 const images = import.meta.glob('../../areas/*/walks/*/*.png', { eager: true, query: '?url', import: 'default' });
 const models = import.meta.glob('../../areas/*/walks/*/model.bin', { eager: true, query: '?url', import: 'default' }); // 模型から作った、建物の外側の形
+const lists = import.meta.glob('../../areas/*/walks/*/tilesets.bin', { eager: true, query: '?url', import: 'default' }); // 縮めたタイルの一覧
 const catalogs = import.meta.glob('../../areas/*/datasets_*.json', { import: 'default' });
 const DEFAULT_AREA = 'yokohama/kannai';
 
@@ -105,9 +106,11 @@ let failed = 0;
 let shadowsDirty = true;
 const cannotLoad = (error) => { panel.fail('街のデータを読み込めませんでした。通信を確かめて、開き直してください。'); throw error; };
 const model = models[`${folder}/model.bin`] && await loadModel(models[`${folder}/model.bin`]).catch(cannotLoad);
+const list = lists[`${folder}/tilesets.bin`];
 const tilesets = createTiles({
   walk,
   model,
+  tilesets: list ? await loadTilesets(list).catch(() => ({})) : {}, // 読めなければ、配信元の一覧を使う
   catalog: await catalogs[`../../areas/${city}/${walk.datasets_file}`](),
   frame,
   camera: loadCamera,
@@ -754,6 +757,9 @@ if (params.has('capture')) {
     reachLimits: REACH_LIMITS,
     isNearWall: town.isNearWall,
     kindAt: (x, z) => town.kinds[town.cellAt(x, z)],
+    stairs: walk.model?.stairs,
+    canStep: town.canStep,
+    heightAt: town.heightAt,
     isOnDeck: (x, z) => town.onDeck[town.cellAt(x, z)] > 0,
     isOverWater: (x, z) => town.overWater[town.cellAt(x, z)] > 0,
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),

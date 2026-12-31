@@ -2,7 +2,10 @@
 import { BLOCKED, KIND } from './kinds.js';
 import { isNarrow, WIDTHS } from './width.js';
 
-const STEP = 0.6; // m。town.js と同じ
+// 1 マスで上り下りできる段差 m。どちらも階段の外・片方が階段・両方が階段のとき（bake-walk.mjs の STEP は、はじめの値と合わせる）
+export const CLIMB = [0.6, 0.8, 1.1];
+export const STAIR = 2; // onDeck の値。階段の上
+export const climbOf = ({ onDeck }, from, to) => CLIMB[(onDeck[from] === STAIR) + (onDeck[to] === STAIR)];
 export const UNREACHED = 255;
 // 8 つの向き [列, 行]。0〜3 が縦横、4〜7 が斜め
 export const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
@@ -68,7 +71,7 @@ function weigh(town, burden, offRiver, closed = () => false) {
 }
 
 // starts（[マスの番号, 初めの重さ] の並び）から、重さの小さい順に広げる。begin(マス) は、そこから広げ始めるときに呼ぶ。reached(先のマス, 元のマス, 向き) が false を返した所へは広げない
-function spread({ width, height, heights }, { weights, heaviest }, starts, reached, begin) {
+function spread({ width, height, heights, onDeck }, { weights, heaviest }, starts, reached, begin) {
   const cost = new Uint32Array(width * height).fill(0xffffffff);
   const buckets = Array.from({ length: Math.ceil(heaviest * Math.SQRT2) + 2 }, () => []);
   const later = [...starts].sort((a, b) => b[1] - a[1]); // 後ろほど軽い
@@ -93,7 +96,7 @@ function spread({ width, height, heights }, { weights, heaviest }, starts, reach
         const c = column + dx, r = row + dz;
         if (c < 0 || r < 0 || c >= width || r >= height) continue;
         const other = r * width + c;
-        if (!weights[other] || Math.abs(heights[other] - heights[cell]) > STEP) continue;
+        if (!weights[other] || Math.abs(heights[other] - heights[cell]) > climbOf({ onDeck }, cell, other)) continue;
         if (way > 3 && (!weights[row * width + c] || !weights[r * width + column])) continue; // 角は斜めに通らない
         const total = now + Math.round((weights[cell] + weights[other]) / 2 * (way > 3 ? Math.SQRT2 : 1));
         if (total >= cost[other] || reached(other, cell, way) === false) continue;

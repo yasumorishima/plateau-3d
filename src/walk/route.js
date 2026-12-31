@@ -1,7 +1,7 @@
 // 行き先までの道すじ：表をたどって折れ線にし、地面に矢印を並べる
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
-import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf } from './field.js';
+import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf, climbOf } from './field.js';
 
 const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
@@ -55,7 +55,7 @@ export function createRoute(town, onChange) {
       const cell = Math.round(z + dz * i / steps) * width + Math.round(x + dx * i / steps);
       const weight = weightAt(cell, mode);
       sum += weight * stride;
-      if (!weight || sum > limit || Math.abs(heights[cell] - heights[before]) > 0.6) return false;
+      if (!weight || sum > limit || Math.abs(heights[cell] - heights[before]) > climbOf(town, before, cell)) return false;
       before = cell;
     }
     return true;
