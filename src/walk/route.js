@@ -10,12 +10,13 @@ const MOST = 700; // 矢印の数の上限
 const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 312 → 99 m になる（道のりは 592 → 744 m）
 const NARROW = 8; // 広い道で、狭い道を避ける強さ。13 m 未満の道を歩く長さが、平均 137 → 33 m になる（道のりは 592 → 662 m）
 const WALL = 3; // 離れて歩く道で、建物に近い所を避ける強さ。効き目は docs/how-it-works.md
+const SLOPE = 8; // 坂の少ない道で、続いた坂を避ける強さ。効き目は docs/how-it-works.md
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
 export function createRoute(town, onChange) {
-  const { left, top, width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, steps, carriage } = town;
+  const { left, top, width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, steps, slopes, carriage } = town;
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
-  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, steps, carriage } });
+  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, steps, slopes, carriage } });
   const reachWaiting = []; // 頼んだ順に答えが届く
   let fields = {}, asked = 0, burden = burdenOf(town), isOffRiver = false;
   worker.onmessage = ({ data }) => {
@@ -108,12 +109,12 @@ export function createRoute(town, onChange) {
       }
       return best < 0 ? null : [xOf(best), zOf(best)];
     },
-    // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道、{ wall: true } なら建物から離れて歩く道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
+    // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道、{ wall: true } なら建物から離れて歩く道、{ slope: true } なら坂の少ない道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
     // gates（askAround と同じ形）は、近い道だけで使う。範囲の外の水の深さや道の幅は分からないので、careful では選ばない
     // offRiver なら、川を渡る橋をなるべく避ける
     setGoals(spots, hazard, gates, offRiver = false) {
       fields = {};
-      const avoid = hazard && { ...hazard, strength: hazard.wall ? WALL : hazard.narrow ? NARROW : WET };
+      const avoid = hazard && { ...hazard, strength: hazard.slope ? SLOPE : hazard.wall ? WALL : hazard.narrow ? NARROW : WET };
       burden = burdenOf(town, avoid);
       isOffRiver = offRiver;
       mesh.count = 0;

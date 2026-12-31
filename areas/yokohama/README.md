@@ -33,6 +33,7 @@
 | `steps.json`：街の階段 | © OpenStreetMap contributors（ODbL）。地面の高さの階段 25 本（2026-12-31 時点、`scripts/bake-steps.mjs`）。このファイルも ODbL |
 | `toilets.json`：公園のトイレ | 位置は © OpenStreetMap contributors（`scripts/bake-toilets.mjs`、このファイルは ODbL）。市の「公衆トイレ一覧」に無い 3 か所。車いす対応は、横浜公園を[神奈川県観光協会のページ](https://kanagawa-kankou.or.jp/spot/326)、開港広場を[市のバリアフリー情報](https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html)で確かめた。大通り公園は OpenStreetMap の 2023-10-03 の記録だけ。象の鼻テラスのトイレは、開いている時間が建物しだいなので入れていない |
 | `curbs.json`：縁石の所 | 3D都市モデルの細かい道路（LOD3）の、歩道と車道の高さの差から作った（`scripts/bake-curbs.mjs`）。5 cm 以上の差がある 1 m のマス 5,656 個。細かい道路があるのは、範囲の道の広さの 19% だけ |
+| `slopes.json`：続いた坂の所 | `ground.png`（地理院の標高と 3D都市モデルの道路）から作った、20 m で 1 m 以上変わる 1 m のマス 30,281 個（`scripts/bake-slopes.mjs`） |
 | `tsunami-buildings.json`：津波避難施設（手で作った表） | 横浜市の「津波避難施設一覧」（PDF、2026-11-16 現在）。位置の決め方は下 |
 
 - **街の人の目線の写真（車から撮ったものなど）があるのは、みなと大通りと尾上町付近の約 120 棟だけ**。ほかの建物の写真は空から撮ったもので、歩く高さではぼける。

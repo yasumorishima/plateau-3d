@@ -44,8 +44,9 @@ export function findCarriage({ width, height, kinds }) {
   return carriage;
 }
 
-export function burdenOf({ kinds, depths, widths, nearWall, carriage }, avoid) {
+export function burdenOf({ kinds, depths, widths, nearWall, slopes, carriage }, avoid) {
   if (!avoid) return () => 1;
+  if (avoid.slope) return (cell) => (slopes[cell] ? avoid.strength : 1);
   // 建物から離れるかわりに、車道や、道でない土地（敷地や線路の脇など）へ出ないようにする
   if (avoid.wall) return (cell) => (carriage[cell] ? avoid.strength * OFF_CARRIAGE : nearWall[cell] || isOffRoad(kinds[cell]) ? avoid.strength : 1);
   const spill = (cell) => (carriage[cell] || isOffRoad(kinds[cell]) ? OFF_WAY : 1);

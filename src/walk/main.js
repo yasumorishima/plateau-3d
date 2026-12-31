@@ -25,6 +25,7 @@ const scenes = import.meta.glob('../../areas/*/walks/*/scene.json', { eager: tru
 const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'default' });
 const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import: 'default' }); // 範囲のすぐ外の避難先
 const toiletLists = import.meta.glob('../../areas/*/walks/*/toilets.json', { import: 'default' }); // 市の一覧に無い、公園のトイレ（OpenStreetMap）
+const slopeLists = import.meta.glob('../../areas/*/walks/*/slopes.json', { import: 'default' }); // 続いた坂
 const curbLists = import.meta.glob('../../areas/*/walks/*/curbs.json', { import: 'default' }); // 縁石のある所
 const stairLists = import.meta.glob('../../areas/*/walks/*/steps.json', { import: 'default' }); // 街の階段（OpenStreetMap）
 const traffics = import.meta.glob('../../areas/*/walks/*/traffic.json', { import: 'default' });
@@ -126,11 +127,11 @@ const tilesets = createTiles({
 });
 tilesets.forEach((tiles) => scene.add(tiles.group));
 
-const [map, traffic, outside = [], stairs = [], parkToilets = [], curbs = []] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.(), stairLists[`${folder}/steps.json`]?.(), toiletLists[`${folder}/toilets.json`]?.(), curbLists[`${folder}/curbs.json`]?.()]);
+const [map, traffic, outside = [], stairs = [], parkToilets = [], curbs = [], slopes] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.(), stairLists[`${folder}/steps.json`]?.(), toiletLists[`${folder}/toilets.json`]?.(), curbLists[`${folder}/curbs.json`]?.(), slopeLists[`${folder}/slopes.json`]?.()]);
 const outsideSpots = outside.map((spot) => ({ ...spot, kind: 'shelter' }));
 // 範囲の外の避難先へ出て行く、範囲の端の所。道すじでは、ここを行き先として案内する（beyond は、そこから先の道のり m）
 const gateSpots = outsideSpots.filter(({ unsure }) => !unsure).flatMap(({ gates, ...spot }) => gates.map(([x, z, beyond]) => ({ ...spot, x, z, beyond })));
-const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map, stairs, curbs })
+const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map, stairs, curbs, slopes })
   .catch(cannotLoad);
 if (model) {
   for (const kind of ['trees', 'lamps']) map[kind] = map[kind].filter(([x, z]) => !model.isBody(x, z));
@@ -197,7 +198,7 @@ function refreshRoute() {
   goalKey = key;
   paths = {};
   path = null;
-  route.setGoals(goals, { shake: { wall: true }, after: { narrow: true } }[quake] ?? (waterIndex >= 0 ? { water: waterIndex } : null), gates.map(({ x, z, beyond }) => [x, z, beyond]), isTsunami());
+  route.setGoals(goals, { shake: { wall: true }, after: { narrow: true } }[quake] ?? (waterIndex >= 0 ? { water: waterIndex } : slopes ? { slope: true } : null), gates.map(({ x, z, beyond }) => [x, z, beyond]), isTsunami());
 }
 // 行き先や見方を選んだら、道すじの進む方（上から見るときは行き先の方）へ、視点を回す
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -296,6 +297,7 @@ const depthNow = (x, z) => town.depthAt(x, z, waterIndex) * rise;
 let quake = null; // 地震のどの場面を選んでいるか。'shake'（揺れ：落ちてくる物）か 'after'（揺れの後：液状化と狭い道）。水の想定とは、どちらか片方だけ
 // index は水の種類の番号。-1 は水なし
 function setWater(index, scene = null) {
+  if ((index < 0 && !scene) !== (waterIndex < 0 && !quake)) routeMode = 'near'; // 災害で選んだ道の選び方を、坂の少ない道へ引き継がない（逆も）
   waterIndex = index;
   quake = scene;
   tint.show(view.range ? null : { shake: 'wall', after: 'land' }[quake]);
@@ -342,7 +344,7 @@ const nearestGoal = (x, z) => spots.filter((spot) => spot.kind === goalKind && i
 function measurePath(found) {
   if (!found) return null;
   const { points } = found;
-  let deepest = town.depthAt(...points[0], waterIndex), deep = 0, narrow = 0, wall = 0, road = 0, off = 0, stairs = 0;
+  let deepest = town.depthAt(...points[0], waterIndex), deep = 0, narrow = 0, wall = 0, road = 0, off = 0, stairs = 0, slope = 0;
   for (let i = 1; i < points.length; i++) {
     const [px, pz] = points[i - 1], [qx, qz] = points[i], length = Math.hypot(qx - px, qz - pz), steps = Math.ceil(length);
     for (let k = 1; k <= steps; k++) {
@@ -352,6 +354,7 @@ function measurePath(found) {
       if (isNarrow(town.widthAt(x, z))) narrow += length / steps;
       if (town.isNearWall(x, z)) wall += length / steps;
       const cell = town.cellAt(x, z);
+      if (town.slopes[cell]) slope += length / steps;
       if (town.isOnSteps(x, z) || town.isStair(x, z)) stairs += length / steps;
       if (town.carriage[cell]) road += length / steps;
       else if (isOffRoad(town.kinds[cell])) off += length / steps;
@@ -360,7 +363,7 @@ function measurePath(found) {
   const [x, z] = points.at(-1), farTo = (spot) => Math.hypot(spot.x - x, spot.z - z);
   // 同じ端の所から何か所かへ行けるときは、その先がいちばん近い所
   const goal = [...goalsNow(), ...gatesNow()].sort((a, b) => Math.round(farTo(a) - farTo(b)) || (a.beyond ?? 0) - (b.beyond ?? 0))[0];
-  return { ...found, meters: found.meters + (goal.beyond ?? 0), goal, deepest, deep, narrow, wall, road, off, stairs };
+  return { ...found, meters: found.meters + (goal.beyond ?? 0), goal, deepest, deep, narrow, wall, road, off, stairs, slope };
 }
 // 避ける道を出すのは、避けたいもの（caution）がはっきり減り、車道らしい所や道でない土地が増えないときだけ。ほかでは近い道をそのまま使う
 // 近い道の行き先が範囲の外のときは、近い道の長さが途中までしか分からないので、比べずに出す
@@ -371,14 +374,14 @@ function updateRoute() {
   const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
   if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.range === view.range && routeAt.flooded === flooded) return;
   routeAt = { x: at.x, z: at.z, bird: view.bird, range: view.range, flooded };
-  const caution = { shake: 'wall', after: 'narrow' }[quake] ?? (waterIndex >= 0 ? 'deep' : null), hasHazard = caution !== null;
-  paths = { near: measurePath(route.find('near', at.x, at.z, 14)), careful: hasHazard ? measurePath(route.find('careful', at.x, at.z, 14)) : null };
+  const caution = { shake: 'wall', after: 'narrow' }[quake] ?? (waterIndex >= 0 ? 'deep' : slopes ? 'slope' : null), hasChoice = caution !== null;
+  paths = { near: measurePath(route.find('near', at.x, at.z, 14)), careful: hasChoice ? measurePath(route.find('careful', at.x, at.z, 14)) : null };
   if (paths.near && paths.careful && !isWorthIt(paths.near, paths.careful, caution)) paths.careful = paths.near;
   path = paths[routeMode] ?? paths.near;
-  if (!hasHazard) panel.setRoutes(null);
+  if (!hasChoice || caution === 'slope' && (!paths.careful || paths.careful === paths.near)) panel.setRoutes(null); // 坂は、避けられる所でだけ選べるようにする
   else if (paths.near && paths.careful) panel.setRoutes(paths, routeMode, caution); // 作っている間は、前の値を出しておく
   route.draw(path, { size: view.range ? 22 : view.bird ? 7 : 1.3, spacing: view.range ? 44 : view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
-  if (isTurnWanted && path && (!hasHazard || paths[routeMode])) {
+  if (isTurnWanted && path && (!hasChoice || paths[routeMode])) {
     isTurnWanted = false;
     turnTo = view.bird ? yawTo(path.goal.x, path.goal.z) : yawTo(...path.ahead);
   }
@@ -764,7 +767,7 @@ if (params.has('capture')) {
     },
     onScreen: (x, z) => onScreen(x, town.heightAt(x, z) + depthNow(x, z), z),
     isBuilding: town.isBuilding,
-    routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, wall, road, off, goal }]) => [mode, { meters, deepest, deep, narrow, wall, road, off, goal: goal.name }])),
+    routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, wall, road, off, slope, goal }]) => [mode, { meters, deepest, deep, narrow, wall, road, off, slope, goal: goal.name }])),
     route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, beyond: path.goal.beyond, end: [path.goal.x, path.goal.z], deepest: path.deepest, arrows: route.mesh.count },
     land: town.landAt,
     reachTo: reachArea.metersTo,
