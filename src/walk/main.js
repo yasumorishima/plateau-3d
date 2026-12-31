@@ -16,7 +16,7 @@ import { createHero, HERO_HEIGHT } from './hero.js';
 import { createInput } from './input.js';
 import { createPanel, depthWords } from './panel.js';
 import { createCars, createFlag, createLamps } from './things.js';
-import { createModelMesh, layFloors, loadModel, paveUnder } from './model.js';
+import { createModelMesh, layFloors, loadModel, paveUnder, RISER } from './model.js';
 import { createTiles, loadTilesets } from './tiles.js';
 import { createTrees } from './trees.js';
 import { loadTown } from './town.js';
@@ -396,7 +396,7 @@ function arrive(spot) {
   } else if (spot.kind === 'supply') panel.showSupply({ name: spot.name, equipment: spot.equipment, depths });
   else if (spot.kind === 'toilet') panel.showToilet(spot);
   else if (spot.kind === 'open') panel.showOpen(spot);
-  else if (spot.kind === 'hospital') panel.showHospital(spot);
+  else if (spot.kind === 'hospital') panel.showHospital({ ...spot, others: hospitalsFrom(spot) });
   else {
     panel.showShelter({
       name: spot.name,
@@ -406,6 +406,14 @@ function arrive(spot) {
       walked: waterIndex >= 0 && walked > 30 ? { meters: walked, minutes: walked / REAL_WALK } : null,
     });
   }
+}
+
+// ほかの災害時救急病院（範囲のすぐ外も）を、spot から近い順に
+function hospitalsFrom(spot) {
+  const outer = (walk.hospital.outside ?? []).map(({ name, at: [lon, lat] }) => ({ name, isOutside: true, ...frame.toLocal(lon, lat, 0) }));
+  return [...map.hospitals, ...outer].filter(({ name }) => name !== spot.name)
+    .map(({ name, isOutside, x, z }) => ({ name, isOutside, meters: Math.hypot(x - spot.x, z - spot.z), way: Math.atan2(spot.x - x, spot.z - z) }))
+    .sort((a, b) => a.meters - b.meters);
 }
 
 // ---- 時刻と車
@@ -683,6 +691,7 @@ renderer.setAnimationLoop((now) => {
   }
   const size = view.range ? 30 : view.bird ? 9 : 1;
   hero.group.position.copy(at);
+  if (!view.bird && town.isStair(at.x, at.z)) hero.group.position.y += RISER; // 階段は坂として歩くので、足先が段に埋まらないように上げる
   hero.group.rotation.y = heading;
   hero.group.scale.setScalar(size);
   hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000 });

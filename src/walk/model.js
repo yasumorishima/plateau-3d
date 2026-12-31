@@ -6,6 +6,7 @@ import { passPlace, SURFACE_GLSL } from './surface.js';
 
 // マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）。stair は階段の上
 export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8, stair: 16 };
+export const RISER = 0.17; // m。作り直す階段の 1 段の高さの目安（本物の段数を数えたものではない）
 export const LOOK = { wall: 0, floor: 1, ceiling: 2, tower: 3 };
 
 // ファイルの並び：left・top・幅・奥行き（1 マス 1 m）・点の数・番号の数（Int32）、点の場所（Uint16 の cm。x・高さ＋5 m・z）、番号（Uint16）、

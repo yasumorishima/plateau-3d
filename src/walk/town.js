@@ -3,7 +3,7 @@ import { decodePng } from '../png.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { describeLand } from './land.js';
 import { NEAR_WALL, OVER_WATER } from './width.js';
-import { climbOf, findCarriage } from './field.js';
+import { climbOf, findCarriage, STAIR } from './field.js';
 
 const EDGE = 1.2; // m。となりのマスとの差がこれより大きければ、床の端とみなす
 
@@ -60,6 +60,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
     cellAt,
     heightAt,
     isBuilding,
+    isStair: (x, z) => onDeck[cellAt(x, z)] === STAIR,
     isInside: (x, z) => cellAt(x, z) >= 0,
     // from から to へ踏み出せるか
     canStep(from, x, z) {
