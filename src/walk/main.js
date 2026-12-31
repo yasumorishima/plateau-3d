@@ -169,6 +169,7 @@ let paths = {}, path = null, routeMode = 'near', routeAt = null; // routeAt は�
 const route = createRoute(town, () => { routeAt = null; });
 scene.add(route.mesh);
 let goalKey = '';
+const isTsunami = () => walk.water[waterIndex]?.id === 'tsunami'; // 津波は川をのぼるので、なるべく橋を渡らない
 function refreshRoute() {
   const goals = goalsNow(), gates = gatesNow();
   const key = [...goals, ...gates].map(({ name }) => name).join('/') + goalKind + waterIndex + quake;
@@ -176,7 +177,7 @@ function refreshRoute() {
   goalKey = key;
   paths = {};
   path = null;
-  route.setGoals(goals, { shake: { wall: true }, after: { narrow: true } }[quake] ?? (waterIndex >= 0 ? { water: waterIndex } : null), gates.map(({ x, z, beyond }) => [x, z, beyond]));
+  route.setGoals(goals, { shake: { wall: true }, after: { narrow: true } }[quake] ?? (waterIndex >= 0 ? { water: waterIndex } : null), gates.map(({ x, z, beyond }) => [x, z, beyond]), isTsunami());
 }
 // 行き先や見方を選んだら、道すじの進む方（上から見るときは行き先の方）へ、視点を回す
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -209,12 +210,12 @@ async function updateReach() {
 async function updateTown() {
   const goals = goalsNow(), others = outsideSpots.filter((spot) => spot.kind === goalKind && isOpen(spot));
   const beyond = others.filter(({ unsure }) => !unsure), unsure = others.filter((spot) => spot.unsure);
-  const key = `town/${[...goals, ...others].map(({ name }) => name).join('/')}`;
+  const key = `town/${isTsunami()}/${[...goals, ...others].map(({ name }) => name).join('/')}`;
   if (isReachWaiting || reachAt?.key === key) return;
   isReachWaiting = true;
   reachAt = { key };
-  const table = await route.askAround(goals, REACH_LIMITS.at(-1), beyond.flatMap(({ gates }) => gates));
-  const maybe = isKnown() ? await route.askAround([], REACH_LIMITS.at(-1), unsure.flatMap(({ gates }) => gates)) : null;
+  const table = await route.askAround(goals, REACH_LIMITS.at(-1), beyond.flatMap(({ gates }) => gates), isTsunami());
+  const maybe = isKnown() ? await route.askAround([], REACH_LIMITS.at(-1), unsure.flatMap(({ gates }) => gates), isTsunami()) : null;
   isReachWaiting = false;
   if (view.range === 'town') panel.setTown(reachArea.showTown(table, maybe), goalKind, beyond.length, isKnown());
 }
@@ -736,6 +737,7 @@ if (params.has('capture')) {
     reachLimits: REACH_LIMITS,
     isNearWall: town.isNearWall,
     kindAt: (x, z) => town.kinds[town.cellAt(x, z)],
+    isOverWater: (x, z) => town.overWater[town.cellAt(x, z)] > 0,
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),
   };
 }

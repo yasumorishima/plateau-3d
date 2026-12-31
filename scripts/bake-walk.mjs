@@ -4,7 +4,7 @@
 // 書くもの：同じフォルダの ground.png・water.png・land.png・map.json
 //   ground：R・G＝地面の高さ（(R×256＋G)÷100−30 m）、B＝種類（下の KIND。建物のある所は BLOCKED を足す）
 //   water：R・G・B＝water に書いた順の、想定される水の深さ（値÷25 m。0 は水が来ない）
-//   land：R＝元の地形、G＝人が手を加えた地形（番号は src/walk/land.js の LANDS の順。0 は無し）、B＝その道（道沿いの敷地なら、面した道）の幅の区分（src/walk/width.js の番号。0 は道から離れた所）に、建物に近い所なら NEAR_WALL を足したもの
+//   land：R＝元の地形、G＝人が手を加えた地形（番号は src/walk/land.js の LANDS の順。0 は無し）、B＝その道（道沿いの敷地なら、面した道）の幅の区分（src/walk/width.js の番号。0 は道から離れた所）に、建物に近い所なら NEAR_WALL、水の上を渡る道なら OVER_WATER を足したもの
 //   map：車の走る道の線、避難場所、スタンプの場所、街路樹と街灯（どれも画面の座標 x=東・z=南 m）
 // どれも 1 マス 1 m。左上が北西の角。
 import { readFile, writeFile } from 'node:fs/promises';
@@ -17,7 +17,7 @@ import { createFrame } from '../src/frame.js';
 import { decodePng } from '../src/png.js';
 import { BLOCKED, KIND } from '../src/walk/kinds.js';
 import { LANDS } from '../src/walk/land.js';
-import { NEAR_WALL, WIDTHS } from '../src/walk/width.js';
+import { NEAR_WALL, OVER_WATER, WIDTHS } from '../src/walk/width.js';
 
 const id = process.argv[2];
 const [city, place] = id.split('/');
@@ -189,6 +189,8 @@ const kind = new Uint8Array(cells).fill(KIND.land);
   }
 }
 
+const wet = Uint8Array.from(kind, (value) => (value === KIND.water ? 1 : 0)); // 道路を塗る前に、水だった所
+
 // ---- 道路：まず全域の粗い形、その上に車道・歩道まで分かれた細かい形
 {
   const { url } = datasetOf(walk.roads.coarse);
@@ -245,6 +247,79 @@ for (let i = 0; i < cells; i++) {
   ground[i] = roadTop[i];
 }
 console.log(`細かい道路 ${painted} マス、標高との差は平均 ${(gap / painted).toFixed(2)} m`, Object.fromEntries(functions));
+
+// ---- 川の橋：道の線の「橋・高架」が水の上を通る所を、両岸の高さをつないだ道にする（粗い道路にも標高にも、橋が入っていないため）
+const deck = new Uint8Array(cells);
+{
+  const HALF = { '3m未満': 1.5, '3m-5.5m未満': 2.75, '5.5m-13m未満': 5.5, '13m-19.5m未満': 8.5, '19.5m以上': 12 }; // m。道幅の区分ごとの、中心線からの幅
+  const BANK = 14; // m。水ぎわから、橋のたもとの高さを探す長さ。標高は橋を除いて作られていて、たもとが川へ落ち込んでいる
+  const DIP = 0.3; // m。橋の面より、これだけ低い所は、落ち込みとみなして埋める
+  const at = (x, z) => { const i = Math.floor(x - left), j = Math.floor(z - top); return i < 0 || j < 0 || i >= width || j >= height ? -1 : j * width + i; };
+  const isDry = (cell) => cell >= 0 && kind[cell] !== KIND.water;
+  const lines = new Map(); // タイルの境で分かれた線は、端をつなぐ
+  await Promise.all(tilesAt(16).map(async ([x, y]) => {
+    const file = await get(`${GSI}/experimental_rdcl/16/${x}/${y}.geojson`, true);
+    for (const { geometry, properties: p } of file ? JSON.parse(Buffer.from(file).toString()).features : []) {
+      if (geometry.type !== 'LineString' || p.state !== '橋・高架' || p.motorway === 1 || p.rdCtg === '高速自動車国道等') continue;
+      lines.set(JSON.stringify(geometry.coordinates), { half: HALF[p.rnkWidth] ?? 2.75, points: geometry.coordinates.map(([lon, lat]) => frame.toLocal(lon, lat, 0)) });
+    }
+  }));
+  const parts = [...lines.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, part]) => part);
+  const isSame = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 1;
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = i + 1; j < parts.length; j++) {
+      const a = parts[i].points, b = parts[j].points;
+      const joined = isSame(a.at(-1), b[0]) ? [...a, ...b] : isSame(a[0], b.at(-1)) ? [...b, ...a] : isSame(a[0], b[0]) ? [...a.toReversed(), ...b] : isSame(a.at(-1), b.at(-1)) ? [...a, ...b.toReversed()] : null;
+      if (!joined) continue;
+      parts[i].points = joined;
+      parts.splice(j, 1);
+      j = i;
+    }
+  }
+  for (const { half, points } of parts) {
+    if (!points.some(({ x, z }, k) => k && [0, 0.25, 0.5, 0.75].some((t) => kind[at(x + (points[k - 1].x - x) * t, z + (points[k - 1].z - z) * t)] === KIND.water))) continue; // 川の橋ではない
+    // 端を岸の奥まで延ばす
+    const reach = (end, inner) => {
+      const long = Math.hypot(end.x - inner.x, end.z - inner.z) || 1;
+      const far = { x: end.x + (end.x - inner.x) / long * BANK, z: end.z + (end.z - inner.z) / long * BANK };
+      return isDry(at(far.x, far.z)) ? far : null;
+    };
+    const first = reach(points[0], points[1]), last = reach(points.at(-1), points.at(-2));
+    if (!first || !last) continue; // 範囲の外へ続く橋
+    // 0.5 m ごとの点にし、水ぎわの手前で、落ち込む前の高さの所を両岸のたもととする
+    const steps = [];
+    [first, ...points, last].forEach((b, k, line) => {
+      const a = line[k - 1], long = a ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
+      for (let d = 0; d < long; d += 0.5) steps.push({ x: a.x + (b.x - a.x) * d / long, z: a.z + (b.z - a.z) * d / long });
+    });
+    const isWet = ({ x, z }) => !isDry(at(x, z)), wet0 = steps.findIndex(isWet), wet1 = steps.findLastIndex(isWet);
+    const levelOf = (k) => (steps[k] && !isWet(steps[k]) ? ground[at(steps[k].x, steps[k].z)] : -Infinity);
+    const footOf = (edge, way) => {
+      const spots = Array.from({ length: BANK * 2 }, (_, k) => edge + way * (k + 1)), most = Math.max(...spots.map(levelOf));
+      return spots.find((k) => levelOf(k) >= most - DIP);
+    };
+    const start = footOf(wet0, -1), goal = footOf(wet1, 1);
+    if (start === undefined || goal === undefined) continue;
+    const from = levelOf(start), to = levelOf(goal), total = (goal - start) / 2;
+    const best = new Map(); // マス → [中心線からの距離, 高さ]
+    for (let k = start; k <= goal; k++) {
+      const { x: px, z: pz } = steps[k], y = from + (to - from) * (k - start) / (goal - start);
+      for (let v = -Math.ceil(half); v <= half; v++) {
+        for (let u = -Math.ceil(half); u <= half; u++) {
+          const cell = at(px + u, pz + v), far = Math.hypot(u, v);
+          if (cell >= 0 && far <= half && (kind[cell] === KIND.water || ground[cell] < y - DIP) && far < (best.get(cell)?.[0] ?? Infinity)) best.set(cell, [far, y]);
+        }
+      }
+    }
+    if (!best.size) continue;
+    for (const [cell, [, y]] of best) {
+      if (kind[cell] === KIND.water || kind[cell] === KIND.land) kind[cell] = KIND.street;
+      ground[cell] = y;
+      deck[cell] = 1;
+    }
+    console.log(`川の橋 (${Math.round(steps[steps.length >> 1].x)}, ${Math.round(steps[steps.length >> 1].z)}) 長さ ${Math.round(total)} m、高さ ${from.toFixed(1)}〜${to.toFixed(1)} m、${best.size} マス`);
+  }
+}
 
 // ---- 高速道路：人は入れない。中心線のまわりと、そこから続く、まわりの道より低い掘割。高架の下とトンネルの上は、ふつうに歩ける
 {
@@ -449,7 +524,7 @@ for (const { dataset } of walk.water) {
     stats.cells++;
     stats.sum += raw;
     if (raw >= low - 0.3 && raw <= high + 0.3) stats.inside++;
-    depth[i] = Math.min(high, Math.max(low, raw));
+    depth[i] = Math.min(high, Math.max(deck[i] ? 0 : low, raw)); // 橋の上は、下の川の区分ではなく、橋の高さまで水が来るかで見る
   }
   console.log(dataset, Object.fromEntries(Object.entries(fit).map(([name, { cells: n, inside, sum }]) => [name, `${n} マス、区分どおり ${Math.round(inside / n * 100)}%、平均 ${(sum / n).toFixed(2)} m`])));
   depths.push(depth);
@@ -675,7 +750,7 @@ for (let far = 0; far < 12; far++) {
   }
   edge = next;
 }
-const landPng = png((i) => [lands[0][i], lands[1][i], widths[i] + (nearWall[i] ? NEAR_WALL : 0)]);
+const landPng = png((i) => [lands[0][i], lands[1][i], widths[i] + (nearWall[i] ? NEAR_WALL : 0) + (wet[i] && kind[i] !== KIND.water ? OVER_WATER : 0)]);
 await writeFile(new URL('land.png', folder), landPng);
 await writeFile(new URL('map.json', folder), `${map}\n`);
 console.log(`${width}×${height} マス、ground ${groundPng.length >> 10} KB、water ${waterPng.length >> 10} KB、land ${landPng.length >> 10} KB、map ${map.length >> 10} KB、道 ${roads.length} 本、避難場所と津波避難施設 ${shelters.length} か所、給水所 ${supplies.length} か所、トイレ ${toilets.length} か所、木 ${trees.length}＋${planted.length} 本、街灯 ${lamps.length} 本`);

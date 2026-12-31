@@ -155,6 +155,24 @@ try {
     check('津波でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
 
+  // 川の橋：歩いて渡れる。津波のときは、無理なく避けられるなら渡らない（橋を避けないと、ここからは大岡川を渡る）
+  const bridges = await page.evaluate(() => [[-539, -160], [-526, -192], [-475, -245], [-439, -309], [-425, -386]].filter(([x, z]) => globalThis.capture.isOverWater(x, z) && [2, 3, 4].includes(globalThis.capture.kindAt(x, z))).length);
+  check('川の橋が、歩ける道になっている', bridges === 5, `${bridges} 本（5 本）`);
+  const offBridge = await page.evaluate(() => { const { x, z } = globalThis.capture.state(); return { x, z }; });
+  await go({ x: -389.5, z: -356.5 });
+  await page.waitForFunction(() => { const route = globalThis.capture.route(); return route && Math.hypot(route.points[0][0] + 389.5, route.points[0][1] + 356.5) < 3; }, null, { timeout: 15000 });
+  const crossing = await page.evaluate(() => {
+    const { points, goal, meters } = globalThis.capture.route();
+    let wet = 0;
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az] = points[i - 1], [bx, bz] = points[i], long = Math.hypot(bx - ax, bz - az);
+      for (let d = 0; d < long; d++) if (globalThis.capture.isOverWater(ax + (bx - ax) * d / long, az + (bz - az) * d / long)) wet++;
+    }
+    return { wet, goal, meters };
+  });
+  check('津波のとき、避けられる橋を渡らない', crossing.wet < 5, `${crossing.goal} まで ${crossing.meters.toFixed(0)} m、水の上 ${crossing.wet} m`);
+  await go(offBridge);
+
   // ゆっくり歩いて着ける範囲：地図のように見え、近い避難場所が範囲に入り、道すじの長さと食い違わない
   await tab('行き先');
   await page.click('#range-here');

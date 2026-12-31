@@ -48,9 +48,11 @@ export function burdenOf({ kinds, depths, widths, nearWall, carriage }, avoid) {
   return (cell) => (1 + avoid.strength * Math.min(depths[cell * 3 + avoid.water] / 25, DEEPEST)) * spill(cell);
 }
 
+export const RIVER = 4; // offRiver のとき、水の上を渡る道に掛ける重さ。津波のとき、無理なく避けられるなら川を渡らないようにする
+
 // マスごとの、1 m 進む重さ。0 は通れない
 // closed(マスの番号) が true の所は、通れないことにする
-function weigh(town, burden, closed = () => false) {
+function weigh(town, burden, offRiver, closed = () => false) {
   const { width, height, kinds } = town, count = width * height, weights = new Uint16Array(count);
   let heaviest = 0;
   for (let i = 0; i < count; i++) {
@@ -58,7 +60,7 @@ function weigh(town, burden, closed = () => false) {
     const weight = weightAt(town, i), column = i % width;
     if (!weight) continue;
     const wall = (column && kinds[i - 1] & BLOCKED) || (column < width - 1 && kinds[i + 1] & BLOCKED) || (i >= width && kinds[i - width] & BLOCKED) || (i < count - width && kinds[i + width] & BLOCKED);
-    weights[i] = Math.round((weight + (wall ? BESIDE_WALL : 0)) * burden(i));
+    weights[i] = Math.round((weight + (wall ? BESIDE_WALL : 0)) * burden(i) * (offRiver && town.overWater[i] ? RIVER : 1));
     heaviest = Math.max(heaviest, weights[i]);
   }
   return { weights, heaviest };
@@ -105,11 +107,11 @@ function spread({ width, height, heights }, { weights, heaviest }, starts, reach
 // starts のマス（いちばん近い所）から、道すじと同じ道の選び方で歩いた長さ m の表。limit m より先は Infinity
 // gates（[マス, そこまでの長さ m] の並び）は、範囲の外の行き先から道が入ってくる所
 // 長さは 8 つの向きだけで測るので、まっすぐ歩くより最大 8% 長く出る（範囲は狭めになる）
-export function buildReach(town, starts, limit, closed, gates = []) {
+export function buildReach(town, starts, limit, closed, gates = [], offRiver = false) {
   const meters = new Float32Array(town.width * town.height).fill(Infinity);
   const before = new Map(starts.map((start) => [start, 0]));
   for (const [cell, far] of gates) before.set(cell, Math.min(far, before.get(cell) ?? Infinity));
-  spread(town, weigh(town, () => 1, closed), [...before].map(([cell, far]) => [cell, Math.round(far * OUTSIDE)]), (other, cell, way) => {
+  spread(town, weigh(town, () => 1, offRiver, closed), [...before].map(([cell, far]) => [cell, Math.round(far * OUTSIDE)]), (other, cell, way) => {
     const far = meters[cell] + (way > 3 ? Math.SQRT2 : 1);
     if (far > limit) return false;
     meters[other] = far;
@@ -134,8 +136,8 @@ export function buildReaches(town, start, limit, avoid) {
 }
 
 // goals はマスの番号の並び。gates（[マス, そこまでの長さ m] の並び）は、範囲の外の行き先から道が入ってくる所。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
-export function buildField(town, goals, avoid, gates = []) {
+export function buildField(town, goals, avoid, gates = [], offRiver = false) {
   const next = new Uint8Array(town.width * town.height).fill(UNREACHED);
-  spread(town, weigh(town, burdenOf(town, avoid)), [...goals.map((goal) => [goal, 0]), ...gates.map(([cell, far]) => [cell, Math.round(far * OUTSIDE)])], (other, _, way) => { next[other] = BACK[way]; }, (goal) => { next[goal] = 254; });
+  spread(town, weigh(town, burdenOf(town, avoid), offRiver), [...goals.map((goal) => [goal, 0]), ...gates.map(([cell, far]) => [cell, Math.round(far * OUTSIDE)])], (other, _, way) => { next[other] = BACK[way]; }, (goal) => { next[goal] = 254; });
   return next;
 }
