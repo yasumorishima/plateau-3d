@@ -155,6 +155,16 @@ try {
     check('津波でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
 
+  // 模型から作った球場の外側：地面からスロープを上って、2 階の通路まで歩ける。道すじは、通路を近道に使わない
+  const climbed = await page.evaluate(() => {
+    const { capture } = globalThis, before = capture.state(), height = (x, z) => { capture.place(x, z, 0); return capture.state().y; };
+    const spots = [[74, 380], [87, 386], [103, 394], [120, 403], [150, 419]];
+    const heights = spots.map(([x, z]) => height(x, z));
+    capture.place(before.x, before.z, 0); // この先の検査は、元の場所から続ける
+    return { decks: spots.map(([x, z]) => capture.isOnDeck(x, z)), heights };
+  });
+  check('球場のスロープを上ると、2 階の通路に着く', climbed.decks.slice(1).every(Boolean) && climbed.heights[0] < 2.5 && climbed.heights.at(-1) > 7.5 && climbed.heights.every((y, i, all) => !i || y >= all[i - 1] - 0.1), climbed.heights.map((y) => y.toFixed(1)).join(' → '));
+
   // 川の橋：歩いて渡れる。津波のときは、無理なく避けられるなら渡らない（橋を避けないと、ここからは大岡川を渡る）
   const bridges = await page.evaluate(() => [[-539, -160], [-526, -192], [-475, -245], [-439, -309], [-425, -386]].filter(([x, z]) => globalThis.capture.isOverWater(x, z) && [2, 3, 4].includes(globalThis.capture.kindAt(x, z))).length);
   check('川の橋が、歩ける道になっている', bridges === 5, `${bridges} 本（5 本）`);
@@ -499,7 +509,7 @@ try {
   const reference = page.locator('#reference');
   check('「あくまで参考」が、いつも見える所にある', await reference.isVisible() && (await reference.innerText()).includes('市や気象庁の情報'));
   const credit = page.locator('#credit');
-  check('出典が見えている', await credit.isVisible() && /PLATEAU.*地理院タイル.*横浜市.*交通量/.test(await credit.innerText()));
+  check('出典が見えている', await credit.isVisible() && /PLATEAU.*地理院タイル.*横浜市.*交通量.*OpenStreetMap/.test(await credit.innerText()));
   const inside = await credit.evaluate((element) => { const { bottom, right } = element.getBoundingClientRect(); return bottom <= innerHeight && right <= innerWidth; });
   check('出典が画面からはみ出していない', inside);
   check('読み込めなかったタイルが無い', !(await page.locator('#notice').textContent()).includes('読み込めなかった'));

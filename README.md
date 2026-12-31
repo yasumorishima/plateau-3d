@@ -32,6 +32,7 @@
 - **揺れ**：建物の高さの半分より近い、落ちてくる物に注意する所と、離れた広い所への道を出します。近い道と、建物から離れて歩く道を見くらべられます。建物の形だけから出した目安です。揺れている間は歩かず、頭を守ります。
 - **揺れの後**：昔は海や川だった所、砂州だった所などを、強い地震で液状化する傾向の強さで色分けします。土地の成り立ちごとの一般的な傾向で、その場所を調べた結果ではありません。地震のあとにふさがりやすい、狭い道を避ける道すじ（広い道）も選べます。
 - **病院**：「揺れの後」では、市の「災害時救急病院一覧」（2026 年 2 月 1 日時点）にある病院まで案内します。診療しているとは限りません。診療できるときは「診療中」の旗が出ます。
+- **横浜スタジアム**：外側のスロープを上って、2 階の通路を歩けます。外側の形は、[3D プリント用に作った非公式の模型](https://github.com/yasumorishima/3d-prints/tree/main/works/2026-12-yokohama-stadium)のものです。球場や球団とは関係ありません。
 - **トイレ**：公衆トイレの場所と、車いすやオストメイトの設備が分かります。
 - **給水所**：断水のときに水をもらえる場所と、いつごろから使えるかが分かります。
 - **時刻と車**：1 時間ごとの交通量の実測に合わせて、車の数が変わります（[japan-road-traffic](https://github.com/yasumorishima/japan-road-traffic) で集めているデータ）。夜は窓と街灯がつきます。
@@ -88,4 +89,5 @@ npm run dev
 - データ：3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省・横浜市）、千代田区・中央区・港区・新宿区・渋谷区・台東区・墨田区・江東区・豊島区・京都市・大阪市・岡山市・さいたま市・岐阜市・福島市・八王子市・大垣市・熊谷市・狛江市・宇和島市（いずれも 2025年度）、仙台市・広島市・堺市・鎌倉市・松江市・高岡市・長岡市・豊橋市・加賀市（いずれも 2024年度）、姫路市・新潟市・高知市・徳島市・宇都宮市・甲府市・つくば市・沼津市・前橋市・厚木市・宮代町・茅野市（いずれも 2023年度）、名古屋市・高松市・佐世保市・境港市・豊川市・南相馬市・朝来市・大町町（いずれも 2022年度）、札幌市・松本市・松山市・北九州市・那覇市・柏市・郡山市・飯塚市・日田市（いずれも 2020年度）（国土交通省）。[PLATEAU のサイトポリシー](https://www.mlit.go.jp/plateau/site-policy/)に従って使います（公共データ利用規約 PDL1.0、CC BY 4.0 と互換）。ここで作る絵や画面は、このデータを加工したものです。国や市・区が作ったものではありません。
 - 地面：[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（全国最新写真・標高タイル）を加工して使います。ウェブ上でリアルタイムに読み込む使い方なので、出典とリンクを示せば申請は要りません（2026-12-24 に上のページで確認）。タイルを保存して配るときは条件が変わることがあります。
 - 街を歩く画面：上の 2 つに加えて、地理院タイルの指定緊急避難場所データ・道路中心線・鉄道中心線・地形分類（ベクトルタイル提供実験）、横浜市の「公衆トイレ一覧」（CC BY 4.0）、「[災害時救急病院一覧](https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/kenko-iryo/iryo/kyukyu/saigai/saigaiiryo.html)」（病院の名前だけ）、「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：[日本道路交通情報センター](https://www.jartic-open-traffic.org/)）を加工して使います。給水所は、横浜市水道局「[災害時給水所](https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/suido-gesui/suido/torikumi/saigai/oukyu-kyusui.html)」（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)）を加工して使います。津波避難施設は、横浜市の「[津波避難施設一覧](https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/tsunami/tsunami.html)」の名前と時間に、確かめた位置を付けたものです。避難場所や施設は、最新でない場合や載っていない場合があります。津波の時間の説明は神奈川県「[津波浸水想定について（解説）](https://www.pref.kanagawa.jp/uploaded/attachment/774580.pdf)」（2015 年）、ゆっくり歩く速さは横浜市「[地震被害想定調査報告書](https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/data/shiryodata/jishinjoho/higaisoutei.html)」（2026 年 10 月）の数字を引いています。
+- 横浜スタジアムの外側（`areas/yokohama/walks/kannai/model.bin`）：[作者の模型](https://github.com/yasumorishima/3d-prints/tree/main/works/2026-12-yokohama-stadium)から作りました。PLATEAU と © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors のデータをもとにしているので、このファイルは [ODbL](https://opendatacommons.org/licenses/odbl/) で公開します
 - コード：[MIT](LICENSE)

@@ -56,6 +56,13 @@
       { "name": "横浜中央病院", "at": [139.643799, 35.440868], "entrance": "正面の入り口は南側で、この地図の外です。" }
     ]
   },
+  "model": {
+    "name": "横浜スタジアムの模型（非公式）",
+    "page": "https://github.com/yasumorishima/3d-prints/tree/main/works/2026-12-yokohama-stadium",
+    "file": "https://raw.githubusercontent.com/yasumorishima/3d-prints/334aeeedd26c362bb56fc3bfa7c5a7f4cda0d171/works/2026-12-yokohama-stadium/stl/yokohama_stadium_2026.stl",
+    "building": "bldg_3f8ab431-23f6-40f4-9ddb-0d47443b6737",
+    "scale": 1.672, "turn": 302.3125, "at": [185.75, -2.01, 320.94]
+  },
   "stamps": [
     { "name": "日本大通り", "at": [139.6425, 35.4468] },
     { "name": "横浜税関", "building": "横浜税関" },

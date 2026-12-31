@@ -7,6 +7,8 @@ import { findCarriage } from './field.js';
 
 const STEP = 0.6; // m。1 マスでこれより大きい段差は越えない（bake-walk.mjs と合わせる）
 
+const EDGE = 1.2; // m。となりのマスとの差がこれより大きければ、床の端とみなす
+
 async function loadPng(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} ${url}`);
@@ -21,6 +23,8 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
   const kinds = new Uint8Array(count);
   const nearWall = new Uint8Array(count); // 建物の高さの半分より近い所か
   const overWater = new Uint8Array(count); // 川や海の上を渡る道か
+  const onDeck = new Uint8Array(count); // 2 階の通路や、建物の下をくぐる所か（model.js が入れる）
+  const ceilings = new Float32Array(count); // 頭の上の空き m。0 は天井なし
   const widths = new Uint8Array(count); // 面した道の幅の区分（width.js の番号）
   for (let i = 0; i < count; i++) {
     heights[i] = (ground.data[i * 3] * 256 + ground.data[i * 3 + 1]) / 100 - 30;
@@ -38,8 +42,11 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
   function heightAt(x, z) {
     const u = Math.min(Math.max(x - left - 0.5, 0), width - 1.001), v = Math.min(Math.max(z - top - 0.5, 0), height - 1.001);
     const i = Math.floor(u), j = Math.floor(v), at = j * width + i;
-    const near = heights[at] + (heights[at + 1] - heights[at]) * (u - i);
-    const far = heights[at + width] + (heights[at + width + 1] - heights[at + width]) * (u - i);
+    // いるマスと大きく違うとなり（2 階の通路の端など）とは、つながない
+    const own = heights[Math.round(v) * width + Math.round(u)];
+    const join = (cell) => (Math.abs(heights[cell] - own) > EDGE ? own : heights[cell]);
+    const near = join(at) + (join(at + 1) - join(at)) * (u - i);
+    const far = join(at + width) + (join(at + width + 1) - join(at + width)) * (u - i);
     return near + (far - near) * (v - j);
   }
   const isBuilding = (x, z) => {
@@ -48,7 +55,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
   };
 
   return {
-    left, top, width, height, heights, kinds, widths, nearWall, overWater,
+    left, top, width, height, heights, kinds, widths, nearWall, overWater, onDeck, ceilings,
     carriage: findCarriage({ width, height, kinds }),
     depths: water.data, // 3 つずつ並ぶ。値 ÷ 25 が m
     lands: land.data, // 3 つずつ並ぶ。元の地形・人が手を加えた地形（land.js の番号）・道の幅
