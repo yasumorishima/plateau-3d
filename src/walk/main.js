@@ -186,6 +186,7 @@ for (const spot of spots) {
   scene.add(spot.flag.group);
 }
 // 行き先までの道すじ
+let isGentle = false; // 避ける道を、坂も避けた道に替えているか
 let paths = {}, path = null, routeMode = 'near', routeAt = null; // routeAt は、道すじをたどり直した所
 const route = createRoute(town, () => { routeAt = null; });
 scene.add(route.mesh);
@@ -198,6 +199,7 @@ function refreshRoute() {
   goalKey = key;
   paths = {};
   path = null;
+  isGentle = false;
   route.setGoals(goals, { shake: { wall: true }, after: { narrow: true } }[quake] ?? (waterIndex >= 0 ? { water: waterIndex } : slopes ? { slope: true } : null), gates.map(({ x, z, beyond }) => [x, z, beyond]), isTsunami());
 }
 // 行き先や見方を選んだら、道すじの進む方（上から見るときは行き先の方）へ、視点を回す
@@ -370,6 +372,12 @@ function measurePath(found) {
 // 近い道の行き先が範囲の外のときは、近い道の長さが途中までしか分からないので、比べずに出す
 const isWorthIt = (near, careful, caution) => near.goal.beyond || careful.road - near.road <= 15 && careful.off - near.off <= 15
   && (near[caution] - careful[caution] >= 20 || caution === 'deep' && near.deepest - careful.deepest >= 0.2 && careful.deep - near.deep <= 15);
+// 避ける道と同じくらい安全で、坂が 20 m 以上減り、遠回りが 50 m までなら、坂も避けた道（gentle）に替える。一度替えたら、少しでも坂が減る間はそのまま（歩くうちに行ったり来たりしない）
+function pickGentle(careful, gentle, caution) {
+  isGentle = gentle[caution] <= careful[caution] + 1 && gentle.deepest <= careful.deepest + 0.05 && gentle.road <= careful.road + 5 && gentle.off <= careful.off + 5
+    && gentle.meters <= careful.meters + 50 && careful.slope - gentle.slope >= (isGentle ? 1 : 20);
+  return isGentle ? gentle : careful;
+}
 // 道すじを、少し歩くか見方を変えるたびにたどり直して、地面に矢印を並べる
 function updateRoute() {
   const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
@@ -377,6 +385,9 @@ function updateRoute() {
   routeAt = { x: at.x, z: at.z, bird: view.bird, range: view.range, flooded };
   const caution = { shake: 'wall', after: 'narrow' }[quake] ?? (waterIndex >= 0 ? 'deep' : slopes ? 'slope' : null), hasChoice = caution !== null;
   paths = { near: measurePath(route.find('near', at.x, at.z, LOOK_AHEAD)), careful: hasChoice ? measurePath(route.find('careful', at.x, at.z, LOOK_AHEAD)) : null };
+  const gentle = caution === 'deep' || caution === 'narrow' ? measurePath(route.find('gentle', at.x, at.z, LOOK_AHEAD)) : undefined;
+  if (gentle === null) paths.careful = null; // 坂も避けた表を作っている間は、まだ選ばない
+  else if (gentle && paths.careful) paths.careful = Object.assign(pickGentle(paths.careful, gentle, caution), { plain: isGentle ? paths.careful : undefined });
   if (paths.near && paths.careful && !isWorthIt(paths.near, paths.careful, caution)) paths.careful = paths.near;
   path = paths[routeMode] ?? paths.near;
   if (!hasChoice || caution === 'slope' && (!paths.careful || paths.careful === paths.near)) panel.setRoutes(null); // 坂は、避けられる所でだけ選べるようにする
@@ -769,7 +780,7 @@ if (params.has('capture')) {
     },
     onScreen: (x, z) => onScreen(x, town.heightAt(x, z) + depthNow(x, z), z),
     isBuilding: town.isBuilding,
-    routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, wall, road, off, slope, goal }]) => [mode, { meters, deepest, deep, narrow, wall, road, off, slope, goal: goal.name }])),
+    routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, wall, road, off, slope, plain, goal }]) => [mode, { meters, deepest, deep, narrow, wall, road, off, slope, plain: plain && { meters: plain.meters, deepest: plain.deepest, deep: plain.deep, slope: plain.slope }, goal: goal.name }])),
     route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, beyond: path.goal.beyond, end: [path.goal.x, path.goal.z], deepest: path.deepest, arrows: route.mesh.count },
     land: town.landAt,
     reachTo: reachArea.metersTo,
