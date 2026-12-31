@@ -340,8 +340,10 @@ function measurePath(found) {
   const goal = [...goalsNow(), ...gatesNow()].sort((a, b) => Math.round(farTo(a) - farTo(b)) || (a.beyond ?? 0) - (b.beyond ?? 0))[0];
   return { ...found, meters: found.meters + (goal.beyond ?? 0), goal, deepest, deep, narrow, wall, road, off };
 }
-// 建物から離れて歩く道を出すのは、建物の近くがはっきり減り、車道らしい所や道でない土地が増えないときだけ。ほかでは近い道をそのまま使う
-const isWorthApart = (near, careful) => near.wall - careful.wall >= 20 && careful.road - near.road <= 15 && careful.off - near.off <= 15;
+// 避ける道を出すのは、避けたいもの（caution）がはっきり減り、車道らしい所や道でない土地が増えないときだけ。ほかでは近い道をそのまま使う
+// 近い道の行き先が範囲の外のときは、近い道の長さが途中までしか分からないので、比べずに出す
+const isWorthIt = (near, careful, caution) => near.goal.beyond || careful.road - near.road <= 15 && careful.off - near.off <= 15
+  && (near[caution] - careful[caution] >= 20 || caution === 'deep' && near.deepest - careful.deepest >= 0.2 && careful.deep - near.deep <= 15);
 // 道すじを、少し歩くか見方を変えるたびにたどり直して、地面に矢印を並べる
 function updateRoute() {
   const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
@@ -349,7 +351,7 @@ function updateRoute() {
   routeAt = { x: at.x, z: at.z, bird: view.bird, range: view.range, flooded };
   const caution = { shake: 'wall', after: 'narrow' }[quake] ?? (waterIndex >= 0 ? 'deep' : null), hasHazard = caution !== null;
   paths = { near: measurePath(route.find('near', at.x, at.z, 14)), careful: hasHazard ? measurePath(route.find('careful', at.x, at.z, 14)) : null };
-  if (caution === 'wall' && paths.near && paths.careful && !isWorthApart(paths.near, paths.careful)) paths.careful = paths.near;
+  if (paths.near && paths.careful && !isWorthIt(paths.near, paths.careful, caution)) paths.careful = paths.near;
   path = paths[routeMode] ?? paths.near;
   if (!hasHazard) panel.setRoutes(null);
   else if (paths.near && paths.careful) panel.setRoutes(paths, routeMode, caution); // 作っている間は、前の値を出しておく

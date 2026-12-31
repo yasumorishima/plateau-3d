@@ -20,6 +20,7 @@ const DEEPEST = 3; // m。これより深い水は、同じ重さにする
 // 車道と、車道らしい所か。歩道と車道の区別が無い道（関内では道の 8 割）では、端から MIDDLE m より内側を車道らしい所とみなす
 const MIDDLE = 4;
 const OFF_CARRIAGE = 3; // 道の上の 400 か所から測って、車道らしい所を歩く長さが近い道より増える所が無くなる強さ
+const OFF_WAY = 2; // 水の浅い道と広い道で、車道らしい所と道でない土地に掛ける重さ。避けるもののために、そこへ出ないようにする
 export const isOffRoad = (kind) => kind === KIND.land || kind === KIND.planting;
 export function findCarriage({ width, height, kinds }) {
   const count = width * height, far = new Float32Array(count), carriage = new Uint8Array(count);
@@ -39,8 +40,9 @@ export function burdenOf({ kinds, depths, widths, nearWall, carriage }, avoid) {
   if (!avoid) return () => 1;
   // 建物から離れるかわりに、車道や、道でない土地（敷地や線路の脇など）へ出ないようにする
   if (avoid.wall) return (cell) => (carriage[cell] ? avoid.strength * OFF_CARRIAGE : nearWall[cell] || isOffRoad(kinds[cell]) ? avoid.strength : 1);
-  if (avoid.narrow) return (cell) => 1 + avoid.strength * WIDTHS[widths[cell]].clog;
-  return (cell) => 1 + avoid.strength * Math.min(depths[cell * 3 + avoid.water] / 25, DEEPEST);
+  const spill = (cell) => (carriage[cell] || isOffRoad(kinds[cell]) ? OFF_WAY : 1);
+  if (avoid.narrow) return (cell) => (1 + avoid.strength * WIDTHS[widths[cell]].clog) * spill(cell);
+  return (cell) => (1 + avoid.strength * Math.min(depths[cell * 3 + avoid.water] / 25, DEEPEST)) * spill(cell);
 }
 
 // マスごとの、1 m 進む重さ。0 は通れない

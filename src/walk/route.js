@@ -6,8 +6,8 @@ import { UNREACHED, WAYS, weightOf, burdenOf } from './field.js';
 const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
 const MOST = 700; // 矢印の数の上限
-const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 278 → 82 m になる（道のりは 537 → 641 m）
-const NARROW = 8; // 広い道で、狭い道を避ける強さ。13 m 未満の道を歩く長さが、平均 129 → 34 m になる（道のりは 545 → 581 m）
+const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 303 → 101 m になる（道のりは 583 → 735 m）
+const NARROW = 8; // 広い道で、狭い道を避ける強さ。13 m 未満の道を歩く長さが、平均 130 → 32 m になる（道のりは 583 → 656 m）
 const WALL = 3; // 離れて歩く道で、建物に近い所を避ける強さ。効き目は docs/how-it-works.md
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
