@@ -12,7 +12,10 @@ const WEIGHT = { [KIND.sidewalk]: 10, [KIND.street]: 12, [KIND.road]: 30, [KIND.
 const BESIDE_WALL = 5;
 
 const OUTSIDE = WEIGHT[KIND.street]; // 範囲の外の道を 1 m 進む重さ。範囲の中の道すじは、平均で歩道の 1.22 倍だった
-export const weightOf = (kind) => WEIGHT[kind] ?? 0; // 0 は通れない
+const YARD = 60; // 建物に近い土地（建物の敷地）を 1 m 進む重さ。公園の中ほどなど、建物から離れた土地は WEIGHT のまま
+const LOTS = [KIND.land, KIND.planting];
+// town のマスを 1 m 進む重さ。0 は通れない
+export const weightAt = ({ kinds, nearWall }, cell) => (nearWall[cell] && LOTS.includes(kinds[cell]) ? YARD : WEIGHT[kinds[cell]] ?? 0);
 export const DEEP = 0.5; // m。ひざの上。これより深い水を「深い水」とする
 const DEEPEST = 3; // m。これより深い水は、同じ重さにする
 // 避けたいものがある所の重さの倍率を、マスの番号から答える関数。avoid は { water: 水の種類の番号, strength }（深い水）か { narrow: true, strength }（狭い道）か { wall: true, strength }（建物に近い所。strength 倍）。無ければ 1 倍
@@ -21,7 +24,7 @@ const DEEPEST = 3; // m。これより深い水は、同じ重さにする
 const MIDDLE = 4;
 const OFF_CARRIAGE = 3; // 道の上の 400 か所から測って、車道らしい所を歩く長さが近い道より増える所が無くなる強さ
 const OFF_WAY = 2; // 水の浅い道と広い道で、車道らしい所と道でない土地に掛ける重さ。避けるもののために、そこへ出ないようにする
-export const isOffRoad = (kind) => kind === KIND.land || kind === KIND.planting;
+export const isOffRoad = (kind) => LOTS.includes(kind);
 export function findCarriage({ width, height, kinds }) {
   const count = width * height, far = new Float32Array(count), carriage = new Uint8Array(count);
   for (let i = 0; i < count; i++) far[i] = kinds[i] === KIND.street || kinds[i] === KIND.road ? Infinity : 0;
@@ -47,12 +50,12 @@ export function burdenOf({ kinds, depths, widths, nearWall, carriage }, avoid) {
 
 // マスごとの、1 m 進む重さ。0 は通れない
 // closed(マスの番号) が true の所は、通れないことにする
-function weigh({ width, height, kinds }, burden, closed = () => false) {
-  const count = width * height, weights = new Uint16Array(count);
+function weigh(town, burden, closed = () => false) {
+  const { width, height, kinds } = town, count = width * height, weights = new Uint16Array(count);
   let heaviest = 0;
   for (let i = 0; i < count; i++) {
     if (kinds[i] & BLOCKED || closed(i)) continue;
-    const weight = weightOf(kinds[i]), column = i % width;
+    const weight = weightAt(town, i), column = i % width;
     if (!weight) continue;
     const wall = (column && kinds[i - 1] & BLOCKED) || (column < width - 1 && kinds[i + 1] & BLOCKED) || (i >= width && kinds[i - width] & BLOCKED) || (i < count - width && kinds[i + width] & BLOCKED);
     weights[i] = Math.round((weight + (wall ? BESIDE_WALL : 0)) * burden(i));
