@@ -150,7 +150,7 @@ export function createCenterLines(town, roads) {
 export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onError }) {
   // 種類の濃さの絵。R：車の道、G：歩道や人の通る道、B：水面、A：植え込み
   const pixels = new Uint8Array(town.width * town.height * 4);
-  const channel = { [KIND.road]: 0, [KIND.street]: 0, [KIND.sidewalk]: 1, [KIND.water]: 2, [KIND.planting]: 3 };
+  const channel = { [KIND.road]: 0, [KIND.street]: 0, [KIND.motorway]: 0, [KIND.sidewalk]: 1, [KIND.water]: 2, [KIND.planting]: 3 };
   const isSidewalk = sidewalksOf(town);
   town.kinds.forEach((kind, i) => { const c = channel[kind & ~BLOCKED]; if (c !== undefined) pixels[i * 4 + (isSidewalk(i) ? 1 : c)] = 255; });
   const kindMap = new DataTexture(pixels, town.width, town.height);

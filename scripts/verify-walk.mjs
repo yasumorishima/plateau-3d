@@ -136,6 +136,9 @@ try {
   await page.click('#bird');
 
   const spots = await page.evaluate(() => globalThis.capture.spots);
+  // 高速道路（KIND.motorway）は歩けない所にしてある。行き先の旗も、その上に立たない
+  const onMotorway = await page.evaluate((all) => all.filter(({ x, z }) => globalThis.capture.kindAt(x, z) === 6).map(({ name }) => name), spots);
+  check('行き先の旗が、高速道路の上に立っていない', spots.length > 20 && !onMotorway.length, onMotorway.join('、') || `${spots.length} か所`);
   const go = (spot) => page.evaluate(({ x, z }) => globalThis.capture.place(x, z, 0), spot);
 
   // 津波：最大の波は後から来ることと、ゆっくり歩く時間

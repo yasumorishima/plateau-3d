@@ -57,7 +57,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
     // from から to へ踏み出せるか
     canStep(from, x, z) {
       const cell = cellAt(x, z);
-      if (cell < 0 || kinds[cell] & BLOCKED || kinds[cell] === KIND.water) return false;
+      if (cell < 0 || kinds[cell] & BLOCKED || [KIND.water, KIND.motorway].includes(kinds[cell])) return false;
       const start = cellAt(from.x, from.z);
       return Math.abs(heights[cell] - heights[start]) <= STEP * Math.max(1, Math.hypot(x - from.x, z - from.z));
     },
@@ -72,7 +72,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
     // いる道の幅の区分。道の上でなければ 0
     widthAt(x, z) {
       const cell = cellAt(x, z);
-      return cell < 0 || [KIND.land, KIND.water].includes(kinds[cell] & ~BLOCKED) ? 0 : widths[cell];
+      return cell < 0 || [KIND.land, KIND.water, KIND.motorway].includes(kinds[cell] & ~BLOCKED) ? 0 : widths[cell];
     },
     // 想定される水の深さ m。index は水の種類の番号
     depthAt(x, z, index) {
