@@ -1,8 +1,9 @@
 // 行き先までの道すじ：表をたどって折れ線にし、地面に矢印を並べる
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
-import { BLOCKED } from './kinds.js';
+import { BLOCKED, KIND } from './kinds.js';
 import { UNREACHED, WAYS, weightOf, burdenOf } from './field.js';
 
+const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
 const MOST = 700; // 矢印の数の上限
 const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 278 → 82 m になる（道のりは 537 → 641 m）
@@ -95,6 +96,16 @@ export function createRoute(town, onChange) {
   return {
     mesh,
     // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
+    // x, z から radius m までで、行き先まで歩いて行ける、いちばん近い道 [x, z]。無ければ null
+    streetNear(x, z, radius) {
+      const next = fields.near;
+      let best = -1, nearest = radius;
+      for (let b = -radius; next && b <= radius; b++) for (let a = -radius; a <= radius; a++) {
+        const cell = town.cellAt(x + a, z + b), far = Math.hypot(a, b);
+        if (cell >= 0 && next[cell] !== UNREACHED && STREETS.includes(kinds[cell]) && far < nearest) { nearest = far; best = cell; }
+      }
+      return best < 0 ? null : [xOf(best), zOf(best)];
+    },
     // gates（askAround と同じ形）は、近い道だけで使う。範囲の外の水の深さや道の幅は分からないので、careful では選ばない
     setGoals(spots, hazard, gates) {
       fields = {};

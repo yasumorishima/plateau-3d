@@ -233,9 +233,26 @@ try {
   await tab('行き先');
   const byNightTown = await readTown();
   check('夜は、近い避難先が減る', byNightTown.shares[0] < byDayTown.shares[0], `5 分以内の道：10 時 ${byDayTown.shares[0]}% → 23 時 ${byNightTown.shares[0]}%`);
+  // 地図の道をさわると、そこに立って、行き先までの道すじが出る。海の上など、道の無い所では立たない
+  const touch = async (x, z) => {
+    const at = await page.evaluate(([px, pz]) => globalThis.capture.onScreen(px, pz), [x, z]);
+    await (device === 'phone' ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
+    await page.waitForTimeout(900);
+    return state();
+  };
+  const stoodAt = await state(), box = await page.evaluate(() => globalThis.capture.townBox);
+  const missed = await touch(box.left - 80, box.top + box.height / 2);
+  check('道の無い所をさわっても動かず、そう伝える', Math.hypot(missed.x - stoodAt.x, missed.z - stoodAt.z) < 1 && (await page.locator('#notice').innerText()).includes('歩ける道がありません'));
+  const [endX, endZ] = await page.evaluate(() => globalThis.capture.route().points.at(-2));
+  const stood = await touch(endX, endZ);
+  await page.waitForTimeout(1500);
+  const seenRoute = await page.evaluate(() => globalThis.capture.route()?.meters);
+  check('地図の道をさわると、そこに立って道すじが出る', Math.hypot(stood.x - endX, stood.z - endZ) < 15 && await page.locator('#range-town').getAttribute('aria-pressed') === 'false' && await page.locator('#bird').getAttribute('aria-pressed') === 'true' && seenRoute >= 0, `ずれ ${Math.hypot(stood.x - endX, stood.z - endZ).toFixed(1)} m、行き先まで ${seenRoute?.toFixed(0)} m`);
+  await shot('stand');
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
   await setHour(10);
   await tab('行き先');
-  await page.click('#range-town');
+  await page.click('#bird');
   await page.waitForTimeout(700);
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
   await tab('災害の想定');
