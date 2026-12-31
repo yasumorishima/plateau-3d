@@ -1,6 +1,6 @@
 // 行き先から逆向きに広げて、どのマスからでも「次にどちらへ進めば近いか」が分かる表を作る
 import { BLOCKED, KIND } from './kinds.js';
-import { WIDTHS } from './width.js';
+import { isNarrow, WIDTHS } from './width.js';
 
 const STEP = 0.6; // m。town.js と同じ
 export const UNREACHED = 255;
@@ -12,6 +12,7 @@ const WEIGHT = { [KIND.sidewalk]: 10, [KIND.street]: 12, [KIND.road]: 30, [KIND.
 const BESIDE_WALL = 5;
 
 export const weightOf = (kind) => WEIGHT[kind] ?? 0; // 0 は通れない
+export const DEEP = 0.5; // m。ひざの上。これより深い水を「深い水」とする
 const DEEPEST = 3; // m。これより深い水は、同じ重さにする
 // 避けたいものがある所の重さの倍率を、マスの番号から答える関数。avoid は { water: 水の種類の番号, strength }（深い水）か { narrow: true, strength }（狭い道）。無ければ 1 倍
 // depths は 3 つずつ並ぶ深さ（値 ÷ 25 が m）
@@ -22,11 +23,12 @@ export function burdenOf({ depths, widths }, avoid) {
 }
 
 // マスごとの、1 m 進む重さ。0 は通れない
-function weigh({ width, height, kinds }, burden) {
+// closed(マスの番号) が true の所は、通れないことにする
+function weigh({ width, height, kinds }, burden, closed = () => false) {
   const count = width * height, weights = new Uint16Array(count);
   let heaviest = 0;
   for (let i = 0; i < count; i++) {
-    if (kinds[i] & BLOCKED) continue;
+    if (kinds[i] & BLOCKED || closed(i)) continue;
     const weight = weightOf(kinds[i]), column = i % width;
     if (!weight) continue;
     const wall = (column && kinds[i - 1] & BLOCKED) || (column < width - 1 && kinds[i + 1] & BLOCKED) || (i >= width && kinds[i - width] & BLOCKED) || (i < count - width && kinds[i + width] & BLOCKED);
@@ -68,15 +70,31 @@ function spread({ width, height, heights }, { weights, heaviest }, starts, reach
 
 // start のマスから、道すじと同じ道の選び方で歩いた長さ m の表。limit m より先は Infinity
 // 長さは 8 つの向きだけで測るので、まっすぐ歩くより最大 8% 長く出る（範囲は狭めになる）
-export function buildReach(town, start, limit) {
+export function buildReach(town, start, limit, closed) {
   const meters = new Float32Array(town.width * town.height).fill(Infinity);
   meters[start] = 0;
-  spread(town, weigh(town, () => 1), [start], (other, cell, way) => {
+  spread(town, weigh(town, () => 1, closed), [start], (other, cell, way) => {
     const far = meters[cell] + (way > 3 ? Math.SQRT2 : 1);
     if (far > limit) return false;
     meters[other] = far;
   });
   return meters;
+}
+
+// 歩いて着ける範囲の 2 つの表：all はどこを通ってもよいとき、clean は avoid（深い水か狭い道）を通らないとき
+export function buildReaches(town, start, limit, avoid) {
+  const all = buildReach(town, start, limit);
+  if (!avoid) return { all, clean: all };
+  const { kinds, depths, widths } = town;
+  if (!avoid.narrow) {
+    const isDeep = (cell) => depths[cell * 3 + avoid.water] / 25 >= DEEP;
+    return { all, clean: isDeep(start) ? new Float32Array(all.length).fill(Infinity) : buildReach(town, start, limit, isDeep) };
+  }
+  // 狭い道の上にいるときは、そこから出るまでの間だけは通ってよいことにする
+  const isThin = (cell) => [KIND.street, KIND.road, KIND.sidewalk].includes(kinds[cell]) && isNarrow(widths[cell]);
+  let exit = Infinity;
+  for (let i = 0; i < all.length; i++) if (all[i] < exit && !isThin(i)) exit = all[i];
+  return { all, clean: buildReach(town, start, limit, (cell) => all[cell] > exit && isThin(cell)) };
 }
 
 // goals はマスの番号の並び。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）

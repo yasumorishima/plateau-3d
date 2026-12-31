@@ -155,7 +155,7 @@ try {
   // ゆっくり歩いて着ける範囲：地図のように見え、近い避難場所が範囲に入り、道すじの長さと食い違わない
   await tab('行き先');
   await page.click('#range');
-  await page.waitForFunction(() => document.querySelectorAll('#range-legend li').length === 2 && globalThis.capture.reachTo(globalThis.capture.state().x, globalThis.capture.state().z) < 5, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll('#range-legend li').length === 3 && globalThis.capture.reachTo(globalThis.capture.state().x, globalThis.capture.state().z) < 5, null, { timeout: 15000 });
   await page.waitForTimeout(1500);
   const reach = await page.evaluate(() => {
     const { spots, route, reachTo, reachLimits, state } = globalThis.capture, { goal, meters } = route(), { x, z } = state();
@@ -166,15 +166,45 @@ try {
   const legend = await page.locator('#range-legend').innerText(), counts = [...legend.matchAll(/避難場所 (\d+) か所/g)].map(([, count]) => Number(count));
   check('歩いて着ける範囲の表が、道すじの長さと合う', reach.table >= reach.meters * 0.93 - 5 && reach.table <= reach.meters * 1.1 + 5, `${reach.goal}：道すじ ${reach.meters.toFixed(0)} m・表 ${reach.table.toFixed(0)} m`);
   check('範囲に、まっすぐの距離より短く着ける所が無い', reach.inside > 0 && reach.shorter === 0, `範囲の中の旗 ${reach.inside} か所`);
-  check('範囲に入る避難場所の数が出る', counts.length === 2 && counts[1] >= counts[0] && counts[1] >= (reach.meters < reach.limits[1] * 0.9 ? 1 : 0), legend.replace(/\n/g, '、'));
-  check('範囲は、大丈夫という意味ではないことを出す', (await page.locator('#range-box').innerText()).includes('大丈夫、という意味ではありません'));
+  check('範囲に入る避難場所の数が出る', counts.length === 2 && counts[1] >= counts[0] && counts[1] + Number(legend.match(/を通る：(\d+) か所/)?.[1]) >= (reach.meters < reach.limits[1] * 0.9 ? 1 : 0), legend.replace(/\n/g, '、'));
+  check('範囲は、安全という意味ではないことを出す', (await page.locator('#range-box').innerText()).includes('安全、という意味ではありません'));
   await shot('range');
   if (device === 'phone') {
     const box = await page.locator('#bottom').boundingBox();
     check('範囲を見るときも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
+  // 高潮の想定で、水の浅い所から：深い水を通らない範囲は全体より狭く、深い水の中へは届かない
+  await tab('災害の想定');
+  await press(facts[1][2]);
+  await tab('行き先');
+  const shallow = await page.evaluate(() => {
+    const isDeep = ({ x, z }) => [-5, 0, 5].every((a) => [-5, 0, 5].every((b) => globalThis.capture.facts(x + a, z + b)[1][1] >= 0.5));
+    const { spots } = globalThis.capture, near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+    // まわりに深い水の中の旗がある、浅い所の旗
+    return spots.filter(({ x, z }) => globalThis.capture.facts(x, z)[1][1] < 0.3).map((spot) => ({ x: spot.x, z: spot.z, name: spot.name, deep: spots.filter((other) => near(spot, other) < 230 && isDeep(other)) })).sort((a, b) => b.deep.length - a.deep.length)[0];
+  });
+  await go(shallow);
+  await page.waitForFunction(({ x, z }) => globalThis.capture.reachTo(x, z) < 5 && globalThis.capture.reachTo(x, z, 'clean') < 5, shallow, { timeout: 15000 });
+  await page.waitForTimeout(800);
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
+  const split = await page.evaluate(({ spots, deep }) => ({
+    leaked: deep.filter(({ x, z }) => globalThis.capture.reachTo(x, z, 'clean') < Infinity).length, deep: deep.filter(({ x, z }) => globalThis.capture.reachTo(x, z) < Infinity).length,
+    clean: spots.filter(({ x, z }) => globalThis.capture.reachTo(x, z, 'clean') < Infinity).length, shorter: spots.filter(({ x, z }) => globalThis.capture.reachTo(x, z, 'clean') < globalThis.capture.reachTo(x, z) - 6).length,
+  }), { spots, deep: shallow.deep });
+  check('深い水を通らない範囲は、深い水の中へ届かない', split.deep > 0 && split.leaked === 0 && split.clean > 0 && split.shorter === 0, `${shallow.name}から：深い水の中の旗 ${split.deep} か所、深い水を通らずに着ける旗 ${split.clean} か所`);
+  const [badge, here] = [await page.locator('#goal-tag').boundingBox(), await page.locator('#here').boundingBox()];
+  check('行き先の札が、いまいる所の印に重ならない', !badge || badge.y + badge.height <= here.y + here.height / 2 - 20 || badge.y >= here.y + here.height / 2 + 20 || badge.x + badge.width <= here.x || badge.x >= here.x + here.width, badge && `札 ${badge.y.toFixed(0)}～${(badge.y + badge.height).toFixed(0)} px、印の中心 ${(here.y + here.height / 2).toFixed(0)} px`);
+  await shot('range-split');
   await page.click('#range');
   check('範囲を消すと、歩く画面に戻る', await page.locator('#bird').getAttribute('aria-pressed') === 'false' && await page.locator('#range-box').isHidden());
+  // いまいる所の旗のカードを閉じて、もう一度範囲を出し入れしても、同じカードは開かない
+  await page.waitForTimeout(500);
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
+  await page.click('#range');
+  await page.waitForTimeout(500);
+  await page.click('#range');
+  await page.waitForTimeout(700);
+  check('範囲を出し入れしても、見たカードがまた開かない', !await page.locator('#card[open]').count());
   await tab('災害の想定');
 
   // 近い道と水の浅い道：高潮の想定で、差のはっきり出る所を選んで見くらべる
