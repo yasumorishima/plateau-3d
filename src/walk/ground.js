@@ -1,6 +1,7 @@
 // 歩く街の地面と、重ねる水。道はアスファルト、そのほかは航空写真（地理院タイル）
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, LinearFilter, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, RedFormat, SRGBColorSpace, Vector4 } from 'three';
+import { Group, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, LinearFilter, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, RedFormat, SRGBColorSpace, Vector4 } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
+import { WALL_COLORS } from './wallColors.js';
 import { describeLand, LEVELS, WATER } from './land.js';
 import { createNoise, passPlace, SURFACE_GLSL, WATER_GLSL } from './surface.js';
 
@@ -236,27 +237,55 @@ export function createFlood(town, index, shared) {
   return { mesh, rise };
 }
 
-// 液状化の起こりやすさの色を、地面に薄く重ねる
-export function createLandLayer(town, opacity) {
-  const pixels = new Uint8Array(town.width * town.height * 4);
-  const colors = LEVELS.map(({ color }) => { const value = parseInt(color.slice(1), 16); return [value >> 16, value >> 8 & 255, value & 255]; });
-  const known = new Map();
-  for (let i = 0; i < town.width * town.height; i++) {
-    const natural = town.lands[i * 3], made = town.lands[i * 3 + 1], key = natural * 256 + made;
-    if (!known.has(key)) known.set(key, describeLand(natural, made)?.level ?? 0);
-    pixels.set(colors[known.get(key)], i * 4);
-    pixels[i * 4 + 3] = !(natural + made) || (natural === WATER && !made) || (town.kinds[i] & ~BLOCKED) === KIND.water ? 0 : 255;
+// 地面に薄く重ねる色。show('land') で液状化の傾向、show('wall') で建物に近い所、show(null) で消す
+export function createTint(town, opacity) {
+  const count = town.width * town.height;
+  const rgb = (color) => { const value = parseInt(color.slice(1), 16); return [value >> 16, value >> 8 & 255, value & 255]; };
+  const isWater = (i) => (town.kinds[i] & ~BLOCKED) === KIND.water;
+  // colorAt は、マスの番号から [赤, 緑, 青] を答える。null なら塗らない
+  function paint(colorAt) {
+    const pixels = new Uint8Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const color = isWater(i) ? null : colorAt(i);
+      if (color) { pixels.set(color, i * 4); pixels[i * 4 + 3] = 255; }
+    }
+    const map = new DataTexture(pixels, town.width, town.height);
+    return Object.assign(map, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearFilter, needsUpdate: true });
   }
-  const map = new DataTexture(pixels, town.width, town.height);
-  Object.assign(map, { colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearFilter, needsUpdate: true });
-  const geometry = buildMesh(town, (cell) => town.heights[cell] + 0.06);
-  const { position } = geometry.attributes, uv = new Float32Array(position.count * 2);
-  for (let i = 0; i < position.count; i++) uv.set([(position.getX(i) - town.left) / town.width, (position.getZ(i) - town.top) / town.height], i * 2);
-  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
-  const mesh = new Mesh(geometry, new MeshLambertMaterial({ map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
-  mesh.renderOrder = 2;
-  mesh.visible = false;
-  return mesh;
+  const levels = LEVELS.map(({ color }) => rgb(color)), known = new Map();
+  const near = rgb(WALL_COLORS.near), away = rgb(WALL_COLORS.away);
+  const colors = {
+    land(i) {
+      const natural = town.lands[i * 3], made = town.lands[i * 3 + 1], key = natural * 256 + made;
+      if (!key || (natural === WATER && !made)) return null;
+      if (!known.has(key)) known.set(key, levels[describeLand(natural, made)?.level ?? 0]);
+      return known.get(key);
+    },
+    wall: (i) => (town.nearWall[i] ? near : away),
+  };
+  const maps = {}; // 初めて見せるときに作る
+  let mesh = null;
+  const group = new Group();
+  function build(map) {
+    const geometry = buildMesh(town, (cell) => town.heights[cell] + 0.06);
+    const { position } = geometry.attributes, uv = new Float32Array(position.count * 2);
+    for (let i = 0; i < position.count; i++) uv.set([(position.getX(i) - town.left) / town.width, (position.getZ(i) - town.top) / town.height], i * 2);
+    geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+    mesh = new Mesh(geometry, new MeshLambertMaterial({ map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
+    mesh.renderOrder = 2;
+    group.add(mesh);
+  }
+  return {
+    group,
+    show(name) {
+      group.visible = Boolean(name);
+      if (!name) return;
+      maps[name] ??= paint(colors[name]);
+      if (!mesh) build(maps[name]);
+      mesh.material.map = maps[name];
+    },
+    setOpacity(value) { opacity = value; if (mesh) mesh.material.opacity = value; },
+  };
 }
 
 export const createSurfaceUniforms = () => ({

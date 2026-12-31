@@ -9,7 +9,7 @@ import { createSky, createSkyUniforms } from '../sky.js';
 import { createNightUniforms } from '../windows.js';
 import { lightAt } from './day.js';
 import { createClouds } from './clouds.js';
-import { createCenterLines, createFlood, createGround, createLampMap, createLandLayer, createSurfaceUniforms, townBox } from './ground.js';
+import { createCenterLines, createFlood, createGround, createLampMap, createTint, createSurfaceUniforms, townBox } from './ground.js';
 import { createHero, HERO_HEIGHT } from './hero.js';
 import { createInput } from './input.js';
 import { createPanel, depthWords } from './panel.js';
@@ -124,8 +124,8 @@ scene.add(ground.mesh, createCenterLines(town, map.roads), lamps.mesh, cars.grou
 const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
 floods.forEach(({ mesh }) => scene.add(mesh));
 const LAND_OPACITY = { walk: 0.2, bird: 0.45 }; // 歩く高さでは、街が実物らしく見えるように薄くする
-const landLayer = createLandLayer(town, LAND_OPACITY.walk);
-scene.add(landLayer);
+const tint = createTint(town, LAND_OPACITY.walk);
+scene.add(tint.group);
 
 // ---- 主人公
 const hero = createHero();
@@ -149,6 +149,7 @@ const spots = [
   ...map.shelters.map((spot) => ({ ...spot, kind: 'shelter', flag: createFlag('#28b487', 'shelter') })),
   ...map.supplies.map((spot) => ({ ...spot, kind: 'supply', flag: createFlag('#2f8fe0', 'supply') })),
   ...map.toilets.map((spot) => ({ ...spot, kind: 'toilet', flag: createFlag('#9a78e0', 'toilet') })),
+  ...map.open.map((spot) => ({ ...spot, kind: 'open', flag: createFlag('#7cc243', 'open') })),
 ];
 for (const spot of spots) {
   spot.flag.group.position.set(spot.x, town.heightAt(spot.x, spot.z), spot.z);
@@ -161,12 +162,12 @@ scene.add(route.mesh);
 let goalKey = '';
 function refreshRoute() {
   const goals = spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
-  const key = goals.map(({ name }) => name).join('/') + goalKind + waterIndex + isQuake;
+  const key = goals.map(({ name }) => name).join('/') + goalKind + waterIndex + quake;
   if (key === goalKey) return;
   goalKey = key;
   paths = {};
   path = null;
-  route.setGoals(goals, isQuake ? { narrow: true } : waterIndex >= 0 ? { water: waterIndex } : null);
+  route.setGoals(goals, quake === 'after' ? { narrow: true } : waterIndex >= 0 ? { water: waterIndex } : null);
 }
 // 行き先や見方を選んだら、道すじの進む方（上から見るときは行き先の方）へ、視点を回す
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -188,24 +189,24 @@ let waterIndex = -1;
 let rise = 0;
 const depthNow = (x, z) => town.depthAt(x, z, waterIndex) * rise;
 
-let isQuake = false; // 「地震と地面」を選んでいるか（水の想定とは、どちらか片方だけ）
+let quake = null; // 地震のどの場面を選んでいるか。'shake'（揺れ：落ちてくる物）か 'after'（揺れの後：液状化と狭い道）。水の想定とは、どちらか片方だけ
 // index は水の種類の番号。-1 は水なし
-function setWater(index, quake = false) {
+function setWater(index, scene = null) {
   waterIndex = index;
-  isQuake = quake;
-  landLayer.visible = quake;
+  quake = scene;
+  tint.show({ shake: 'wall', after: 'land' }[quake]);
   rise = 0;
   walked = 0;
   floods.forEach(({ mesh }, i) => { mesh.visible = i === index; });
-  setGoal(index < 0 && !quake ? 'stamp' : 'shelter');
-  panel.markWater(quake ? walk.water.length : index);
-  panel.showLand(quake);
+  setGoal(quake === 'shake' ? 'open' : index < 0 && !quake ? 'stamp' : 'shelter');
+  panel.markHazard(quake ?? index);
+  panel.showQuake(quake);
 }
 // 避難場所は、選んだ災害の種類で指定されていて、選んだ時刻に受け入れている所だけを案内する（災害を選んでいないときは、種類を問わない）
 function isOpen(spot) {
   if (spot.kind === 'stamp') return !stamped.has(spot.name);
   if (spot.kind !== 'shelter') return true;
-  const hazard = isQuake ? walk.land.id : walk.water[waterIndex]?.id;
+  const hazard = quake ? walk.land.id : walk.water[waterIndex]?.id;
   return (!hazard || spot.for.includes(hazard)) && isWithinHours(spot);
 }
 function isWithinHours({ open }) {
@@ -216,8 +217,8 @@ function isWithinHours({ open }) {
 function refreshFlags() {
   for (const spot of spots) {
     spot.flag.setDone(!isOpen(spot) || spot.kind !== goalKind);
-    // 旗が重なる所では、いまの行き先の旗だけを立てる
-    spot.flag.group.visible = spot.kind === goalKind || !spots.some((other) => other.kind === goalKind && Math.hypot(other.x - spot.x, other.z - spot.z) < ARRIVE);
+    // 旗が重なる所では、いまの行き先の旗だけを立てる。広い所の旗は、行き先に選んだときだけ
+    spot.flag.group.visible = spot.kind === goalKind || spot.kind !== 'open' && !spots.some((other) => other.kind === goalKind && Math.hypot(other.x - spot.x, other.z - spot.z) < ARRIVE);
   }
   panel.setStamps(stamped.size, map.stamps.length);
   refreshRoute();
@@ -253,11 +254,11 @@ function updateRoute() {
   const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
   if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.flooded === flooded) return;
   routeAt = { x: at.x, z: at.z, bird: view.bird, flooded };
-  const hasHazard = isQuake || waterIndex >= 0;
+  const hasHazard = quake === 'after' || waterIndex >= 0;
   paths = { near: measurePath(route.find('near', at.x, at.z, 14)), careful: hasHazard ? measurePath(route.find('careful', at.x, at.z, 14)) : null };
   path = paths[routeMode] ?? paths.near;
   if (!hasHazard) panel.setRoutes(null);
-  else if (paths.near && paths.careful) panel.setRoutes(paths, routeMode, isQuake); // 作っている間は、前の値を出しておく
+  else if (paths.near && paths.careful) panel.setRoutes(paths, routeMode, quake === 'after'); // 作っている間は、前の値を出しておく
   route.draw(path, { size: view.bird ? 7 : 1.3, spacing: view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
   if (isTurnWanted && path && (!hasHazard || paths[routeMode])) {
     isTurnWanted = false;
@@ -275,6 +276,7 @@ function arrive(spot) {
     panel.showStamp({ name: spot.name, depths, isNew, land: town.landAt(spot.x, spot.z), count: stamped.size, total: map.stamps.length });
   } else if (spot.kind === 'supply') panel.showSupply({ name: spot.name, equipment: spot.equipment, depths });
   else if (spot.kind === 'toilet') panel.showToilet(spot);
+  else if (spot.kind === 'open') panel.showOpen(spot);
   else {
     panel.showShelter({
       name: spot.name,
@@ -323,10 +325,10 @@ function setHour(next, kind) {
 panel.connect({
   setHour, setAuto,
   setWater(index) { setAuto(false); setWater(index); faceRoute(); },
-  setQuake() { setAuto(false); setWater(-1, true); faceRoute(); },
+  setQuake(scene) { setAuto(false); setWater(-1, scene); faceRoute(); },
   setGoal(kind) { setAuto(false); setGoal(kind); faceRoute(); },
   setRouteMode(mode) { routeMode = mode; faceRoute(); },
-  setBird(bird) { view.bird = bird; landLayer.material.opacity = LAND_OPACITY[bird ? 'bird' : 'walk']; centerView(); faceRoute(); },
+  setBird(bird) { view.bird = bird; tint.setOpacity(LAND_OPACITY[bird ? 'bird' : 'walk']); centerView(); faceRoute(); },
   isReady: () => ready,
 });
 const input = createInput(stage, $('stick'), { isPad: panel.isPad, onTouch: panel.setTouch });
@@ -495,7 +497,8 @@ function updateHud(now) {
   if (!ready) panel.loading(countPending());
   const depth = town.depthAt(at.x, at.z, waterIndex);
   panel.setDepth(waterIndex < 0 ? null : { depth, words: depthWords(depth) });
-  panel.setLand(isQuake ? town.landAt(at.x, at.z) : null, town.widthAt(at.x, at.z));
+  if (quake === 'shake') panel.setWall(town.isNearWall(at.x, at.z));
+  else panel.setLand(quake ? town.landAt(at.x, at.z) : null, town.widthAt(at.x, at.z));
   updateRoute();
   const nearest = path ? null : nearestGoal(at.x, at.z); // 道すじが出る前や、道から離れた所では、まっすぐの距離を出す
   const spot = path?.goal ?? nearest?.spot;
@@ -607,6 +610,7 @@ if (params.has('capture')) {
     routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, goal }]) => [mode, { meters, deepest, deep, narrow, goal: goal.name }])),
     route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, deepest: path.deepest, arrows: route.mesh.count },
     land: town.landAt,
-    facts: (x, z) => walk.water.map(({ name }, i) => [name, town.depthAt(x, z, i)]),
+    isNearWall: town.isNearWall,
+    facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),
   };
 }

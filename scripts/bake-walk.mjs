@@ -4,7 +4,7 @@
 // 書くもの：同じフォルダの ground.png・water.png・land.png・map.json
 //   ground：R・G＝地面の高さ（(R×256＋G)÷100−30 m）、B＝種類（下の KIND。建物のある所は BLOCKED を足す）
 //   water：R・G・B＝water に書いた順の、想定される水の深さ（値÷25 m。0 は水が来ない）
-//   land：R＝元の地形、G＝人が手を加えた地形（番号は src/walk/land.js の LANDS の順。0 は無し）、B＝その道（道沿いの敷地なら、面した道）の幅の区分（src/walk/width.js の番号。0 は道から離れた所）
+//   land：R＝元の地形、G＝人が手を加えた地形（番号は src/walk/land.js の LANDS の順。0 は無し）、B＝その道（道沿いの敷地なら、面した道）の幅の区分（src/walk/width.js の番号。0 は道から離れた所）に、建物に近い所なら NEAR_WALL を足したもの
 //   map：車の走る道の線、避難場所、スタンプの場所、街路樹と街灯（どれも画面の座標 x=東・z=南 m）
 // どれも 1 マス 1 m。左上が北西の角。
 import { readFile, writeFile } from 'node:fs/promises';
@@ -17,7 +17,7 @@ import { createFrame } from '../src/frame.js';
 import { decodePng } from '../src/png.js';
 import { BLOCKED, KIND } from '../src/walk/kinds.js';
 import { LANDS } from '../src/walk/land.js';
-import { WIDTHS } from '../src/walk/width.js';
+import { NEAR_WALL, WIDTHS } from '../src/walk/width.js';
 
 const id = process.argv[2];
 const [city, place] = id.split('/');
@@ -311,6 +311,35 @@ function doorOf({ name, building, at }) {
 }
 const stamps = walk.stamps.map(doorOf);
 
+// ---- 落ちてくる物に注意する所：建物の高さの半分より近い所。外壁の診断指針（建設省、1990）と国総研（2017）が、外壁の落ちる範囲を高さの 2 分の 1 としている
+const nearWall = new Uint8Array(cells);
+for (let i = 0; i < cells; i++) {
+  if (!(kind[i] & BLOCKED)) continue;
+  const reach = (highest[i] - ground[i]) / 2, column = i % width, row = (i - column) / width;
+  if (reach < 1) continue;
+  // まわりが同じか高い建物のマスは、外側のマスが受け持つ
+  if ([1, -1, width, -width].every((step) => kind[i + step] & BLOCKED && highest[i + step] >= highest[i] - 0.5)) continue;
+  for (let r = Math.max(0, Math.ceil(row - reach)); r <= Math.min(height - 1, row + reach); r++) {
+    const wide = Math.sqrt(reach * reach - (r - row) ** 2);
+    nearWall.fill(1, r * width + Math.max(0, Math.ceil(column - wide)), r * width + Math.min(width - 1, Math.floor(column + wide)) + 1);
+  }
+}
+// 建物から離れた広い所：指定した公園の中で、まわり 5 m も建物から離れている、歩いて行けるいちばん近いマス（車道は除く）
+const open = (walk.shake?.open ?? []).map(({ name, at }) => {
+  const from = frame.toLocal(...at, 0);
+  let best = -1, nearest = Infinity;
+  for (let i = 0; i < cells; i++) {
+    const column = i % width, row = (i - column) / width, distance = Math.hypot(left + column + 0.5 - from.x, top + row + 0.5 - from.z);
+    if (distance >= nearest || !reached[i] || kind[i] === KIND.road || column < 5 || row < 5 || column >= width - 5 || row >= height - 5) continue;
+    let isClear = true;
+    for (let b = -5; b <= 5 && isClear; b++) for (let a = -5; a <= 5; a++) if (nearWall[i + b * width + a]) { isClear = false; break; }
+    if (isClear) { nearest = distance; best = i; }
+  }
+  if (nearest > 60) throw new Error(`${name}：近くに、建物から離れた広い所が無い`);
+  console.log(`${name}：指定の位置から ${nearest.toFixed(0)} m の広い所`);
+  return { name, x: left + best % width + 0.5, z: top + Math.floor(best / width) + 0.5 };
+});
+
 // ---- 水：想定される水面の高さと地面の差。元の区分（0.5 m 未満など）からはみ出した分は、区分に合わせる
 const RANKS = { '0.5m未満': [0.05, 0.5], '0.5m以上3m未満': [0.5, 3], '3m以上5m未満': [3, 5], '5m以上10m未満': [5, 10], '10m以上20m未満': [10, 20] };
 const depths = [];
@@ -520,7 +549,7 @@ function png(pixel) {
 }
 const groundPng = png((i) => { const v = Math.round((ground[i] + 30) * 100); return [v >> 8, v & 255, kind[i]]; });
 const waterPng = png((i) => [0, 1, 2].map((k) => Math.min(255, Math.ceil((depths[k]?.[i] ?? 0) * 25))));
-const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, toilets, stamps, trees: [...trees, ...planted], lamps });
+const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, toilets, open, stamps, trees: [...trees, ...planted], lamps });
 await writeFile(new URL('ground.png', folder), groundPng);
 await writeFile(new URL('water.png', folder), waterPng);
 // 道の幅（歩道もふくむ）：PLATEAU の道路の形の中で、そのマスをふくむいちばん大きな円の直径を幅とみなす。
@@ -557,7 +586,7 @@ for (let far = 0; far < 12; far++) {
   }
   edge = next;
 }
-const landPng = png((i) => [lands[0][i], lands[1][i], widths[i]]);
+const landPng = png((i) => [lands[0][i], lands[1][i], widths[i] + (nearWall[i] ? NEAR_WALL : 0)]);
 await writeFile(new URL('land.png', folder), landPng);
 await writeFile(new URL('map.json', folder), `${map}\n`);
 console.log(`${width}×${height} マス、ground ${groundPng.length >> 10} KB、water ${waterPng.length >> 10} KB、land ${landPng.length >> 10} KB、map ${map.length >> 10} KB、道 ${roads.length} 本、避難場所と津波避難施設 ${shelters.length} か所、給水所 ${supplies.length} か所、トイレ ${toilets.length} か所、木 ${trees.length}＋${planted.length} 本、街灯 ${lamps.length} 本`);
