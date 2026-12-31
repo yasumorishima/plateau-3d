@@ -14,7 +14,12 @@
   "planted": "minatomirai",
   "furniture": "14100_frn_lod3",
   "water": [
-    { "id": "tsunami", "name": "津波", "dataset": "14100_tnm_14_1", "shelter": "skhb05" },
+    { "id": "tsunami", "name": "津波", "dataset": "14100_tnm_14_1", "shelter": "skhb05",
+      "warning": "最大の波は後から来ます。揺れたら、すぐ高い所へ。",
+      "timing": {
+        "text": "神奈川県の津波浸水想定（2015 年）では、横浜市中区の沖で最大の波が来るのは、慶長型の地震で 97 分後、相模トラフ西側の地震で 126 分後です。これは、いちばん大きな波の時間です。その前の波で水につかることがあります。街なかに水が届く時間は、この資料に載っていません。何分までなら大丈夫、という目安にはできません。",
+        "link": { "text": "津波浸水想定について（解説）（神奈川県）", "url": "https://www.pref.kanagawa.jp/uploaded/attachment/774580.pdf" }
+      } },
     { "id": "surge", "name": "高潮", "dataset": "14100_htd_14_1", "shelter": "skhb03" },
     { "id": "flood", "name": "大岡川の洪水", "short": "洪水", "dataset": "14100_fld_pref_oookagawa_oookagawa-hinogawa-etc_l2", "shelter": "skhb01" }
   ],

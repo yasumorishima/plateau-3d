@@ -35,6 +35,8 @@ const areaId = `${city}/${place}`;
 const walk = scenes[`${folder}/scene.json`];
 
 const SPEED = 9; // m/秒。いちばん速く走ったとき（街を見て回りやすいよう、本当の歩く速さより速くしてある）
+// 手助けが要る人といっしょに避難するときの速さ（0.53 m/秒）。横浜市の地震被害想定（2026 年 10 月、手法編 4 章）の値
+const SLOW_WALK = 0.53 * 60; // m/分
 const REAL_WALK = 80; // m/分。道のりを、ふつうに歩いたときの時間に直す
 const ARRIVE = 7; // m。旗にこれだけ近づいたら着いたとみなす
 const RISE_SECONDS = 6; // 水が想定の高さまで上がる時間（見せるための演出で、実際の速さではない）
@@ -201,6 +203,7 @@ function setWater(index, scene = null) {
   setGoal(quake === 'shake' ? 'open' : index < 0 && !quake ? 'stamp' : 'shelter');
   panel.markHazard(quake ?? index);
   panel.showQuake(quake);
+  panel.setWarning(walk.water[index]?.warning);
 }
 // 避難場所は、選んだ災害の種類で指定されていて、選んだ時刻に受け入れている所だけを案内する（災害を選んでいないときは、種類を問わない）
 function isOpen(spot) {
@@ -509,6 +512,7 @@ function updateHud(now) {
     isRoute: !!path,
     distance: meters,
     minutes: meters / REAL_WALK,
+    slowMinutes: goalKind === 'shelter' ? meters / SLOW_WALK : undefined,
     deepest: waterIndex >= 0 ? path?.deepest : undefined,
     angle: wrap(view.yaw - yawTo(ax, az)),
   }, goalKind);

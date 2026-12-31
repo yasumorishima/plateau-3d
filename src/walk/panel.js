@@ -52,20 +52,22 @@ export function createPanel(walk) {
     bar.style.width = `${Math.min(depth / 3, 1) * 100}%`;
     return make('li', {}, make('span', { textContent: name }), make('b', { textContent: depth ? metersOf(depth) : '0 m' }), make('div', { className: 'bar' }, bar), make('small', { textContent: depthWords(depth) }));
   }));
-  // 大事な 3 つを先に出し、残りはたたんでおく
+  // 大事な 4 つを先に出し、残りはたたんでおく
   const fold = (title, ...children) => make('details', {}, make('summary', { textContent: title }), ...children);
   const about = () => open(
     make('h2', { textContent: 'この画面について' }),
     make('ul', { className: 'key' },
+      make('li', {}, make('b', { textContent: 'あくまで参考の画面' }), make('span', { textContent: '個人が公開データから作ったもので、国や市が作ったものではありません。データの誤りや古い所、実際との違いがありえます。避難の判断には使わないでください。' })),
       make('li', {}, make('b', { textContent: '水の深さは、想定で最大の場合' }), make('span', { textContent: '必ずこうなる、または水の来ない所なら安全だ、という意味ではありません。' })),
       make('li', {}, make('b', { textContent: '黄色い矢印は、計算した目安' }), make('span', { textContent: '国や市が決めた避難経路ではありません。信号や横断歩道の位置、工事・通行止め、物でふさがることは考えていません。' })),
       make('li', {}, make('b', { textContent: '避難は、公式の情報で確かめる' }), make('span', {}, link(walk.official))),
     ),
     make('div', {},
       fold('水の深さと「水の浅い道」', text('深さは、国や県が想定した最大のものを、3D都市モデルの浸水想定区域データから出しています。水が上がる速さは、見せるための演出です。「水の浅い道」は、想定で最大の深さのときに、深い所をなるべく避けた道です。浅い所でも、流れやふたの外れた穴で危ないことがあり、安全な道という意味ではありません。')),
+      ...walk.water.filter(({ timing }) => timing).map(({ name, timing }) => fold(`${name}が来る時間`, text(timing.text), make('p', {}, link(timing.link)))),
       fold('揺れ', text('オレンジの所は、建物の高さの半分より近い所です。国の外壁の診断指針（1990 年）などが、外壁の落ちる範囲を「高さの 2 分の 1」としているのをもとにしました。建物の形だけから出した目安で、その建物から物が落ちるという意味ではありません。緑の所なら安全という意味でもありません。電線やブロック塀、木は入っていません。'), make('p', {}, link({ text: '外壁の診断指針（国土交通省）', url: 'https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html' }), '、', link({ text: '緊急地震速報を見聞きしたときの行動（気象庁）', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' }))),
       fold('揺れの後', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。「広い道」は、内閣府（2013 年）の道のふさがり方の式で、狭い道ほど係数が大きいことをもとに、狭い道を避けて選んだ道すじです。広い道でも、落ちてくる窓ガラスや看板に注意してください。道の幅は 3D 都市モデルの道路の形から測った目安です。揺れの強さや、建物ごとの倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
-      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。カモメは、見て回りやすいように、人より速く走ります。`)),
+      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
       fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
@@ -201,6 +203,10 @@ export function createPanel(walk) {
       set('depth-words', value.words);
       $('depth-level').style.height = `${Math.min(value.depth / 1.65, 1) * 100}%`;
     },
+    setWarning(value) {
+      $('water-warning').hidden = !value;
+      set('water-warning', value ?? '');
+    },
     showQuake(scene) {
       $('land-box').hidden = !scene;
       goalButtons.open.hidden = scene !== 'shake'; // 広い所は、揺れのときだけの行き先
@@ -231,10 +237,10 @@ export function createPanel(walk) {
     },
     setGoal(goal, kind) {
       set('goal-name', goal ? goal.name : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
-      set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分` : '');
+      set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分${goal.slowMinutes ? `（ゆっくり ${Math.max(1, Math.round(goal.slowMinutes))} 分）` : ''}` : '');
       $('goal-arrow').hidden = !goal;
       $('goal-note').hidden = !goal || !['shelter', 'open'].includes(kind);
-      set('goal-note', kind === 'open' ? '市が指定した避難場所の案内ではありません' : '歩く道の目安。市の避難経路ではありません');
+      set('goal-note', kind === 'open' ? 'あくまで参考。市が指定した避難場所の案内ではありません' : 'あくまで参考。市の避難経路ではありません');
       $('way').hidden = goal?.deepest === undefined;
       if (goal?.deepest !== undefined) set('way-value', goal.deepest ? metersOf(goal.deepest) : '0 m');
       $('auto').disabled = !goal;
