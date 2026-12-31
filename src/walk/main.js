@@ -202,6 +202,7 @@ function refreshRoute() {
 }
 // 行き先や見方を選んだら、道すじの進む方（上から見るときは行き先の方）へ、視点を回す
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
+const LOOK_AHEAD = 10; // m。道すじのこの先へ向く。14 m では、足元ですぐ曲がる所で、初めの矢印が画面の外に出ることがあった
 let isTurnWanted = false, turnTo = null;
 function faceRoute() {
   if (view.range) return; // 範囲を見る間は、向きを変えない
@@ -375,7 +376,7 @@ function updateRoute() {
   if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.range === view.range && routeAt.flooded === flooded) return;
   routeAt = { x: at.x, z: at.z, bird: view.bird, range: view.range, flooded };
   const caution = { shake: 'wall', after: 'narrow' }[quake] ?? (waterIndex >= 0 ? 'deep' : slopes ? 'slope' : null), hasChoice = caution !== null;
-  paths = { near: measurePath(route.find('near', at.x, at.z, 14)), careful: hasChoice ? measurePath(route.find('careful', at.x, at.z, 14)) : null };
+  paths = { near: measurePath(route.find('near', at.x, at.z, LOOK_AHEAD)), careful: hasChoice ? measurePath(route.find('careful', at.x, at.z, LOOK_AHEAD)) : null };
   if (paths.near && paths.careful && !isWorthIt(paths.near, paths.careful, caution)) paths.careful = paths.near;
   path = paths[routeMode] ?? paths.near;
   if (!hasChoice || caution === 'slope' && (!paths.careful || paths.careful === paths.near)) panel.setRoutes(null); // 坂は、避けられる所でだけ選べるようにする
