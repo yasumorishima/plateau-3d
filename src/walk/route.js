@@ -104,9 +104,10 @@ export function createRoute(town, onChange) {
       if (avoid) worker.postMessage({ id: asked, mode: 'careful', goals, avoid });
     },
     // spots のうちいちばん近い所まで、limit m までで歩ける所の表（マスごとの長さ m。着けない所は Infinity）
-    askAround(spots, limit) {
+    // gates は、範囲の外の行き先から道が入ってくる所 [x, z, そこまでの長さ m] の並び
+    askAround(spots, limit, gates = []) {
       const starts = spots.map(({ x, z }) => footAt(x, z)).filter((cell) => cell >= 0);
-      return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ around: { starts, limit } }); });
+      return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ around: { starts, limit, gates: gates.map(([x, z, meters]) => [footAt(x, z), meters]).filter(([cell]) => cell >= 0) } }); });
     },
     // x, z から limit m までに歩いて着ける所の表（buildReaches の 2 つ。マスごとの長さ m で、着けない所は Infinity）
     askReach(x, z, limit, avoid) {
