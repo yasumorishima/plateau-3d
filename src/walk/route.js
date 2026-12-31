@@ -1,6 +1,7 @@
 // 行き先までの道すじ：表をたどって折れ線にし、地面に矢印を並べる
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
+import { STEPS } from './steps.js';
 import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf, climbOf } from './field.js';
 
 const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
@@ -12,9 +13,9 @@ const WALL = 3; // 離れて歩く道で、建物に近い所を避ける強さ�
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
 export function createRoute(town, onChange) {
-  const { left, top, width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, carriage } = town;
+  const { left, top, width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, steps, carriage } = town;
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
-  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, carriage } });
+  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, steps, carriage } });
   const reachWaiting = []; // 頼んだ順に答えが届く
   let fields = {}, asked = 0, burden = burdenOf(town), isOffRiver = false;
   worker.onmessage = ({ data }) => {
@@ -48,13 +49,14 @@ export function createRoute(town, onChange) {
   // from から to まで、もとの道すじ（重さの合計が limit）より車道などを長く通らずに、まっすぐ行けるか
   function isStraight(from, to, limit, mode) {
     const x = from % width, z = Math.floor(from / width), dx = to % width - x, dz = Math.floor(to / width) - z;
-    const steps = Math.ceil(Math.hypot(dx, dz) * 2);
-    const stride = Math.hypot(dx, dz) / steps;
+    const parts = Math.ceil(Math.hypot(dx, dz) * 2);
+    const stride = Math.hypot(dx, dz) / parts;
     let before = from, sum = 0;
-    for (let i = 1; i <= steps; i++) {
-      const cell = Math.round(z + dz * i / steps) * width + Math.round(x + dx * i / steps);
+    for (let i = 1; i <= parts; i++) {
+      const cell = Math.round(z + dz * i / parts) * width + Math.round(x + dx * i / parts);
       const weight = weightAt(cell, mode);
       sum += weight * stride;
+      if (steps[cell] === STEPS && steps[before] !== STEPS) return false; // 近道のために階段へ入らない
       if (!weight || sum > limit || Math.abs(heights[cell] - heights[before]) > climbOf(town, before, cell)) return false;
       before = cell;
     }

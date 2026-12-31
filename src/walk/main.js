@@ -24,6 +24,7 @@ import { loadTown } from './town.js';
 const scenes = import.meta.glob('../../areas/*/walks/*/scene.json', { eager: true, import: 'default' });
 const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'default' });
 const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import: 'default' }); // 範囲のすぐ外の避難先
+const stairLists = import.meta.glob('../../areas/*/walks/*/steps.json', { import: 'default' }); // 街の階段（OpenStreetMap）
 const traffics = import.meta.glob('../../areas/*/walks/*/traffic.json', { import: 'default' });
 const images = import.meta.glob('../../areas/*/walks/*/*.png', { eager: true, query: '?url', import: 'default' });
 const models = import.meta.glob('../../areas/*/walks/*/model.bin', { eager: true, query: '?url', import: 'default' }); // 模型から作った、建物の外側の形
@@ -51,7 +52,7 @@ const STAMPS_KEY = `plateau-3d/stamps/${areaId}`;
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-const panel = createPanel(walk);
+const panel = createPanel(walk, Boolean(walk.model || stairLists[`${folder}/steps.json`]));
 
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
@@ -123,11 +124,11 @@ const tilesets = createTiles({
 });
 tilesets.forEach((tiles) => scene.add(tiles.group));
 
-const [map, traffic, outside = []] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.()]);
+const [map, traffic, outside = [], stairs = []] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.(), stairLists[`${folder}/steps.json`]?.()]);
 const outsideSpots = outside.map((spot) => ({ ...spot, kind: 'shelter' }));
 // 範囲の外の避難先へ出て行く、範囲の端の所。道すじでは、ここを行き先として案内する（beyond は、そこから先の道のり m）
 const gateSpots = outsideSpots.filter(({ unsure }) => !unsure).flatMap(({ gates, ...spot }) => gates.map(([x, z, beyond]) => ({ ...spot, x, z, beyond })));
-const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map })
+const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map, stairs })
   .catch(cannotLoad);
 if (model) {
   for (const kind of ['trees', 'lamps']) map[kind] = map[kind].filter(([x, z]) => !model.isBody(x, z));
@@ -339,7 +340,7 @@ const nearestGoal = (x, z) => spots.filter((spot) => spot.kind === goalKind && i
 function measurePath(found) {
   if (!found) return null;
   const { points } = found;
-  let deepest = town.depthAt(...points[0], waterIndex), deep = 0, narrow = 0, wall = 0, road = 0, off = 0;
+  let deepest = town.depthAt(...points[0], waterIndex), deep = 0, narrow = 0, wall = 0, road = 0, off = 0, stairs = 0;
   for (let i = 1; i < points.length; i++) {
     const [px, pz] = points[i - 1], [qx, qz] = points[i], length = Math.hypot(qx - px, qz - pz), steps = Math.ceil(length);
     for (let k = 1; k <= steps; k++) {
@@ -349,6 +350,7 @@ function measurePath(found) {
       if (isNarrow(town.widthAt(x, z))) narrow += length / steps;
       if (town.isNearWall(x, z)) wall += length / steps;
       const cell = town.cellAt(x, z);
+      if (town.isOnSteps(x, z) || town.isStair(x, z)) stairs += length / steps;
       if (town.carriage[cell]) road += length / steps;
       else if (isOffRoad(town.kinds[cell])) off += length / steps;
     }
@@ -356,7 +358,7 @@ function measurePath(found) {
   const [x, z] = points.at(-1), farTo = (spot) => Math.hypot(spot.x - x, spot.z - z);
   // 同じ端の所から何か所かへ行けるときは、その先がいちばん近い所
   const goal = [...goalsNow(), ...gatesNow()].sort((a, b) => Math.round(farTo(a) - farTo(b)) || (a.beyond ?? 0) - (b.beyond ?? 0))[0];
-  return { ...found, meters: found.meters + (goal.beyond ?? 0), goal, deepest, deep, narrow, wall, road, off };
+  return { ...found, meters: found.meters + (goal.beyond ?? 0), goal, deepest, deep, narrow, wall, road, off, stairs };
 }
 // 避ける道を出すのは、避けたいもの（caution）がはっきり減り、車道らしい所や道でない土地が増えないときだけ。ほかでは近い道をそのまま使う
 // 近い道の行き先が範囲の外のときは、近い道の長さが途中までしか分からないので、比べずに出す
@@ -648,6 +650,7 @@ function updateHud(now) {
     name: spot.name,
     isOutside: !!spot.beyond,
     isRoute: !!path,
+    hasStairs: path?.stairs > 0,
     distance: meters,
     minutes: meters / REAL_WALK,
     slowMinutes: goalKind === 'shelter' ? meters / SLOW_WALK : undefined,
@@ -769,6 +772,7 @@ if (params.has('capture')) {
     stairs: walk.model?.stairs,
     canStep: town.canStep,
     heightAt: town.heightAt,
+    isOnSteps: town.isOnSteps,
     isOnDeck: (x, z) => town.onDeck[town.cellAt(x, z)] > 0,
     isOverWater: (x, z) => town.overWater[town.cellAt(x, z)] > 0,
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),

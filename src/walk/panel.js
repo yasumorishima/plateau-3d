@@ -29,7 +29,7 @@ const ROUTES = {
   narrow: { title: '広い道', bad: '狭い道', better: '幅 13 m 未満の狭い道は、ふさがりやすいとされています。', same: 'ここからは、狭い道を歩く長さはほとんど変わりません。' },
   wall: { title: '離れて歩く道', bad: '建物の近く', better: '揺れている間は歩かず、頭を守ります。歩くのはそのあと。', same: '差はほとんどなし。揺れている間は歩かず、頭を守ります。' },
 };
-const OSM = { text: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' }; // 模型の外形のもと
+const OSM = { text: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' }; // 模型の外形と、街の階段のもと
 const GOAL_NOTES = { shelter: 'あくまで参考。市の避難経路ではありません', open: 'あくまで参考。市が指定した避難場所の案内ではありません', hospital: 'あくまで参考。診療しているとは限りません' };
 // 0 が北、左回りが正のラジアンの向きを、8 方位の名前にする
 const compassOf = (way) => ['北', '北西', '西', '南西', '南', '南東', '東', '北東'][(Math.round(way / (Math.PI / 4)) + 8) % 8];
@@ -42,7 +42,7 @@ const SUPPLIES = {
   配水池: '断水の様子を見て、水道局の職員が配ります。',
 };
 
-export function createPanel(walk) {
+export function createPanel(walk, hasOsm) {
   document.title = walk.title;
   $('name').textContent = walk.name;
   const link = ({ text, url }) => make('a', { textContent: text, href: url, target: '_blank', rel: 'noopener' });
@@ -52,7 +52,7 @@ export function createPanel(walk) {
     '出典：', link(walk.credit), '、', link({ text: '地理院タイル', url: GSI }),
     ...(walk.supply ? ['、', link({ text: walk.city_name, url: walk.supply.page })] : []),
     ...(walk.traffic ? ['、', link({ text: '交通量 API（国土交通省）', url: API })] : []),
-    ...(walk.model ? ['、', link(OSM)] : []),
+    ...(hasOsm ? ['、', link(OSM)] : []),
     'を加工して作成',
   );
 
@@ -86,11 +86,11 @@ export function createPanel(walk) {
       ...walk.water.filter(({ timing }) => timing).map(({ name, timing }) => fold(`${name}が来る時間`, text(timing.text), make('p', {}, link(timing.link)))),
       fold('揺れ', text('オレンジの所は、建物の高さの半分より近い所です。国の外壁の診断指針（1990 年）などが、外壁の落ちる範囲を「高さの 2 分の 1」としているのをもとにしました。看板や窓ガラスなどは、地震のあとに建物を調べる人の手引き（応急危険度判定マニュアル、2026 年）が、取り付けてある高さの半分を、落ちてくる範囲の目安にしています。はね返って、もっと遠くへ飛ぶこともあります。「離れて歩く道」は、建物の近くと、車道や道でない土地を避けます。歩道と車道の区別がデータに無い道では、端から 4 m より内側を車道とみなした推定です。実際には歩道を歩いてください。建物の形だけから出した目安で、その建物から物が落ちるという意味ではありません。緑の所なら安全という意味でもありません。電線やブロック塀、木は入っていません。'), make('p', {}, link({ text: '外壁の診断指針（国土交通省）', url: 'https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html' }), '、', link({ text: '応急危険度判定マニュアル（日本建築防災協会）', url: 'https://www.ishi-kjk.com/info/2026/260629_1-1.pdf' }), '、', link({ text: '緊急地震速報を見聞きしたときの行動（気象庁）', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' }))),
       fold('揺れの後', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。「広い道」は、内閣府（2013 年）の道のふさがり方の式で、狭い道ほど係数が大きいことをもとに、狭い道を避けて選んだ道すじです。広い道でも、落ちてくる窓ガラスや看板に注意してください。道の幅は 3D 都市モデルの道路の形から測った目安です。揺れの強さや、建物ごとの倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
-      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」の地図では、道をさわるとそこに立ち、避難場所などまでの道すじを見られます。色は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。避難場所は、地図のすぐ外にある所も数え、いちばん近ければ、地図の端まで案内します（外の道のりは、道路の中心線で測った目安です）。位置や、いまも開いているかを確かめられなかった避難先があり、そこなら 10 分以内かもしれない道は、色を付けていません。給水所とトイレは外を調べていないので、地図の端の近くで 10 分を超える所に、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
+      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。OpenStreetMap にある街の階段は避け、避けられないときは「途中に階段」と出します。載っていない階段や、縁石などの小さな段差は分かりません。車いすやベビーカーで必ず通れる道、という意味ではありません。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」の地図では、道をさわるとそこに立ち、避難場所などまでの道すじを見られます。色は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。避難場所は、地図のすぐ外にある所も数え、いちばん近ければ、地図の端まで案内します（外の道のりは、道路の中心線で測った目安です）。位置や、いまも開いているかを確かめられなかった避難先があり、そこなら 10 分以内かもしれない道は、色を付けていません。給水所とトイレは外を調べていないので、地図の端の近くで 10 分を超える所に、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
       ...(walk.model ? [fold(walk.model.name, text('外側の壁・柱・2 階の通路・スロープ・照明塔は、個人が 3D プリント用に作った非公式の模型の形です。球場や球団とは関係ありません。柱の数や太さなどには推定があり、色は計算で付けた飾りです。催しのときなど、通路やスロープに入れないことがあります。避難先の案内ではありません。'))] : []),
-      fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・鉄道中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.hospital ? ['、', link({ text: walk.hospital.name, url: walk.hospital.page })] : []), ...(walk.model ? ['、', link({ text: walk.model.name, url: walk.model.page }), '（', link(OSM), '、ODbL）'] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
+      fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・鉄道中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.hospital ? ['、', link({ text: walk.hospital.name, url: walk.hospital.page })] : []), ...(walk.model ? ['、', link({ text: walk.model.name, url: walk.model.page })] : []), ...(hasOsm ? ['、', link(OSM), '（ODbL）'] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
     ),
   );
   $('about').addEventListener('click', about);
@@ -296,8 +296,9 @@ export function createPanel(walk) {
       set('goal-name', goal ? `${goal.name}${goal.isOutside ? '（地図の外）' : ''}` : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
       set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分${goal.slowMinutes ? `（ゆっくり ${Math.max(1, Math.round(goal.slowMinutes))} 分）` : ''}` : '');
       $('goal-arrow').hidden = !goal;
-      $('goal-note').hidden = !goal || !GOAL_NOTES[kind];
-      set('goal-note', GOAL_NOTES[kind] ?? '');
+      const notes = [goal?.hasStairs && '途中に階段', GOAL_NOTES[kind]].filter(Boolean);
+      $('goal-note').hidden = !goal || !notes.length;
+      set('goal-note', notes.join('。'));
       $('way').hidden = goal?.deepest === undefined;
       set('way-title', goal?.isOutside ? '途中（地図の中）' : '途中の最大');
       if (goal?.deepest !== undefined) set('way-value', goal.deepest ? metersOf(goal.deepest) : '0 m');
