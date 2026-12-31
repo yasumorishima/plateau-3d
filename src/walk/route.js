@@ -1,13 +1,13 @@
 // 行き先までの道すじ：表をたどって折れ線にし、地面に矢印を並べる
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
-import { UNREACHED, WAYS, weightOf, burdenOf } from './field.js';
+import { UNREACHED, WAYS, weightAt as groundWeight, burdenOf } from './field.js';
 
 const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
 const MOST = 700; // 矢印の数の上限
-const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 309 → 99 m になる（道のりは 591 → 744 m）
-const NARROW = 8; // 広い道で、狭い道を避ける強さ。13 m 未満の道を歩く長さが、平均 132 → 32 m になる（道のりは 591 → 662 m）
+const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 312 → 99 m になる（道のりは 592 → 744 m）
+const NARROW = 8; // 広い道で、狭い道を避ける強さ。13 m 未満の道を歩く長さが、平均 137 → 33 m になる（道のりは 592 → 662 m）
 const WALL = 3; // 離れて歩く道で、建物に近い所を避ける強さ。効き目は docs/how-it-works.md
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
@@ -24,7 +24,7 @@ export function createRoute(town, onChange) {
     onChange();
   };
   worker.onerror = () => { fields = {}; };
-  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : weightOf(kinds[cell]) * (mode === 'careful' ? burden(cell) : 1));
+  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : groundWeight(town, cell) * (mode === 'careful' ? burden(cell) : 1));
 
   const xOf = (cell) => left + cell % width + 0.5, zOf = (cell) => top + Math.floor(cell / width) + 0.5;
   // x, z にいちばん近い、歩けるマス
