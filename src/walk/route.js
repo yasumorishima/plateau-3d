@@ -1,7 +1,7 @@
 // 行き先までの道すじ：表をたどって折れ線にし、地面に矢印を並べる
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
-import { STEPS } from './steps.js';
+import { STEPS, CURB } from './steps.js';
 import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf, climbOf } from './field.js';
 
 const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
@@ -56,7 +56,7 @@ export function createRoute(town, onChange) {
       const cell = Math.round(z + dz * i / parts) * width + Math.round(x + dx * i / parts);
       const weight = weightAt(cell, mode);
       sum += weight * stride;
-      if (steps[cell] === STEPS && steps[before] !== STEPS) return false; // 近道のために階段へ入らない
+      if ((steps[cell] === STEPS || steps[cell] === CURB) && steps[before] !== steps[cell]) return false; // 近道のために階段や縁石へ入らない
       if (!weight || sum > limit || Math.abs(heights[cell] - heights[before]) > climbOf(town, before, cell)) return false;
       before = cell;
     }

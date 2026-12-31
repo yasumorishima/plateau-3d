@@ -1,6 +1,7 @@
-// 階段の線（scripts/bake-steps.mjs が作る steps.json）を、1 m のマスの表にする。STEPS は階段の上、BESIDE はそのまわり 1 m
-export const STEPS = 1, BESIDE = 2;
-export function createSteps({ left, top, width, height }, steps) {
+// 階段の線（scripts/bake-steps.mjs が作る steps.json）を、1 m のマスの表にする。STEPS は階段の上、BESIDE はそのまわり 1 m、
+// CURB は 5 cm 以上の縁石のある所（scripts/bake-curbs.mjs が作る curbs.json。細かい道路のデータがある道だけ）
+export const STEPS = 1, BESIDE = 2, CURB = 3;
+export function createSteps({ left, top, width, height }, steps, curbs = []) {
   const cells = new Uint8Array(width * height);
   for (const { wide, line } of steps) {
     const half = Math.max(wide, 3) / 2; // m。1 m のマスですき間ができないよう、3 m より細くはしない
@@ -18,6 +19,11 @@ export function createSteps({ left, top, width, height }, steps) {
   const inside = cells.slice();
   for (let i = width + 1; i < cells.length - width - 1; i++) {
     if (!inside[i] && [-width - 1, -width, -width + 1, -1, 1, width - 1, width, width + 1].some((step) => inside[i + step])) cells[i] = BESIDE;
+  }
+  let at = 0;
+  for (const gap of curbs) {
+    at += gap;
+    if (cells[at] !== STEPS) cells[at] = CURB;
   }
   return cells;
 }

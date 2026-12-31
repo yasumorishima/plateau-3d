@@ -45,7 +45,12 @@
   "toilet": {
     "name": "横浜市「公衆トイレ一覧」",
     "page": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/gomi-recycle/shinyo/toilet.html",
-    "file": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/gomi-recycle/shinyo/toilet.files/0023_20261228.csv"
+    "file": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/gomi-recycle/shinyo/toilet.files/0023_20261228.csv",
+    "parks": [
+      { "osm": "way/353042768", "name": "横浜公園のトイレ", "where": "横浜公園の中", "proof": { "text": "神奈川県観光協会の横浜公園のページ", "url": "https://kanagawa-kankou.or.jp/spot/326" } },
+      { "osm": "node/3125467480", "name": "開港広場のトイレ", "where": "開港広場公園の中", "proof": { "text": "横浜市のバリアフリー情報", "url": "https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html" } },
+      { "osm": "node/2735712769", "name": "大通り公園のトイレ", "where": "大通り公園の中（万代町のあたり）", "checked": "2023 年 10 月" }
+    ]
   },
   "hospital": {
     "name": "横浜市「災害時救急病院一覧」",

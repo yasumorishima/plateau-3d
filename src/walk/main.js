@@ -24,6 +24,8 @@ import { loadTown } from './town.js';
 const scenes = import.meta.glob('../../areas/*/walks/*/scene.json', { eager: true, import: 'default' });
 const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'default' });
 const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import: 'default' }); // 範囲のすぐ外の避難先
+const toiletLists = import.meta.glob('../../areas/*/walks/*/toilets.json', { import: 'default' }); // 市の一覧に無い、公園のトイレ（OpenStreetMap）
+const curbLists = import.meta.glob('../../areas/*/walks/*/curbs.json', { import: 'default' }); // 縁石のある所
 const stairLists = import.meta.glob('../../areas/*/walks/*/steps.json', { import: 'default' }); // 街の階段（OpenStreetMap）
 const traffics = import.meta.glob('../../areas/*/walks/*/traffic.json', { import: 'default' });
 const images = import.meta.glob('../../areas/*/walks/*/*.png', { eager: true, query: '?url', import: 'default' });
@@ -52,7 +54,7 @@ const STAMPS_KEY = `plateau-3d/stamps/${areaId}`;
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-const panel = createPanel(walk, Boolean(walk.model || stairLists[`${folder}/steps.json`]));
+const panel = createPanel(walk, Boolean(walk.model || walk.toilet?.parks || stairLists[`${folder}/steps.json`]));
 
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
@@ -124,11 +126,11 @@ const tilesets = createTiles({
 });
 tilesets.forEach((tiles) => scene.add(tiles.group));
 
-const [map, traffic, outside = [], stairs = []] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.(), stairLists[`${folder}/steps.json`]?.()]);
+const [map, traffic, outside = [], stairs = [], parkToilets = [], curbs = []] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.(), stairLists[`${folder}/steps.json`]?.(), toiletLists[`${folder}/toilets.json`]?.(), curbLists[`${folder}/curbs.json`]?.()]);
 const outsideSpots = outside.map((spot) => ({ ...spot, kind: 'shelter' }));
 // 範囲の外の避難先へ出て行く、範囲の端の所。道すじでは、ここを行き先として案内する（beyond は、そこから先の道のり m）
 const gateSpots = outsideSpots.filter(({ unsure }) => !unsure).flatMap(({ gates, ...spot }) => gates.map(([x, z, beyond]) => ({ ...spot, x, z, beyond })));
-const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map, stairs })
+const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map, stairs, curbs })
   .catch(cannotLoad);
 if (model) {
   for (const kind of ['trees', 'lamps']) map[kind] = map[kind].filter(([x, z]) => !model.isBody(x, z));
@@ -174,7 +176,7 @@ const spots = [
   ...map.stamps.map((spot) => ({ ...spot, kind: 'stamp', flag: createFlag('#ff6f91', 'stamp') })),
   ...map.shelters.map((spot) => ({ ...spot, kind: 'shelter', flag: createFlag('#28b487', 'shelter') })),
   ...map.supplies.map((spot) => ({ ...spot, kind: 'supply', flag: createFlag('#2f8fe0', 'supply') })),
-  ...map.toilets.map((spot) => ({ ...spot, kind: 'toilet', flag: createFlag('#9a78e0', 'toilet') })),
+  ...[...map.toilets, ...parkToilets].map((spot) => ({ ...spot, kind: 'toilet', flag: createFlag('#9a78e0', 'toilet') })),
   ...(map.hospitals ?? []).map((spot) => ({ ...spot, kind: 'hospital', flag: createFlag('#ffb300', 'hospital') })),
   ...map.open.map((spot) => ({ ...spot, kind: 'open', flag: createFlag('#7cc243', 'open') })),
 ];
@@ -773,6 +775,7 @@ if (params.has('capture')) {
     canStep: town.canStep,
     heightAt: town.heightAt,
     isOnSteps: town.isOnSteps,
+    isOnCurb: town.isOnCurb,
     isOnDeck: (x, z) => town.onDeck[town.cellAt(x, z)] > 0,
     isOverWater: (x, z) => town.overWater[town.cellAt(x, z)] > 0,
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),
