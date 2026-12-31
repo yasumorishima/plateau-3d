@@ -75,7 +75,7 @@ export function createPanel(walk) {
       ...walk.water.filter(({ timing }) => timing).map(({ name, timing }) => fold(`${name}が来る時間`, text(timing.text), make('p', {}, link(timing.link)))),
       fold('揺れ', text('オレンジの所は、建物の高さの半分より近い所です。国の外壁の診断指針（1990 年）などが、外壁の落ちる範囲を「高さの 2 分の 1」としているのをもとにしました。建物の形だけから出した目安で、その建物から物が落ちるという意味ではありません。緑の所なら安全という意味でもありません。電線やブロック塀、木は入っていません。'), make('p', {}, link({ text: '外壁の診断指針（国土交通省）', url: 'https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html' }), '、', link({ text: '緊急地震速報を見聞きしたときの行動（気象庁）', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' }))),
       fold('揺れの後', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。「広い道」は、内閣府（2013 年）の道のふさがり方の式で、狭い道ほど係数が大きいことをもとに、狭い道を避けて選んだ道すじです。広い道でも、落ちてくる窓ガラスや看板に注意してください。道の幅は 3D 都市モデルの道路の形から測った目安です。揺れの強さや、建物ごとの倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
-      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
+      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。地図の外の避難場所は数えられないので、端の近くで 10 分を超える所は、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
       fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
@@ -117,7 +117,8 @@ export function createPanel(walk) {
   goalButtons.toilet.hidden = !walk.toilet;
   Object.entries(goalButtons).forEach(([kind, button]) => button.addEventListener('click', () => handlers.setGoal(kind)));
   $('bird').addEventListener('click', () => handlers.setBird($('bird').getAttribute('aria-pressed') !== 'true'));
-  $('range').addEventListener('click', () => handlers.setRange($('range').getAttribute('aria-pressed') !== 'true'));
+  const rangeButtons = { here: $('range-here'), town: $('range-town') };
+  Object.entries(rangeButtons).forEach(([id, button]) => button.addEventListener('click', () => handlers.setRange(button.getAttribute('aria-pressed') === 'true' ? null : id)));
   const dayButtons = { weekday: $('weekday'), weekend: $('weekend') };
   $('hour').addEventListener('input', () => handlers.setHour(Number($('hour').value), dayKind));
   let dayKind = 'weekday';
@@ -149,7 +150,7 @@ export function createPanel(walk) {
     freeCenter(bird, range) {
       const bottom = $('dock').getBoundingClientRect(), head = $('head').getBoundingClientRect();
       if (range) {
-        const isBeside = bottom.top < innerHeight * 0.25, wide = isBeside ? bottom.left : innerWidth, top = $('goal').getBoundingClientRect().bottom, end = isBeside ? innerHeight : bottom.top;
+        const isBeside = bottom.top < innerHeight * 0.25, wide = isBeside ? bottom.left : innerWidth, top = innerWidth > 900 ? head.bottom : $('goal').getBoundingClientRect().bottom, end = isBeside ? innerHeight : bottom.top;
         return { x: wide / 2, y: (top + end) / 2, wide, high: Math.max(end - top, 80) };
       }
       return bottom.top < innerHeight * 0.25
@@ -210,9 +211,20 @@ export function createPanel(walk) {
     markGoal: (kind) => Object.entries(goalButtons).forEach(([id, button]) => button.setAttribute('aria-pressed', id === kind)),
     markBird(bird, range) {
       $('bird').setAttribute('aria-pressed', bird);
-      $('range').setAttribute('aria-pressed', range);
-      set('range', range ? '範囲を消して、街に戻る' : `ゆっくり歩いて ${REACH_MINUTES.join('・')} 分の範囲を見る`);
+      Object.entries(rangeButtons).forEach(([id, button]) => button.setAttribute('aria-pressed', id === range));
+      set('range-here', range === 'here' ? '範囲を消す' : '歩ける範囲：ここから');
+      set('range-town', range === 'town' ? '範囲を消す' : '歩ける範囲：街ぜんたい');
       $('range-box').hidden = !range;
+    },
+    // shares は、道の面積の割合 [近い方, 遠い方まで, それより先, 地図の端でわからない]
+    setTown(shares, kind) {
+      const percent = (share) => (share > 0 && share < 0.01 ? '1% 未満' : `${Math.round(share * 100)}%`);
+      $('range-legend').replaceChildren(...[`${REACH_MINUTES[0]} 分以内`, `${REACH_MINUTES.join('～')} 分`, `${REACH_MINUTES[1]} 分より遠い`].map((name, i) => {
+        const mark = make('i');
+        mark.style.background = REACH_COLORS[i];
+        return make('li', {}, mark, `${name} ${percent(shares[i])}`);
+      }));
+      set('range-note', `${GOAL_NAMES[kind]}までゆっくり歩く時間の目安。危険の度合いではありません。色の無い道（${percent(shares[3])}）は、地図の端でわからない所です。`);
     },
     // counts は、近い方・遠い方の範囲に入る行き先の数と、caution（'water'・'narrow'）があるときは、それを通らないと着けない数
     setReach(counts, kind, caution) {

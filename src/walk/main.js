@@ -81,7 +81,8 @@ const skyUniforms = createSkyUniforms();
 const surfaceUniforms = { ...skyUniforms, ...createSurfaceUniforms() };
 const clouds = createClouds(2900, surfaceUniforms.noiseMap);
 const fill = new DirectionalLight(); // 太陽の反対側から、影の面を起こす
-scene.add(ambient, sun, sun.target, fill, createSky(skyUniforms, 3000), clouds.mesh);
+const sky = createSky(skyUniforms, 3000);
+scene.add(ambient, sun, sun.target, fill, sky, clouds.mesh);
 
 const camera = new PerspectiveCamera(55, stage.clientWidth / stage.clientHeight, 0.3, 4000);
 // 振り向いたときに建物が欠けないよう、タイルは画面より広い範囲で読む
@@ -142,7 +143,7 @@ const at = new Vector3(), aim = new Vector3();
 }
 let heading = Math.atan2(-(aim.x - at.x), -(aim.z - at.z)); // 0 は北向き。左回りが正
 hero.group.rotation.y = heading;
-const view = { yaw: heading, pitch: 0.24, distance: 8, bird: false, range: false }; // range は、上から見るうちの、歩いて着ける範囲を見る見方
+const view = { yaw: heading, pitch: 0.24, distance: 8, bird: false, range: null }; // range は、上から見るうちの、歩いて着ける範囲を見る見方。'here'（いまいる所から）か 'town'（街ぜんたい）
 let walked = 0; // m。水を出してからの道のり
 let edgeTime = -Infinity;
 
@@ -190,6 +191,7 @@ const REACH_MOVE = 10; // m。これだけ動いたら、範囲を作り直す
 const reachArea = createReach(town, surfaceUniforms, REACH_LIMITS);
 let reachAt = null, isReachWaiting = false;
 async function updateReach() {
+  if (view.range === 'town') { updateTown(); return; }
   const key = `${waterIndex}/${quake}`;
   if (!view.range || isReachWaiting || reachAt?.key === key && Math.hypot(reachAt.x - at.x, reachAt.z - at.z) < REACH_MOVE) return;
   isReachWaiting = true;
@@ -197,24 +199,39 @@ async function updateReach() {
   const avoid = quake === 'after' ? { narrow: true } : waterIndex >= 0 ? { water: waterIndex } : null;
   const tables = await route.askReach(at.x, at.z, REACH_LIMITS.at(-1), avoid);
   isReachWaiting = false;
-  if (view.range && key === `${waterIndex}/${quake}`) { reachArea.show(tables); countReach(); }
+  if (view.range === 'here' && key === `${waterIndex}/${quake}`) { reachArea.show(tables); reachAt.done = true; countReach(); }
+}
+// 街ぜんたい：いちばん近い行き先までの遠さ。行き先・災害・時刻で、案内する行き先が変わったら作り直す
+async function updateTown() {
+  const goals = goalsNow(), key = `town/${goals.map(({ name }) => name).join('/')}`;
+  if (isReachWaiting || reachAt?.key === key) return;
+  isReachWaiting = true;
+  reachAt = { key };
+  const table = await route.askAround(goals, REACH_LIMITS.at(-1));
+  isReachWaiting = false;
+  if (view.range === 'town') panel.setTown(reachArea.showTown(table), goalKind);
 }
 const goalsNow = () => spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
 function countReach() {
+  if (view.range !== 'here' || !reachAt?.done) return;
   const far = (which) => goalsNow().map(({ x, z }) => reachArea.metersTo(x, z, which)), all = far('all'), clean = far('clean');
   const counts = REACH_LIMITS.map((limit) => clean.filter((meters) => meters <= limit).length);
   const caution = quake === 'after' ? 'narrow' : waterIndex >= 0 ? 'water' : null;
   panel.setReach(caution ? [...counts, all.filter((meters, i) => meters < Infinity && clean[i] === Infinity).length] : counts, goalKind, caution);
 }
-function setBird(bird, range = false) {
+function setBird(bird, range = null) {
   view.bird = bird;
   view.range = range;
-  if (!range) { reachArea.show(null); reachAt = null; }
+  if (range === 'town') { view.yaw = 0; turnTo = null; } // 北を上にして、街ぜんたいを収める
+  reachArea.show(null);
+  reachAt = null;
   tint.show(range ? null : { shake: 'wall', after: 'land' }[quake]);
   tint.setOpacity(LAND_OPACITY[bird ? 'bird' : 'walk']);
   tilesets.forEach(({ group }) => { group.visible = !range; }); // 範囲は、建物に隠れないように地図のように見せる
   spots.forEach(({ flag }) => flag.setMapLook(range ? RANGE_SCALE : 1));
-  shadowsDirty = true;
+  clouds.mesh.visible = sky.visible = !range; // 雲や空の丸い天井より上から見る。空の代わりに、地平線の色で塗る
+  camera.near = range ? 40 : 0.3; // 高い所からでも、水と地面の前後がちらつかないように
+  applyLight();
   panel.markBird(bird, range);
   refreshFlags();
   centerView();
@@ -334,8 +351,18 @@ function arrive(spot) {
 function setHour(next, kind) {
   hour = next;
   dayKind = kind;
-  const light = lightAt(hour);
+  applyLight();
+  const [vehicles, large] = traffic?.[dayKind][hour] ?? [0, 0];
+  cars.setCount(Math.round(vehicles / VEHICLES_PER_CAR), Math.round(large / VEHICLES_PER_CAR));
+  panel.setHour(hour, dayKind, traffic && { vehicles, from: traffic.from, to: traffic.to });
+  refreshFlags(); // 受け入れ時間で、案内する避難先が変わる
+}
+// 時刻の明るさにする。範囲を地図のように見る間は、読みやすいように昼の明るさにする
+const MAP_HOUR = 11;
+function applyLight() {
+  const light = lightAt(view.range ? MAP_HOUR : hour);
   scene.fog.color.copy(light.horizon);
+  renderer.setClearColor(light.horizon);
   skyUniforms.skyHorizon.value.copy(light.horizon);
   skyUniforms.skyZenith.value.copy(light.zenith);
   skyUniforms.skyGlow.value.copy(light.glow).multiplyScalar(light.glowStrength);
@@ -358,10 +385,6 @@ function setHour(next, kind) {
   cars.setNight(light.night);
   lamps.setNight(light.night);
   shadowsDirty = true;
-  const [vehicles, large] = traffic?.[dayKind][hour] ?? [0, 0];
-  cars.setCount(Math.round(vehicles / VEHICLES_PER_CAR), Math.round(large / VEHICLES_PER_CAR));
-  panel.setHour(hour, dayKind, traffic && { vehicles, from: traffic.from, to: traffic.to });
-  refreshFlags(); // 受け入れ時間で、案内する避難先が変わる
 }
 
 panel.connect({
@@ -371,12 +394,12 @@ panel.connect({
   setGoal(kind) { setAuto(false); setGoal(kind); faceRoute(); },
   setRouteMode(mode) { routeMode = mode; faceRoute(); },
   setBird(bird) { setBird(bird); faceRoute(); },
-  setRange(on) { setAuto(false); setBird(on, on); faceRoute(); },
+  setRange(range) { setAuto(false); setBird(Boolean(range), range); faceRoute(); },
   isReady: () => ready,
 });
 const input = createInput(stage, $('stick'), { isPad: panel.isPad, onTouch: panel.setTouch });
 setAuto(false);
-panel.markBird(false, false);
+panel.markBird(false, null);
 setWater(-1);
 setHour(hour, dayKind);
 
@@ -480,7 +503,8 @@ function placeCamera(seconds, now) {
   view.pitch = MathUtils.clamp(view.pitch + y * 0.004, -0.12, 1.2);
   view.distance = MathUtils.clamp(view.distance * Math.exp(zoom * 0.001), 4, 26);
   height += (at.y + (depthNow(at.x, at.z) > 1 ? depthNow(at.x, at.z) - 0.75 : 0) - height) * Math.min(1, seconds * 8);
-  focus.set(at.x, height + HERO_HEIGHT * (view.bird ? 1 : 1.15), at.z);
+  if (view.range === 'town') focus.set(town.left + town.width / 2, height, town.top + town.height / 2);
+  else focus.set(at.x, height + HERO_HEIGHT * (view.bird ? 1 : 1.15), at.z);
   const pitch = view.range ? 1.45 : view.bird ? 1.1 : view.pitch;
   const back = view.range ? rangeBack : view.bird ? 260 : view.distance;
   const dx = Math.sin(view.yaw) * Math.cos(pitch), dz = Math.cos(view.yaw) * Math.cos(pitch);
@@ -570,7 +594,7 @@ function onScreen(x, y, z) {
 function updateTag() {
   const hereAt = view.bird ? onScreen(at.x, at.y + HERO_HEIGHT * (view.range ? 15 : 4.5), at.z) : null; // 上から見るときは 9 倍の大きさなので、その真ん中
   panel.setHere(hereAt);
-  if (!view.bird || !path || panel.isOpen()) { panel.setTag(null); return; }
+  if (!view.bird || view.range === 'town' || !path || panel.isOpen()) { panel.setTag(null); return; }
   const { goal, meters } = path;
   panel.setTag({
     name: goal.name, meters, kind: goal.kind, angle: wrap(view.yaw - yawTo(goal.x, goal.z)),
@@ -623,14 +647,14 @@ renderer.setAnimationLoop((now) => {
 });
 
 const RANGE_SCALE = 24; // 範囲を見るときの、旗の大きさ
-const RANGE_MOST = 1900; // m
+const RANGE_MOST = 3500; // m
 let rangeBack = 900; // m。範囲を見るときの、カメラまでの距離
 // 主人公が、下の枠に隠れない所の真ん中に来るように、写す範囲をずらす
 function centerView() {
   const width = Math.max(1, stage.clientWidth), tall = Math.max(1, stage.clientHeight);
   const { x, y, wide, high } = panel.freeCenter(view.bird, view.range);
   // 遠い方の範囲が、枠に隠れない所に収まる高さ
-  if (view.range) rangeBack = Math.min(RANGE_MOST, REACH_LIMITS.at(-1) * tall / Math.min(wide, high) / Math.tan(camera.fov / 2 * MathUtils.DEG2RAD));
+  if (view.range) rangeBack = Math.min(RANGE_MOST, (view.range === 'town' ? Math.max(town.width, town.height) / 2 : REACH_LIMITS.at(-1)) * tall / Math.min(wide, high) / Math.tan(camera.fov / 2 * MathUtils.DEG2RAD));
   camera.aspect = width / tall;
   camera.setViewOffset(width, tall, width / 2 - x, tall / 2 - y, width, tall);
 }

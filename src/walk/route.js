@@ -25,6 +25,15 @@ export function createRoute(town, onChange) {
   const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : weightOf(kinds[cell]) * (mode === 'careful' ? burden(cell) : 1));
 
   const xOf = (cell) => left + cell % width + 0.5, zOf = (cell) => top + Math.floor(cell / width) + 0.5;
+  // x, z にいちばん近い、歩けるマス
+  function footAt(x, z) {
+    let best = -1, nearest = Infinity;
+    for (let b = -NEAR; b <= NEAR; b++) for (let a = -NEAR; a <= NEAR; a++) {
+      const cell = town.cellAt(x + a, z + b), far = Math.hypot(a, b);
+      if (cell >= 0 && weightAt(cell) && far < nearest) { nearest = far; best = cell; }
+    }
+    return best;
+  }
   function startCell(next, x, z) {
     let best = -1, nearest = Infinity;
     for (let b = -NEAR; b <= NEAR; b++) for (let a = -NEAR; a <= NEAR; a++) {
@@ -94,13 +103,14 @@ export function createRoute(town, onChange) {
       worker.postMessage({ id: ++asked, mode: 'near', goals });
       if (avoid) worker.postMessage({ id: asked, mode: 'careful', goals, avoid });
     },
+    // spots のうちいちばん近い所まで、limit m までで歩ける所の表（マスごとの長さ m。着けない所は Infinity）
+    askAround(spots, limit) {
+      const starts = spots.map(({ x, z }) => footAt(x, z)).filter((cell) => cell >= 0);
+      return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ around: { starts, limit } }); });
+    },
     // x, z から limit m までに歩いて着ける所の表（buildReaches の 2 つ。マスごとの長さ m で、着けない所は Infinity）
     askReach(x, z, limit, avoid) {
-      let start = -1, nearest = Infinity;
-      for (let b = -NEAR; b <= NEAR; b++) for (let a = -NEAR; a <= NEAR; a++) {
-        const cell = town.cellAt(x + a, z + b), far = Math.hypot(a, b);
-        if (cell >= 0 && weightAt(cell) && far < nearest) { nearest = far; start = cell; }
-      }
+      const start = footAt(x, z);
       if (start < 0) return Promise.resolve(null);
       return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ reach: { start, limit, avoid } }); });
     },

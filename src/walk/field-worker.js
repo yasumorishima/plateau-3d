@@ -1,9 +1,14 @@
 // 道すじの表を、画面を止めずに作る
-import { buildField, buildReaches } from './field.js';
+import { buildField, buildReach, buildReaches } from './field.js';
 
 let town;
 onmessage = ({ data }) => {
   if (data.town) { town = data.town; return; }
+  if (data.around) {
+    const meters = buildReach(town, data.around.starts, data.around.limit);
+    postMessage({ reach: meters }, [meters.buffer]);
+    return;
+  }
   if (data.reach) {
     const { start, limit, avoid } = data.reach, reach = buildReaches(town, start, limit, avoid);
     postMessage({ reach }, [...new Set([reach.all.buffer, reach.clean.buffer])]);
