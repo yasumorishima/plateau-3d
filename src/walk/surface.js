@@ -46,6 +46,9 @@ export const SURFACE_GLSL = /* glsl */`
     float tile = mix(hash2(floor(q)), 0.5, smoothstep(0.3, 0.9, max(w.x, w.y)));
     return vec3(0.40, 0.375, 0.34) * (0.82 + 0.16 * tile + 0.22 * (stain(p) - 0.5) + 0.12 * (fine(p, 30.0) - 0.5)) * (1.0 - 0.38 * joint);
   }
+  // 遠くから見たとき。細かい模様と目地を、平均の明るさにしたもの
+  vec3 farAsphalt(vec2 p) { float value = 0.105 + 0.045 * stain(p); return vec3(value, value * 1.01, value * 1.03); }
+  vec3 farPaving(vec2 p) { return vec3(0.40, 0.375, 0.34) * (0.9 + 0.22 * (stain(p) - 0.5)); }
   vec3 concrete(vec2 p) { return vec3(0.42, 0.41, 0.39) * (0.86 + 0.24 * stain(p) + 0.1 * (fine(p, 24.0) - 0.5)); }
   vec3 grass(vec2 p) { return mix(vec3(0.07, 0.115, 0.035), vec3(0.16, 0.2, 0.075), noise2(p * 0.8) * 0.5 + fine(p, 14.0) * 0.5); }
   // 街灯の明かり

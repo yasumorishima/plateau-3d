@@ -374,13 +374,17 @@ export function createPanel(walk, hasOsm) {
         make('p', { className: 'small' }, link({ text: walk.supply.name, url: walk.supply.page }), 'の一覧から。いつ開くかは、災害のときの市の案内で確かめてください。'),
       );
     },
-    showOpen({ name }) {
+    showOpen({ name, depths }) {
+      const wet = depths.filter(({ depth }) => depth >= 0.05);
       open(
         make('div', { className: 'seal green', textContent: '広い所' }),
         make('h2', { textContent: name }),
         text('まわりの建物から、その高さの半分より離れた所です。'),
         text('揺れている間は、無理に移動せず、まず頭を守ります。おさまったら、建物やブロック塀から離れて、次の揺れに備えます。', 'strong'),
         text('海の近くで強い揺れや長い揺れを感じたら、ここで待たずに、津波から逃げられる高い所へ向かいます。'),
+        ...(wet.length ? [text(`ここは、${wet.map(({ name: kind }) => kind).join('・')}の想定では、水が来る所です。`, 'strong')] : []),
+        text('このあたりの、水の想定の深さ：'),
+        bars(depths),
         make('p', { className: 'small', textContent: '建物の形だけから選んだ場所で、市が指定した避難場所の案内ではありません。' }),
       );
     },
