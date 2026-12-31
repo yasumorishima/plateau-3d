@@ -27,3 +27,14 @@ export function createSteps({ left, top, width, height }, steps, curbs = []) {
   }
   return cells;
 }
+
+// 続いた坂の表（scripts/bake-slopes.mjs が作る slopes.json）。1 は坂
+export function createSlopes({ width, height }, runs) {
+  const cells = new Uint8Array(width * height);
+  let at = 0;
+  for (let i = 0; i < runs.length; i += 2) {
+    at += runs[i];
+    cells.fill(1, at, at += runs[i + 1]);
+  }
+  return cells;
+}

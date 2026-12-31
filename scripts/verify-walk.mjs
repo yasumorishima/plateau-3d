@@ -446,6 +446,25 @@ try {
     }));
   }
   check('縁石を避けて案内する', onCurbs.every((times) => times === 0), `縁石にかかる回数 ${onCurbs.join('・')}`);
+  // 坂：災害の想定を選んでいないとき、避けられる所（横浜公園の北）では「坂の少ない道」を選べる。選ぶと、坂を通る長さが減る
+  check('災害の想定を選んでいる間は、坂の少ない道を出さない', await page.getByRole('button', { name: '坂の少ない道' }).count() === 0);
+  await tab('災害の想定');
+  await press('なし');
+  await tab('行き先');
+  await press('トイレ');
+  await page.evaluate(() => globalThis.capture.place(238, -40, 0));
+  await page.getByRole('button', { name: '坂の少ない道' }).click();
+  await page.waitForTimeout(1500);
+  const slopes = await page.evaluate(() => ({ ...globalThis.capture.routes(), now: globalThis.capture.route().meters }));
+  check('坂の少ない道を選ぶと、坂を通る長さが減る', slopes.near.slope - slopes.careful.slope >= 20 && Math.abs(slopes.now - slopes.careful.meters) < 1, `坂 ${Math.round(slopes.near.slope)}→${Math.round(slopes.careful.slope)} m（道のり ${Math.round(slopes.near.meters)}→${Math.round(slopes.careful.meters)} m）`);
+  const slopesNote = await page.locator('#routes-note').innerText();
+  check('坂の少ない道は、遠回りの長さと、計算した目安であることを出す', ['遠回り', '目安'].every((word) => slopesNote.includes(word)), slopesNote);
+  if (device === 'phone') {
+    const box = await page.locator('#bottom').boundingBox();
+    check('坂の少ない道が出ても、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
+  }
+  await shot('slope');
+  await page.getByRole('button', { name: '近い道' }).click();
   await page.evaluate(() => globalThis.capture.place(-96.5, 137.5, 0));
   await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に階段'), null, { timeout: 15000 }).catch(() => {});
   check('階段を通る道では、そう出す', (await page.locator('#goal-note').innerText()).includes('途中に階段'));

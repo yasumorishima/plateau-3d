@@ -3,7 +3,7 @@ import { decodePng } from '../png.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { describeLand } from './land.js';
 import { NEAR_WALL, OVER_WATER } from './width.js';
-import { createSteps, STEPS, CURB } from './steps.js';
+import { createSteps, createSlopes, STEPS, CURB } from './steps.js';
 import { climbOf, findCarriage, STAIR } from './field.js';
 
 const EDGE = 1.2; // m。となりのマスとの差がこれより大きければ、床の端とみなす
@@ -14,7 +14,7 @@ async function loadPng(url) {
   return decodePng(await res.arrayBuffer());
 }
 
-export async function loadTown({ groundUrl, waterUrl, landUrl, map, stairs, curbs }) {
+export async function loadTown({ groundUrl, waterUrl, landUrl, map, stairs, curbs, slopes = [] }) {
   const [ground, water, land] = await Promise.all([loadPng(groundUrl), loadPng(waterUrl), loadPng(landUrl)]);
   const { left, top, width, height } = map;
   const count = width * height;
@@ -56,6 +56,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map, stairs, curb
 
   return {
     left, top, width, height, heights, kinds, widths, nearWall, overWater, onDeck, ceilings,
+    slopes: createSlopes(map, slopes), // 続いた坂か
     steps, // 街の階段と縁石（steps.js）。道すじで避ける
     carriage: findCarriage({ width, height, kinds }),
     depths: water.data, // 3 つずつ並ぶ。値 ÷ 25 が m
