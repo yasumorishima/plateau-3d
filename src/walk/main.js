@@ -657,6 +657,7 @@ function updateHud(now) {
     isOutside: !!spot.beyond,
     isRoute: !!path,
     hasStairs: path?.stairs > 0,
+    slope: path?.slope ?? 0,
     distance: meters,
     minutes: meters / REAL_WALK,
     slowMinutes: goalKind === 'shelter' ? meters / SLOW_WALK : undefined,
