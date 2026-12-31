@@ -256,9 +256,36 @@ const isOldStep = (t) => stairs.some((stair) => t.every(([x, y, z]) => isInStair
 for (const t of triangles) if (!isOldStep(t) && !(upOf(t) > 0.99 && middleOf(t)[1] < BASE)) keep(t); // 模型の地面は使わない
 for (const stair of stairs) kept.push(...buildStair(stair));
 const positions = [], looks = [], index = [], known = new Map();
-const { top: lowTop, center, from: brickFrom, to: brickTo } = walk.model.brick;
+const { top: lowTop, center, from: brickFrom, to: brickTo, floor: [floorFrom, floorTo] } = walk.model.brick;
 // 低い壁の境目が水平になるよう、壁を lowTop の高さで切り分ける。塔や高い柱（TALL より上まで続く面）は、写真のとおり下まで白いので切らない
 const TALL = 18; // m
+// 中心から見て、北から時計回りの度
+const turnOf = (x, z) => (Math.atan2(x - center[0], center[1] - z) * 180 / Math.PI + 360) % 360;
+// 上の縁の帯：band は { depth: 帯の高さ m, radius: [中心からの近い方, 遠い方] m, line: [[度, 縁の高さ m], …] }。度は 360 を越えてもよい
+function bandAt(x, z) {
+  for (const { depth, radius, line } of walk.model.band ?? []) {
+    const turn = turnOf(x, z) + (turnOf(x, z) < line[0][0] ? 360 : 0), far = Math.hypot(x - center[0], z - center[1]), next = line.findIndex(([at]) => at >= turn);
+    if (next < 1 || far < radius[0] || far > radius[1]) continue;
+    const [a, low] = line[next - 1], [b, high] = line[next], top = low + (high - low) * (turn - a) / (b - a);
+    return { top, low: top - depth };
+  }
+  return null;
+}
+// 壁を、帯の下の線で切り分ける
+function splitBand(t) {
+  const lines = t.map(([x, , z]) => bandAt(x, z)), above = t.map((p, i) => p[1] - (lines[i]?.low ?? Infinity));
+  if (lines.includes(null) || Math.abs(upOf(t)) > 0.7 || Math.max(...above) < 0.05 || Math.min(...above) > -0.05) return [t];
+  const parts = [[], []];
+  t.forEach((p, i) => {
+    const q = t[(i + 1) % 3], from = above[i], to = above[(i + 1) % 3];
+    parts[from > 0 ? 1 : 0].push(p);
+    if (from > 0 === to > 0) return;
+    const cut = p.map((v, k) => v + (q[k] - v) * from / (from - to));
+    parts[0].push(cut);
+    parts[1].push(cut);
+  });
+  return parts.flatMap((part) => part.slice(2).map((p, i) => [part[0], part[i + 1], p]));
+}
 function splitWall(t) {
   const high = Math.max(...t.map((p) => p[1])), low = Math.min(...t.map((p) => p[1]));
   if (low > lowTop - 0.05 || high < lowTop + 0.05 || high > TALL || Math.abs(upOf(t)) > 0.5) return [t];
@@ -274,12 +301,15 @@ function splitWall(t) {
   return parts.flatMap((part) => part.slice(2).map((p, i) => [part[0], part[i + 1], p]));
 }
 // 写真でれんが色と確かめた向き（中心から見て、北から時計回りの度）にあるか
-const isBrick = (x, z) => { const turn = (Math.atan2(x - center[0], center[1] - z) * 180 / Math.PI + 360) % 360; return turn >= brickFrom && turn <= brickTo; };
-for (const t of kept.flatMap(splitWall)) {
+const isWithin = (x, z, from, to) => turnOf(x, z) >= from && turnOf(x, z) <= to;
+const isBrick = (x, z) => isWithin(x, z, brickFrom, brickTo);
+for (const t of kept.flatMap(splitWall).flatMap(splitBand)) {
   const up = upOf(t), [x, y, z] = middleOf(t), cell = cellOf(x, z);
   let look = y > (photo[cell] === -Infinity ? 14 : photo[cell] + 0.5) && isTower[cell] ? LOOK.tower : up > 0.5 && cell >= 0 && Math.abs(y - ground[cell] - rise[cell]) < 0.5 ? LOOK.floor : up < -0.5 ? LOOK.ceiling : LOOK.wall;
   if (look === LOOK.wall && y < lowTop && Math.max(...t.map((p) => p[1])) <= lowTop + 0.01) look = isBrick(x, z) ? LOOK.brick : LOOK.base;
-  if (look === LOOK.floor && isBrick(x, z)) look = LOOK.brickFloor;
+  if (look === LOOK.floor && isWithin(x, z, floorFrom, floorTo)) look = LOOK.brickFloor;
+  const band = look !== LOOK.floor && Math.abs(up) < 0.95 ? bandAt(x, z) : null;
+  if (band && y > band.low - 0.02 && y < band.top + 0.8) look = LOOK.band;
   for (const p of t) {
     const spot = [p[0] - left, p[1] + 5, p[2] - top].map((v) => Math.max(0, Math.round(v * 100))), key = `${spot}/${look}`;
     if (!known.has(key)) { known.set(key, looks.length); positions.push(...spot); looks.push(look); }

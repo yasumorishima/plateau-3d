@@ -356,6 +356,39 @@ try {
   await page.waitForTimeout(800);
   const still = await state();
   check('もう一度押すと止まる', Math.hypot(still.x - stopped.x, still.z - stopped.z) < 1.5 && await page.locator('#auto').getAttribute('aria-pressed') === 'false');
+
+  // 空を飛ぶ：歩いている所から飛び立ち、屋根より上を進み、曲がり、道に降りて、また歩ける
+  const flying = () => page.evaluate(() => globalThis.capture.flight());
+  const from = await state();
+  await page.click('#fly');
+  await page.waitForTimeout(700);
+  const lift = await flying();
+  check('歩いている所から飛び立つ', lift.isFlying && Math.hypot(lift.x - from.x, lift.z - from.z) < 25, `${Math.hypot(lift.x - from.x, lift.z - from.z).toFixed(0)} m 進んだ所、高さ ${lift.y.toFixed(0)} m`);
+  await page.keyboard.down('ArrowRight');
+  const track = [];
+  for (let i = 0; i < 16; i++) {
+    await page.waitForTimeout(500);
+    track.push(await flying());
+    if (i === 5) await page.keyboard.up('ArrowRight');
+  }
+  const turned = Math.abs(Math.atan2(Math.sin(track[5].heading - lift.heading), Math.cos(track[5].heading - lift.heading)));
+  check('飛びながら曲がれる', turned > 0.3, `${Math.round(turned * 57.3)} 度`);
+  check('飛んでいて、建物の中に入らない', track.every(({ isInWall }) => !isInWall) && track.at(-1).y > 15, `高さ ${Math.round(Math.min(...track.map(({ y }) => y)))}〜${Math.round(Math.max(...track.map(({ y }) => y)))} m`);
+  check('飛んでいる間も、「あくまで参考」と出典が見えている', await page.locator('#reference').isVisible() && await page.locator('#credit').isVisible());
+  check('水の想定を出して飛ぶと、範囲の外に水を出していないと伝える', (await page.locator('#goal-note').innerText()).includes('水を出しているのは地図の範囲だけ'));
+  await shot('fly');
+  await page.click('#auto');
+  await page.waitForFunction(() => !globalThis.capture.flight().isFlying, null, { timeout: 90000 }).catch(() => {});
+  const landed = await state();
+  check('道に降りて、歩く画面に戻る', !(await flying()).isFlying && !await page.evaluate(({ x, z }) => globalThis.capture.isBuilding(x, z), landed) && await page.locator('#bird').isVisible() && (await page.locator('#fly').innerText()) === '空を飛ぶ');
+  await page.waitForTimeout(700);
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(2500);
+  await page.keyboard.up('ArrowUp');
+  const again = await state();
+  check('降りたあと、また歩ける', Math.hypot(again.x - landed.x, again.z - landed.z) > 1.5, `${Math.hypot(again.x - landed.x, again.z - landed.z).toFixed(1)} m（${landed.x.toFixed(1)}, ${landed.z.toFixed(1)} から）`);
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
   if (device === 'phone') await page.click('#menu');
   await press(facts[0][2]);
 

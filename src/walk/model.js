@@ -7,7 +7,7 @@ import { passPlace, SURFACE_GLSL } from './surface.js';
 // マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）。stair は階段の上
 export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8, stair: 16 };
 export const RISER = 0.17; // m。作り直す階段の 1 段の高さの目安（本物の段数を数えたものではない）
-export const LOOK = { wall: 0, floor: 1, ceiling: 2, tower: 3, base: 4, brick: 5, brickFloor: 6 }; // base は低い壁、brick はれんが色の低い壁
+export const LOOK = { wall: 0, floor: 1, ceiling: 2, tower: 3, base: 4, brick: 5, brickFloor: 6, band: 7 }; // base は低い壁、brick はれんが色の低い壁、band は上の縁の紺色の帯
 
 // ファイルの並び：left・top・幅・奥行き（1 マス 1 m）・点の数・番号の数（Int32）、点の場所（Uint16 の cm。x・高さ＋5 m・z）、番号（Uint16）、
 // 地面からの床の高さ（Uint16 の cm）、点の質感（LOOK）、マスの種類（CELL）、頭の上の空き（10 cm ごと。255 は天井なし）
@@ -54,14 +54,14 @@ export function createModelMesh({ left, top, position, index, look }, uniforms) 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float look;\nvarying float vLook;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = look;');
-    // 白とれんが色は、PLATEAU の建物の写真の、日の当たる壁どうしの比から決めた。低い壁（base）と天井は推定
+    // 色は、設計した会社や個人が公開している外観の写真を見て決めた（写真そのものは使っていない）
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nvarying float vLook;`)
       .replace('#include <color_fragment>', /* glsl */`
         vec2 side = vec2(vPlace.x + vPlace.z, vPlace.y);
         float worn = 0.9 + 0.16 * (stain(side) - 0.5) + 0.06 * (fine(side, 18.0) - 0.5);
-        diffuseColor.rgb = vLook < 0.5 ? vec3(0.84, 0.83, 0.81) * worn : vLook < 1.5 ? paving(vPlace.xz) : vLook < 2.5 ? vec3(0.55, 0.55, 0.54) * worn
-          : vLook < 3.5 ? vec3(0.84, 0.85, 0.85) * worn : vLook < 4.5 ? vec3(0.74, 0.73, 0.70) * worn : vLook < 5.5 ? vec3(0.36, 0.19, 0.12) * worn : paving(vPlace.xz) * vec3(0.9, 0.5, 0.35);`)
+        diffuseColor.rgb = vLook < 0.5 ? vec3(0.96, 0.95, 0.93) * worn : vLook < 1.5 ? paving(vPlace.xz) : vLook < 2.5 ? vec3(0.72, 0.72, 0.71) * worn
+          : vLook < 3.5 ? vec3(0.94, 0.95, 0.95) * worn : vLook < 4.5 ? vec3(0.92, 0.91, 0.89) * worn : vLook < 5.5 ? vec3(0.36, 0.19, 0.12) * worn : vLook < 6.5 ? paving(vPlace.xz) * vec3(0.9, 0.5, 0.35) : vec3(0.018, 0.045, 0.19) * worn * (0.92 + 0.16 * step(0.5, fract(side.x * 0.8)));`)
       .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\noutgoingLight = withReach(outgoingLight, vPlace.xz);\n#include <opaque_fragment>');
   };
   const mesh = new Mesh(geometry, material);
