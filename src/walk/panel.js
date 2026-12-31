@@ -20,8 +20,8 @@ const farOf = (meters) => (meters < 1000 ? `${Math.max(10, Math.round(meters / 1
 const DAYS = { weekday: '平日', weekend: '土日祝' };
 // 歩いて着ける範囲で、色を分けて見せるもの
 const CAUTIONS = {
-  water: { name: `深い水（${DEEP} m 以上）`, note: '最大の深さでの目安。範囲の中なら安全、という意味ではありません。' },
-  narrow: { name: '狭い道（13 m 未満）', note: '道の幅だけの目安。紫の所なら安全、という意味ではありません。' },
+  water: { name: `深い水（${DEEP} m 以上）`, note: '最大の深さで見た、地図の中の数。安全、という意味ではありません。' },
+  narrow: { name: '狭い道（13 m 未満）', note: '道の幅だけで見た、地図の中の数。安全、という意味ではありません。' },
 };
 const GOAL_NAMES = { stamp: 'スタンプ', shelter: '避難場所', supply: '給水所', toilet: 'トイレ', open: '広い所' };
 const DRINK = 3; // L。1 人が 1 日に要る飲み水の目安
@@ -75,7 +75,7 @@ export function createPanel(walk) {
       ...walk.water.filter(({ timing }) => timing).map(({ name, timing }) => fold(`${name}が来る時間`, text(timing.text), make('p', {}, link(timing.link)))),
       fold('揺れ', text('オレンジの所は、建物の高さの半分より近い所です。国の外壁の診断指針（1990 年）などが、外壁の落ちる範囲を「高さの 2 分の 1」としているのをもとにしました。建物の形だけから出した目安で、その建物から物が落ちるという意味ではありません。緑の所なら安全という意味でもありません。電線やブロック塀、木は入っていません。'), make('p', {}, link({ text: '外壁の診断指針（国土交通省）', url: 'https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html' }), '、', link({ text: '緊急地震速報を見聞きしたときの行動（気象庁）', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' }))),
       fold('揺れの後', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。「広い道」は、内閣府（2013 年）の道のふさがり方の式で、狭い道ほど係数が大きいことをもとに、狭い道を避けて選んだ道すじです。広い道でも、落ちてくる窓ガラスや看板に注意してください。道の幅は 3D 都市モデルの道路の形から測った目安です。揺れの強さや、建物ごとの倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
-      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。避難場所は、地図のすぐ外にある所も数えます（外の道のりは、道路の中心線で測った目安です）。位置や、いまも開いているかを確かめられなかった避難先があり、そこなら 10 分以内かもしれない道は、色を付けていません。給水所とトイレは外を調べていないので、地図の端の近くで 10 分を超える所に、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
+      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。避難場所は、地図のすぐ外にある所も数え、いちばん近ければ、地図の端まで案内します（外の道のりは、道路の中心線で測った目安です）。位置や、いまも開いているかを確かめられなかった避難先があり、そこなら 10 分以内かもしれない道は、色を付けていません。給水所とトイレは外を調べていないので、地図の端の近くで 10 分を超える所に、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
       fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
@@ -229,14 +229,15 @@ export function createPanel(walk) {
       const names = `${GOAL_NAMES[kind]}${beyond ? `（地図のすぐ外の ${beyond} か所も）` : ''}`;
       set('range-note', `${names}まで、ゆっくり歩く目安。危険の度合いではありません。${shares[3] ? `色の無い道（${percent(shares[3])}）は、${isKnown ? '' : '地図の端で'}わからない所です。` : ''}`);
     },
+    // isKnown は setTown と同じ（外にもある行き先は、数が地図の中だけだと分かるようにする）
     // counts は、近い方・遠い方の範囲に入る行き先の数と、caution（'water'・'narrow'）があるときは、それを通らないと着けない数
-    setReach(counts, kind, caution) {
+    setReach(counts, kind, caution, isKnown) {
       $('range-legend').replaceChildren(...counts.map((count, i) => {
         const mark = make('i');
         mark.style.background = REACH_COLORS[i];
         return make('li', {}, mark, `${i < 2 ? `${REACH_MINUTES[i]} 分以内` : `${REACH_MINUTES[1]} 分以内でも、${CAUTIONS[caution].name}を通る`}：${i < 2 ? `${GOAL_NAMES[kind]} ` : ''}${count} か所`);
       }));
-      set('range-note', CAUTIONS[caution]?.note ?? '歩く時間の目安。その時間なら安全、という意味ではありません。');
+      set('range-note', CAUTIONS[caution]?.note ?? `歩く時間の目安${isKnown ? 'で、地図の中の数' : ''}。その時間なら安全、という意味ではありません。`);
     },
     setStamps: (count, total) => set('stamp-count', `${count}/${total}`),
     setDepth(value) {
@@ -279,12 +280,13 @@ export function createPanel(walk) {
       $('land-mark').style.background = LAND_LEVELS[land.level].color;
     },
     setGoal(goal, kind) {
-      set('goal-name', goal ? goal.name : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
+      set('goal-name', goal ? `${goal.name}${goal.isOutside ? '（地図の外）' : ''}` : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
       set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分${goal.slowMinutes ? `（ゆっくり ${Math.max(1, Math.round(goal.slowMinutes))} 分）` : ''}` : '');
       $('goal-arrow').hidden = !goal;
       $('goal-note').hidden = !goal || !['shelter', 'open'].includes(kind);
       set('goal-note', kind === 'open' ? 'あくまで参考。市が指定した避難場所の案内ではありません' : 'あくまで参考。市の避難経路ではありません');
       $('way').hidden = goal?.deepest === undefined;
+      set('way-title', goal?.isOutside ? '途中（地図の中）' : '途中の最大');
       if (goal?.deepest !== undefined) set('way-value', goal.deepest ? metersOf(goal.deepest) : '0 m');
       $('auto').disabled = !goal;
       if (goal) $('goal-arrow').style.transform = `rotate(${goal.angle}rad)`;
@@ -302,6 +304,7 @@ export function createPanel(walk) {
         if (facts.textContent !== value) facts.textContent = value;
       }
       const { near, careful } = paths;
+      if (near.goal.beyond) { set('routes-note', `近い道の${isQuake ? '狭い道' : '深い水'}は、地図の中だけの長さです。地図の外は分かりません。`); return; }
       if (isQuake) {
         const isShorter = near.narrow - careful.narrow >= 20;
         set('routes-note', isShorter ? '幅 13 m 未満の狭い道は、ふさがりやすいとされています。' : 'ここからは、狭い道を歩く長さはほとんど変わりません。');
@@ -362,6 +365,18 @@ export function createPanel(walk) {
         make('ul', { className: 'allowed' }, ...[['車いす', wheelchair], ['オストメイト', ostomate], ['おむつ替えなど', baby]].map(([label, ok]) => make('li', { className: ok ? 'ok' : 'no', textContent: `${label}：${ok ? 'あり' : 'なし'}` }))),
         text('地震や断水のあとは、水が流れず使えないことがあります。携帯トイレを持っておくと安心です。', 'strong'),
         make('p', { className: 'small' }, link({ text: walk.toilet.name, url: walk.toilet.page }), 'から。開いている時間や、いま使えるかは載っていません。'),
+      );
+    },
+    // 範囲の外の避難先へ向かって、範囲の端まで来たとき。way は建物の方角（0 は北、左回りが正のラジアン）
+    showOutside({ name, hours, meters, minutes, way }) {
+      const compass = ['北', '北西', '西', '南西', '南', '南東', '東', '北東'][(Math.round(way / (Math.PI / 4)) + 8) % 8];
+      open(
+        make('div', { className: 'seal green', textContent: '地図の端' }),
+        make('h2', { textContent: `${name}は、この先です` }),
+        text(`ここから${compass}の方へ、道のりで約 ${farOf(meters)}。ゆっくり歩いて約 ${Math.max(1, Math.round(minutes))} 分です。`, 'strong'),
+        ...(hours ? [text(`受け入れの時間：${hours}`)] : []),
+        text('この先は地図の外なので、歩けません。水の深さや、道の広さも分かりません。'),
+        make('p', { className: 'small' }, '道のりは、道路の中心線で測った目安です。時間内でも開けない場合があります。', ...(hours ? [link({ text: '市の一覧', url: walk.tsunami_page }), 'で確かめてください。'] : [])),
       );
     },
     showShelter({ name, building, depths, allowed, walked }) {

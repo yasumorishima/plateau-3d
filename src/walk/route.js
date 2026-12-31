@@ -34,6 +34,7 @@ export function createRoute(town, onChange) {
     }
     return best;
   }
+  const gateCells = (gates) => gates.map(([x, z, meters]) => [footAt(x, z), meters]).filter(([cell]) => cell >= 0);
   function startCell(next, x, z) {
     let best = -1, nearest = Infinity;
     for (let b = -NEAR; b <= NEAR; b++) for (let a = -NEAR; a <= NEAR; a++) {
@@ -94,20 +95,21 @@ export function createRoute(town, onChange) {
   return {
     mesh,
     // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
-    setGoals(spots, hazard) {
+    // gates（askAround と同じ形）は、近い道だけで使う。範囲の外の水の深さや道の幅は分からないので、careful では選ばない
+    setGoals(spots, hazard, gates) {
       fields = {};
       const avoid = hazard && { ...hazard, strength: hazard.narrow ? NARROW : WET };
       burden = burdenOf(town, avoid);
       mesh.count = 0;
       const goals = spots.map(({ x, z }) => town.cellAt(x, z));
-      worker.postMessage({ id: ++asked, mode: 'near', goals });
+      worker.postMessage({ id: ++asked, mode: 'near', goals, gates: gateCells(gates) });
       if (avoid) worker.postMessage({ id: asked, mode: 'careful', goals, avoid });
     },
     // spots のうちいちばん近い所まで、limit m までで歩ける所の表（マスごとの長さ m。着けない所は Infinity）
     // gates は、範囲の外の行き先から道が入ってくる所 [x, z, そこまでの長さ m] の並び
     askAround(spots, limit, gates = []) {
       const starts = spots.map(({ x, z }) => footAt(x, z)).filter((cell) => cell >= 0);
-      return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ around: { starts, limit, gates: gates.map(([x, z, meters]) => [footAt(x, z), meters]).filter(([cell]) => cell >= 0) } }); });
+      return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ around: { starts, limit, gates: gateCells(gates) } }); });
     },
     // x, z から limit m までに歩いて着ける所の表（buildReaches の 2 つ。マスごとの長さ m で、着けない所は Infinity）
     askReach(x, z, limit, avoid) {

@@ -14,6 +14,6 @@ onmessage = ({ data }) => {
     postMessage({ reach }, [...new Set([reach.all.buffer, reach.clean.buffer])]);
     return;
   }
-  const next = buildField(town, data.goals, data.avoid);
+  const next = buildField(town, data.goals, data.avoid, data.gates);
   postMessage({ id: data.id, mode: data.mode, next }, [next.buffer]);
 };

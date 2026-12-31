@@ -1,7 +1,7 @@
 // 街を歩く画面の範囲のすぐ外にある避難先から、範囲の端までの道のりを表にする（「街ぜんたい」の遠さで、端の近くを数えるため）。
 // 使い方：node scripts/bake-outside.mjs yokohama/kannai
 // 読むもの：areas/<街>/walks/<場所>/ の scene.json・map.json・outside-buildings.json（範囲の外の津波避難施設。手で作った表）と、地理院の道路中心線・指定緊急避難場所
-// 書くもの：同じフォルダの outside.json：[{ name, for, open, gates: [[x, z, 道のり m], …] }]。gates は、範囲の端で道が入ってくる所
+// 書くもの：同じフォルダの outside.json：[{ name, for, open, hours, at: [x, z], gates: [[x, z, 道のり m], …] }]。gates は、範囲の端で道が入ってくる所
 //   unsure が付くのは、位置か、開いているかを確かめられなかった施設（範囲の中のものも含む）。案内や近さには使わず、「わからない」道を分けるためだけに使う
 // 道のりは中心線をたどって測る。範囲の中で、画面の計算と 1,268 組を比べると平均 13% 長く出る（近く見せすぎない側）。
 import { readFile, writeFile } from 'node:fs/promises';
@@ -96,12 +96,12 @@ for (const { id: hazard, shelter } of [...walk.water, walk.land]) {
     else if (!found.for.includes(hazard)) found.for.push(hazard);
   }
 }
-for (const { name, at, open } of buildings.facilities) {
+for (const { name, at, open, hours } of buildings.facilities) {
   const [x, z] = localOf(...at);
   if (!edgeTo(x, z) || edgeTo(x, z) > LIMIT) { console.log(`使わない（範囲の中か、遠い）：${name}`); continue; }
-  outside.push({ name, x, z, for: ['tsunami'], open });
+  outside.push({ name, x, z, for: ['tsunami'], open, hours });
 }
-const rows = outside.map(({ x, z, ...spot }) => ({ ...spot, gates: gatesFrom(x, z) }));
+const rows = outside.map(({ x, z, ...spot }) => ({ ...spot, at: [Math.round(x), Math.round(z)], gates: gatesFrom(x, z) }));
 for (const { name, points, open } of buildings.unsure) rows.push({ name, for: ['tsunami'], open, unsure: true, gates: points.flatMap((at) => gatesFrom(...localOf(...at)) ?? []) });
 for (const { name, gates } of rows) console.log(name, gates ? gates.length ? `入り口 ${gates.length} か所、いちばん近くて ${gates[0][2]} m` : '範囲まで届かない' : '道から遠い');
 const used = rows.filter(({ gates }) => gates?.length);
