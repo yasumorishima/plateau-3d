@@ -3,6 +3,7 @@ import { decodePng } from '../png.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { describeLand } from './land.js';
 import { NEAR_WALL, OVER_WATER } from './width.js';
+import { createSteps, STEPS } from './steps.js';
 import { climbOf, findCarriage, STAIR } from './field.js';
 
 const EDGE = 1.2; // m。となりのマスとの差がこれより大きければ、床の端とみなす
@@ -13,7 +14,7 @@ async function loadPng(url) {
   return decodePng(await res.arrayBuffer());
 }
 
-export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
+export async function loadTown({ groundUrl, waterUrl, landUrl, map, stairs }) {
   const [ground, water, land] = await Promise.all([loadPng(groundUrl), loadPng(waterUrl), loadPng(landUrl)]);
   const { left, top, width, height } = map;
   const count = width * height;
@@ -32,6 +33,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
     overWater[i] = land.data[i * 3 + 2] & OVER_WATER;
   }
 
+  const steps = createSteps(map, stairs);
   const cellAt = (x, z) => {
     const column = Math.floor(x - left), row = Math.floor(z - top);
     return column < 0 || row < 0 || column >= width || row >= height ? -1 : row * width + column;
@@ -54,12 +56,14 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
 
   return {
     left, top, width, height, heights, kinds, widths, nearWall, overWater, onDeck, ceilings,
+    steps, // 街の階段（steps.js）。道すじで避ける
     carriage: findCarriage({ width, height, kinds }),
     depths: water.data, // 3 つずつ並ぶ。値 ÷ 25 が m
     lands: land.data, // 3 つずつ並ぶ。元の地形・人が手を加えた地形（land.js の番号）・道の幅
     cellAt,
     heightAt,
     isBuilding,
+    isOnSteps(x, z) { const cell = cellAt(x, z); return cell >= 0 && steps[cell] === STEPS; }, // 街の階段の上か
     isStair: (x, z) => onDeck[cellAt(x, z)] === STAIR,
     isInside: (x, z) => cellAt(x, z) >= 0,
     // from から to へ踏み出せるか

@@ -404,6 +404,23 @@ try {
   await shot('toilet');
   await page.click('#card-close');
 
+  // 街の階段：避けないと階段を通る 4 か所から、階段を通らずに案内する。階段の途中から始めたときは、そう出す
+  const onSteps = [];
+  for (const [x, z] of [[-131.5, 86.5], [-83.5, -376.5], [-559.5, -481.5], [-185.5, 134.5]]) {
+    await page.evaluate(([a, b]) => globalThis.capture.place(a, b, 0), [x, z]);
+    await page.waitForFunction(([a, b]) => { const found = globalThis.capture.route(); return found && Math.hypot(found.points[0][0] - a, found.points[0][1] - b) < 3; }, [x, z], { timeout: 15000 });
+    onSteps.push(await page.evaluate(() => {
+      const { points } = globalThis.capture.route();
+      let cells = 0;
+      for (let i = 1; i < points.length; i++) for (let k = 0; k <= 1; k += 0.02) if (globalThis.capture.isOnSteps(points[i - 1][0] + (points[i][0] - points[i - 1][0]) * k, points[i - 1][1] + (points[i][1] - points[i - 1][1]) * k)) cells++;
+      return cells;
+    }));
+  }
+  check('街の階段を避けて案内する', onSteps.every((cells) => cells === 0), `階段の上の点 ${onSteps.join('・')}`);
+  await page.evaluate(() => globalThis.capture.place(-96.5, 137.5, 0));
+  await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に階段'), null, { timeout: 15000 }).catch(() => {});
+  check('階段を通る道では、そう出す', (await page.locator('#goal-note').innerText()).includes('途中に階段'));
+
   // 揺れ：建物に近い所か、離れた広い所への道、着いたときの案内
   await tab('災害の想定');
   await press('揺れ');
