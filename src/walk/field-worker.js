@@ -5,7 +5,7 @@ let town;
 onmessage = ({ data }) => {
   if (data.town) { town = data.town; return; }
   if (data.around) {
-    const meters = buildReach(town, data.around.starts, data.around.limit);
+    const meters = buildReach(town, data.around.starts, data.around.limit, undefined, data.around.gates);
     postMessage({ reach: meters }, [meters.buffer]);
     return;
   }

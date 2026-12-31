@@ -221,7 +221,8 @@ try {
   await shot('town');
   const sum = byDayTown.shares.reduce((a, b) => a + b, 0);
   check('街ぜんたいの割合が、わからない所も入れて 100% になる', byDayTown.shares.length === 4 && Math.abs(sum - 100) <= 2, byDayTown.text);
-  check('遠さの地図は、危険の度合いではないことを出す', byDayTown.text.includes('危険の度合いではありません') && byDayTown.text.includes('地図の端でわからない'));
+  check('遠さの地図は、危険の度合いではないことを出す', byDayTown.text.includes('危険の度合いではありません') && !byDayTown.text.includes('地図の端で'));
+  check('地図のすぐ外の避難先も数える', /すぐ外の [1-9]\d* か所も/.test(byDayTown.text));
   const reached = await page.evaluate(() => globalThis.capture.spots.filter(({ kind, name }) => kind === 'shelter' && name === globalThis.capture.route()?.goal).map(({ x, z }) => globalThis.capture.reachTo(x, z)));
   check('行き先の所では、遠さが 0 m になる', reached.length > 0 && Math.min(...reached) < 1, `${reached.map((far) => far.toFixed(1)).join('・')} m`);
   if (device === 'phone') {

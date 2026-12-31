@@ -22,6 +22,7 @@ import { loadTown } from './town.js';
 
 const scenes = import.meta.glob('../../areas/*/walks/*/scene.json', { eager: true, import: 'default' });
 const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'default' });
+const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import: 'default' }); // 範囲のすぐ外の避難先
 const traffics = import.meta.glob('../../areas/*/walks/*/traffic.json', { import: 'default' });
 const images = import.meta.glob('../../areas/*/walks/*/*.png', { eager: true, query: '?url', import: 'default' });
 const catalogs = import.meta.glob('../../areas/*/datasets_*.json', { import: 'default' });
@@ -114,7 +115,8 @@ const tilesets = createTiles({
 });
 tilesets.forEach((tiles) => scene.add(tiles.group));
 
-const [map, traffic] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.()]);
+const [map, traffic, outside = []] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.()]);
+const outsideSpots = outside.map((spot) => ({ ...spot, kind: 'shelter' }));
 const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map })
   .catch((error) => { panel.fail('街のデータを読み込めませんでした。通信を確かめて、開き直してください。'); throw error; });
 
@@ -203,13 +205,17 @@ async function updateReach() {
 }
 // 街ぜんたい：いちばん近い行き先までの遠さ。行き先・災害・時刻で、案内する行き先が変わったら作り直す
 async function updateTown() {
-  const goals = goalsNow(), key = `town/${goals.map(({ name }) => name).join('/')}`;
+  const goals = goalsNow(), others = outsideSpots.filter((spot) => spot.kind === goalKind && isOpen(spot));
+  const beyond = others.filter(({ unsure }) => !unsure), unsure = others.filter((spot) => spot.unsure);
+  const key = `town/${[...goals, ...others].map(({ name }) => name).join('/')}`;
   if (isReachWaiting || reachAt?.key === key) return;
   isReachWaiting = true;
   reachAt = { key };
-  const table = await route.askAround(goals, REACH_LIMITS.at(-1));
+  const table = await route.askAround(goals, REACH_LIMITS.at(-1), beyond.flatMap(({ gates }) => gates));
+  const isKnown = goalKind === 'shelter' && outside.length > 0; // 範囲の外まで調べてあるのは、避難先だけ
+  const maybe = isKnown ? await route.askAround([], REACH_LIMITS.at(-1), unsure.flatMap(({ gates }) => gates)) : null;
   isReachWaiting = false;
-  if (view.range === 'town') panel.setTown(reachArea.showTown(table), goalKind);
+  if (view.range === 'town') panel.setTown(reachArea.showTown(table, maybe), goalKind, beyond.length, isKnown);
 }
 const goalsNow = () => spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
 function countReach() {

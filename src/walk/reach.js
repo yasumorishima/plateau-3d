@@ -30,8 +30,9 @@ export function createReach(town, uniforms, limits) {
       map.needsUpdate = true;
     },
     // 街ぜんたいの道を、いちばん近い行き先までの長さ（route.askAround の答え）で塗り、道の面積の割合 [近い方, 遠い方まで, それより先, わからない] を返す
-    // 地図の端の近くは、外にもっと近い行き先があるかもしれないので、「それより先」と決めずに塗らない
-    showTown(table) {
+    // unsure は、位置などを確かめられなかった行き先までの長さ。そちらなら近いかもしれない道は、「それより先」と決めずに塗らない
+    // unsure が無いとき（範囲の外の行き先を調べていないとき）は、地図の端の近くを塗らない
+    showTown(table, unsure) {
       const { width, height, kinds } = town, counts = [0, 0, 0, 0];
       tables = { all: table, clean: table };
       uniforms.reachPower.value = POWER;
@@ -39,7 +40,7 @@ export function createReach(town, uniforms, limits) {
       for (let i = 0; i < table.length; i++) {
         if (kinds[i] & BLOCKED || !WAYS.includes(kinds[i])) continue;
         const column = i % width, row = (i - column) / width, edge = Math.min(column, row, width - 1 - column, height - 1 - row);
-        const rank = table[i] <= limits[0] ? 0 : table[i] <= limits[1] ? 1 : edge >= limits[1] ? 2 : 3;
+        const rank = table[i] <= limits[0] ? 0 : table[i] <= limits[1] ? 1 : (unsure ? unsure[i] > limits[1] : edge >= limits[1]) ? 2 : 3;
         counts[rank]++;
         if (rank === 3) continue;
         pixels[i * 4] = rank === 0 ? 255 : 0;
