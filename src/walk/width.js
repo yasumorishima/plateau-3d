@@ -8,4 +8,5 @@ export const WIDTHS = [
   { name: '13 m 以上', below: Infinity, clog: 0 },
 ];
 export const NEAR_WALL = 16; // 建物の高さの半分より近い所（落ちてくる物に注意する所）には、これを足す
+export const OVER_WATER = 32; // 川や海の上を渡る道には、これを足す
 export const isNarrow = (width) => width > 0 && width < 4; // 13 m 未満

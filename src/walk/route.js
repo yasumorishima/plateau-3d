@@ -1,7 +1,7 @@
 // 行き先までの道すじ：表をたどって折れ線にし、地面に矢印を並べる
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
-import { UNREACHED, WAYS, weightAt as groundWeight, burdenOf } from './field.js';
+import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf } from './field.js';
 
 const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
@@ -12,11 +12,11 @@ const WALL = 3; // 離れて歩く道で、建物に近い所を避ける強さ�
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
 export function createRoute(town, onChange) {
-  const { left, top, width, height, heights, kinds, depths, widths, nearWall, carriage } = town;
+  const { left, top, width, height, heights, kinds, depths, widths, nearWall, overWater, carriage } = town;
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
-  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, carriage } });
+  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, overWater, carriage } });
   const reachWaiting = []; // 頼んだ順に答えが届く
-  let fields = {}, asked = 0, burden = burdenOf(town);
+  let fields = {}, asked = 0, burden = burdenOf(town), isOffRiver = false;
   worker.onmessage = ({ data }) => {
     if (data.reach) { reachWaiting.shift()?.(data.reach); return; }
     if (data.id !== asked) return;
@@ -24,7 +24,7 @@ export function createRoute(town, onChange) {
     onChange();
   };
   worker.onerror = () => { fields = {}; };
-  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : groundWeight(town, cell) * (mode === 'careful' ? burden(cell) : 1));
+  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : groundWeight(town, cell) * (mode === 'careful' ? burden(cell) : 1) * (isOffRiver && overWater[cell] ? RIVER : 1));
 
   const xOf = (cell) => left + cell % width + 0.5, zOf = (cell) => top + Math.floor(cell / width) + 0.5;
   // x, z にいちばん近い、歩けるマス
@@ -108,20 +108,22 @@ export function createRoute(town, onChange) {
     },
     // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道、{ wall: true } なら建物から離れて歩く道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
     // gates（askAround と同じ形）は、近い道だけで使う。範囲の外の水の深さや道の幅は分からないので、careful では選ばない
-    setGoals(spots, hazard, gates) {
+    // offRiver なら、川を渡る橋をなるべく避ける
+    setGoals(spots, hazard, gates, offRiver = false) {
       fields = {};
       const avoid = hazard && { ...hazard, strength: hazard.wall ? WALL : hazard.narrow ? NARROW : WET };
       burden = burdenOf(town, avoid);
+      isOffRiver = offRiver;
       mesh.count = 0;
       const goals = spots.map(({ x, z }) => town.cellAt(x, z));
-      worker.postMessage({ id: ++asked, mode: 'near', goals, gates: gateCells(gates) });
-      if (avoid) worker.postMessage({ id: asked, mode: 'careful', goals, avoid });
+      worker.postMessage({ id: ++asked, mode: 'near', goals, gates: gateCells(gates), offRiver });
+      if (avoid) worker.postMessage({ id: asked, mode: 'careful', goals, avoid, offRiver });
     },
     // spots のうちいちばん近い所まで、limit m までで歩ける所の表（マスごとの長さ m。着けない所は Infinity）
     // gates は、範囲の外の行き先から道が入ってくる所 [x, z, そこまでの長さ m] の並び
-    askAround(spots, limit, gates = []) {
+    askAround(spots, limit, gates = [], offRiver = false) {
       const starts = spots.map(({ x, z }) => footAt(x, z)).filter((cell) => cell >= 0);
-      return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ around: { starts, limit, gates: gateCells(gates) } }); });
+      return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ around: { starts, limit, gates: gateCells(gates), offRiver } }); });
     },
     // x, z から limit m までに歩いて着ける所の表（buildReaches の 2 つ。マスごとの長さ m で、着けない所は Infinity）
     askReach(x, z, limit, avoid) {
