@@ -29,6 +29,8 @@
 | `map.json` の `hospitals`：災害時救急病院 | 横浜市の「災害時救急病院一覧」（PDF、2026-02-01 時点）から、名前だけを手で写した（`scene.json` の `hospital`）。位置は、住所を地理院の住所検索で調べ、地理院地図の建物の名前と合うことを確かめた。範囲に 2 か所。範囲のすぐ外の横浜掖済会病院は `hospital.outside` に書き、位置は国土地理院の地図と住所検索で確かめた |
 | `map.json` の `supplies`：給水所 | 横浜市水道局の「災害時給水所」の CSV（CC BY 4.0）。日ノ出川公園の緊急給水栓は範囲の端から約 5 m 外なので、範囲の中のいちばん近い道（約 23 m）へ案内する |
 | `model.bin`：横浜スタジアムの外側の形と歩ける床 | `3d-prints` の模型（STL）を `scripts/bake-model.mjs` で加工。もとは PLATEAU と © OpenStreetMap contributors（ODbL）。このファイルも ODbL |
+| `roofs.png`：4 m ごとの屋根の高さ（標高 m）。飛ぶときに建物を越えるために使う | PLATEAU の建物の形から（`scripts/bake-walk.mjs`） |
+| `scene.json` の `model.brick`・`model.band`：横浜スタジアムの外側の色 | [清水建設の作品ページ](https://www.shimz.co.jp/shimzdesign/works/2020stadium.html)・[建設通信新聞](https://www.kensetsunews.com/web-kan/787234)などの外観の写真を見て決めた、おおよその色。写真は使っていない。文字やロゴは入れない |
 | `tilesets.bin`：建物・道・信号などのタイルの一覧 | PLATEAU の配信 URL にある `tileset.json` 4 つを、中身を変えずに縮めたもの（3.44 → 0.31 MB、`scripts/bake-tilesets.mjs`）。形や写真は入っていない |
 | `steps.json`：街の階段 | © OpenStreetMap contributors（ODbL）。地面の高さの階段 25 本（2026-12-31 時点、`scripts/bake-steps.mjs`）。このファイルも ODbL |
 | `toilets.json`：公園のトイレ | 位置は © OpenStreetMap contributors（`scripts/bake-toilets.mjs`、このファイルは ODbL）。市の「公衆トイレ一覧」に無い 2 か所。車いす対応は、横浜公園を[神奈川県観光協会のページ](https://kanagawa-kankou.or.jp/spot/326)、開港広場を[市のバリアフリー情報](https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html)で確かめた。大通り公園のトイレは、工事で入れないので外した（下の「工事中の所」）。象の鼻テラスのトイレは、開いている時間が建物しだいなので入れていない |

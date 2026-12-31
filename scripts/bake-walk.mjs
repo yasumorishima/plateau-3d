@@ -601,14 +601,14 @@ if (walk.planted) {
 // ---- 書き出す
 const CRC = Int32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
 const crc = (bytes) => { let c = -1; for (const byte of bytes) c = CRC[(c ^ byte) & 255] ^ (c >>> 8); return ~c >>> 0; };
-function png(pixel) {
-  const raw = Buffer.alloc((width * 3 + 1) * height);
-  for (let j = 0; j < height; j++) {
-    const at = j * (width * 3 + 1);
+function png(pixel, wide = width, tall = height) {
+  const raw = Buffer.alloc((wide * 3 + 1) * tall);
+  for (let j = 0; j < tall; j++) {
+    const at = j * (wide * 3 + 1);
     raw[at] = 1; // 左どなりとの差で書く
     let before = [0, 0, 0];
-    for (let i = 0; i < width; i++) {
-      const value = pixel(j * width + i);
+    for (let i = 0; i < wide; i++) {
+      const value = pixel(j * wide + i);
       value.forEach((v, k) => { raw[at + 1 + i * 3 + k] = v - before[k]; });
       before = value;
     }
@@ -622,14 +622,21 @@ function png(pixel) {
     return out;
   };
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(width);
-  header.writeUInt32BE(height, 4);
+  header.writeUInt32BE(wide);
+  header.writeUInt32BE(tall, 4);
   header.set([8, 2, 0, 0, 0], 8);
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 const groundPng = png((i) => { const v = Math.round((ground[i] + 30) * 100); return [v >> 8, v & 255, kind[i]]; });
 const waterPng = png((i) => [0, 1, 2].map((k) => Math.min(255, Math.ceil((depths[k]?.[i] ?? 0) * 25))));
 const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, toilets, hospitals, open, stamps, trees: [...trees, ...planted], lamps });
+// 空を飛ぶときに越える、屋根の高さ（標高 m。4 m のマスの中のいちばん高い所。src/walk/flight.js の CELL と同じ大きさ）
+const ROOF = 4, roofWide = Math.ceil(width / ROOF), roofs = new Uint8Array(roofWide * Math.ceil(height / ROOF));
+for (let i = 0; i < cells; i++) {
+  const at = Math.floor(Math.floor(i / width) / ROOF) * roofWide + Math.floor(i % width / ROOF);
+  if (highest[i] > ground[i] + 0.6) roofs[at] = Math.max(roofs[at], Math.min(255, Math.ceil(highest[i])));
+}
+await writeFile(new URL('roofs.png', folder), png((i) => [roofs[i], 0, 0], roofWide, roofs.length / roofWide));
 await writeFile(new URL('ground.png', folder), groundPng);
 await writeFile(new URL('water.png', folder), waterPng);
 // 道の幅（歩道もふくむ）：PLATEAU の道路の形の中で、そのマスをふくむいちばん大きな円の直径を幅とみなす。

@@ -26,14 +26,16 @@ const dracoLoader = new DRACOLoader();
 // 空から撮った写真の壁は、歩く高さではぼけて見える。写真の細かさ（1 m あたりの画素数）を測り、
 // 粗い壁だけ、写真の色のまま、窓と目地を計算で重ねる（実際の窓の位置を表すものではない）
 const WALL_PHOTO = /* glsl */`
-  diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.74));
+  bool isPlain = plainBox.z > plainBox.x && length((vPlace.xz - (plainBox.xy + plainBox.zw) * 0.5) / (plainBox.zw - plainBox.xy)) < 0.57; // 四角に内側から接する楕円より、少し広く。球場など、窓の並ぶ建物ではない所
+  if (isPlain) diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), pow(diffuseColor.rgb, vec3(0.88)), diffuseColor.r < max(diffuseColor.g, diffuseColor.b) ? 1.7 : 1.1), 0.0); // 客席と芝の色を、白っぽくしない
+  else diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.74));
   {
     vec3 dx = dFdx(vPlace), dy = dFdy(vPlace);
     float meters = max(length(dx) + length(dy), 1e-5);
     float pixels = (length(dFdx(vMapUv) * vec2(textureSize(map, 0))) + length(dFdy(vMapUv) * vec2(textureSize(map, 0)))) / meters;
     vec3 face = normalize(cross(dx, dy));
     float coarse = (1.0 - smoothstep(14.0, 20.0, pixels)) * (1.0 - smoothstep(0.25, 0.4, abs(face.y)));
-    if (all(greaterThan(vPlace.xz, plainBox.xy)) && all(lessThan(vPlace.xz, plainBox.zw))) coarse = 0.0; // 球場など、窓の並ぶ建物ではない所
+    if (isPlain) coarse = 0.0;
     float near = 1.0 - smoothstep(35.0, 110.0, distance(vPlace, cameraPosition));
     vec2 grain = vec2(vPlace.x + vPlace.z, vPlace.y);
     diffuseColor.rgb *= 0.92 + 0.16 * fine(grain, 16.0);
@@ -87,7 +89,7 @@ const THING_COLOR = /* glsl */`
     }
   }`;
 
-// far m より遠いタイルは読まない（信号や標識は小さくて数が多いため）
+// far() m より遠いタイルは読まない（信号や標識は小さくて数が多いため）
 const nearOnly = (tiles, far) => ({
   name: 'NEAR_ONLY_PLUGIN',
   calculateTileViewError(tile, target) {
@@ -96,7 +98,7 @@ const nearOnly = (tiles, far) => ({
       const { position } = tiles.cameraInfo[tiles.cameras.indexOf(camera)];
       nearest = Math.min(nearest, tile.engineData.boundingVolume.distanceToPoint(position));
     }
-    if (nearest > far) { target.inView = false; return true; }
+    if (nearest > far()) { target.inView = false; return true; }
     return false;
   },
 });
@@ -204,8 +206,8 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
   };
   const { wall, thing } = quality;
   return [
-    ...walk.buildings.map((id) => add(id, 'building', { photos: wall, error: quality.wallError, far: quality.wallRange })),
+    ...walk.buildings.map((id) => add(id, 'building', { photos: wall, error: quality.wallError, far: () => quality.wallRange * quality.reach })),
     add(walk.roads.fine, 'road', { photos: thing, error: 16 }),
-    add(walk.furniture, 'thing', { photos: thing, error: 16, far: quality.thingRange }),
+    add(walk.furniture, 'thing', { photos: thing, error: 16, far: () => quality.thingRange }),
   ];
 }

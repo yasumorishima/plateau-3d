@@ -67,8 +67,8 @@ export function createLampMap(town, lamps) {
 export const townBox = (town) => new Vector4(town.left, town.top, town.width, town.height);
 
 // 範囲の航空写真を 1 枚にまとめる。届いた所から順に出す。戻り値の matrix は、場所から写真の座標への変換 [x の倍率, x のずれ, z の倍率, z のずれ]
-function createPhoto(town, bounds, toLocal, { anisotropy, onError }) {
-  const n = 2 ** PHOTO_ZOOM;
+export function createPhoto(bounds, toLocal, { zoom, anisotropy, onError }) {
+  const n = 2 ** zoom;
   const xOf = (lon) => (lon + 180) / 360 * n;
   const yOf = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
   const left = Math.floor(xOf(bounds.west)), right = Math.floor(xOf(bounds.east));
@@ -91,7 +91,7 @@ function createPhoto(town, bounds, toLocal, { anisotropy, onError }) {
   const jobs = [];
   for (let y = top; y <= bottom; y++) {
     for (let x = left; x <= right; x++) {
-      jobs.push(fetch(`${PHOTO_URL}/${PHOTO_ZOOM}/${x}/${y}.jpg`).then(async (response) => {
+      jobs.push(fetch(`${PHOTO_URL}/${zoom}/${x}/${y}.jpg`).then(async (response) => {
         if (!response.ok) throw new Error(`航空写真 ${response.status}`);
         context.drawImage(await createImageBitmap(await response.blob()), (x - left) * 256, (y - top) * 256);
       }).catch((error) => { console.warn(error); onError(); }));
@@ -155,7 +155,7 @@ export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onEr
   town.kinds.forEach((kind, i) => { const c = channel[kind & ~BLOCKED]; if (c !== undefined) pixels[i * 4 + (isSidewalk(i) ? 1 : c)] = 255; });
   const kindMap = new DataTexture(pixels, town.width, town.height);
   Object.assign(kindMap, { magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy, needsUpdate: true });
-  const photo = createPhoto(town, bounds, toLocal, { anisotropy, onError });
+  const photo = createPhoto(bounds, toLocal, { zoom: PHOTO_ZOOM, anisotropy, onError });
 
   const material = new MeshLambertMaterial();
   material.onBeforeCompile = (shader) => {

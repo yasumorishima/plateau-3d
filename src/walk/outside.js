@@ -1,0 +1,95 @@
+// 街の範囲の外の地面と海。空を飛ぶと外まで見えるので、外の建物が宙に浮いて見えないように敷く。
+// 歩いている間は見えないので、初めて飛び立つときに読む。標高（10 m メッシュ）と航空写真は地理院タイル
+import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial } from 'three';
+import { decodePng } from '../png.js';
+import { createPhoto } from './ground.js';
+import { BLOCKED, KIND } from './kinds.js';
+import { passPlace, SURFACE_GLSL, WATER_GLSL } from './surface.js';
+
+const MARGIN = 1300; // m。範囲の外へ、ここまで敷く
+const STEP = 25; // m。網の目
+const PHOTO_ZOOM = 15;
+const DEM_ZOOM = 14;
+const DEM_URL = 'https://cyberjapandata.gsi.go.jp/xyz/dem_png';
+const SIZE = 256;
+
+const lonToX = (lon) => (lon + 180) / 360 * 2 ** DEM_ZOOM;
+const latToY = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * 2 ** DEM_ZOOM;
+
+// 標高を返す関数。海など、値の無い所は null
+async function loadHeights({ west, east, north, south }, onError) {
+  const tiles = new Map(), jobs = [];
+  for (let y = Math.floor(latToY(north)); y <= Math.floor(latToY(south)); y++) {
+    for (let x = Math.floor(lonToX(west)); x <= Math.floor(lonToX(east)); x++) {
+      jobs.push(fetch(`${DEM_URL}/${DEM_ZOOM}/${x}/${y}.png`).then(async (response) => {
+        if (response.status === 404) return; // 海だけの所
+        if (!response.ok) throw new Error(`標高 ${response.status}`);
+        tiles.set(`${x}/${y}`, await decodePng(await response.arrayBuffer()));
+      }).catch((error) => { console.warn(error); onError(); }));
+    }
+  }
+  await Promise.all(jobs);
+  return (px, py) => {
+    const x = Math.floor(px), y = Math.floor(py), tile = tiles.get(`${x}/${y}`);
+    if (!tile) return null;
+    const at = (Math.floor((py - y) * SIZE) * SIZE + Math.floor((px - x) * SIZE)) * tile.channels;
+    const value = tile.data[at] * 65536 + tile.data[at + 1] * 256 + tile.data[at + 2];
+    return value === 2 ** 23 ? null : (value < 2 ** 23 ? value : value - 2 ** 24) * 0.01;
+  };
+}
+
+// 端の線が範囲の端と重なる、網の目の位置
+function linesOf(from, size) {
+  const inner = Math.round(size / STEP), outer = Math.round(MARGIN / STEP);
+  return Array.from({ length: inner + outer * 2 + 1 }, (_, i) => from + (i < outer ? (i - outer) * STEP : i > outer + inner ? size + (i - outer - inner) * STEP : (i - outer) / inner * size));
+}
+
+export async function createOutside(town, { bounds, toLocal, uniforms, onError }) {
+  const a = toLocal(bounds.west, bounds.north, 0).clone(), b = toLocal(bounds.east, bounds.south, 0).clone();
+  const lonPerMeter = (bounds.east - bounds.west) / (b.x - a.x), latPerMeter = (bounds.south - bounds.north) / (b.z - a.z);
+  const lonAt = (x) => bounds.west + (x - a.x) * lonPerMeter, latAt = (z) => bounds.north + (z - a.z) * latPerMeter;
+  const right = town.left + town.width, bottom = town.top + town.height;
+  const wide = { west: lonAt(town.left - MARGIN), east: lonAt(right + MARGIN), north: latAt(town.top - MARGIN), south: latAt(bottom + MARGIN) };
+  const photo = createPhoto(wide, toLocal, { zoom: PHOTO_ZOOM, anisotropy: 4, onError });
+  const [heightOf] = await Promise.all([loadHeights(wide, onError), photo.ready]);
+
+  // 海の高さは、範囲の中の水面にそろえる
+  const levels = Array.from(town.heights.filter((_, i) => (town.kinds[i] & ~BLOCKED) === KIND.water)).sort((p, q) => p - q), seaLevel = levels[levels.length >> 1] ?? 0;
+  const xs = linesOf(town.left, town.width), zs = linesOf(town.top, town.height), position = [], sea = [], index = [];
+  const isInside = (x, z) => x > town.left && x < right && z > town.top && z < bottom;
+  const onEdge = (x, z) => x >= town.left && x <= right && z >= town.top && z <= bottom;
+  zs.forEach((z, j) => xs.forEach((x, i) => {
+    const height = heightOf(lonToX(lonAt(x)), latToY(latAt(z)));
+    // 範囲の端では、街の地面の高さにそろえる
+    position.push(x, onEdge(x, z) ? town.heightAt(Math.min(x, right - 1), Math.min(z, bottom - 1)) - 0.1 : height === null ? seaLevel : Math.max(height, seaLevel), z);
+    sea.push(height === null ? 1 : 0);
+    if (!i || !j || isInside((x + xs[i - 1]) / 2, (z + zs[j - 1]) / 2)) return;
+    const d = j * xs.length + i, c = d - 1, up = d - xs.length;
+    index.push(up - 1, c, up, up, c, d);
+  }));
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('sea', new BufferAttribute(new Float32Array(sea), 1));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+
+  const material = new MeshLambertMaterial();
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, { photoMap: { value: photo.map }, photoPlace: { value: photo.matrix } });
+    passPlace(shader);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float sea;\nvarying float vSea;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSea = sea;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\n${WATER_GLSL}\nuniform sampler2D photoMap;\nuniform vec4 photoPlace;\nvarying float vSea;`)
+      .replace('#include <color_fragment>', /* glsl */`
+        float isSea = smoothstep(0.4, 0.6, vSea);
+        diffuseColor.rgb = mix(pow(texture2D(photoMap, vPlace.xz * photoPlace.xz + photoPlace.yw).rgb, vec3(0.85)) * 0.95, vec3(0.3), isSea);`)
+      .replace('#include <opaque_fragment>', /* glsl */`
+        if (isSea > 0.0) outgoingLight = mix(outgoingLight, waterLook(vPlace, 9.0, reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.01))).rgb, isSea);
+        #include <opaque_fragment>`);
+  };
+  const mesh = new Mesh(geometry, material);
+  mesh.renderOrder = 1;
+  return mesh;
+}

@@ -31,8 +31,8 @@
   #top { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
   #head { display: flex; gap: 8px; width: 100%; }
   #head a, #head button { display: flex; align-items: center; min-height: 44px; padding: 4px 12px; border: 2px solid var(--line); border-radius: 14px; background: var(--paper); font-weight: 700; text-decoration: none; }
-  #head #bird[aria-pressed=true] { background: var(--yellow); }
-  #bird { margin-left: auto; }
+  #head button[aria-pressed=true] { background: var(--yellow); }
+  #bird, #away { margin-left: auto; }
   #goal { max-width: min(420px, 100%); overflow: hidden; }
   #goal-row { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; }
   #goal-note { padding: 4px 12px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; }
@@ -87,7 +87,7 @@
   .walking #drive { height: 104px; }
   .walking #auto { margin-left: 0; }
   .walking #drive button { width: 104px; min-height: 56px; padding: 4px 6px; }
-  .walking #pad { display: grid; place-items: center; align-self: center; width: 84px; height: 84px; border: 3px dashed #ffffffd9; border-radius: 50%; background: #26324a40; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center; text-shadow: 0 0 4px #000; }
+  .walking #pad { display: grid; white-space: pre-line; place-items: center; align-self: center; width: 84px; height: 84px; border: 3px dashed #ffffffd9; border-radius: 50%; background: #26324a40; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center; text-shadow: 0 0 4px #000; }
   .walking #stage:has(#stick:not([hidden])) ~ #hud #pad { visibility: hidden; }
   .row { display: flex; align-items: center; gap: 8px; }
   #tabs { display: flex; gap: 4px; }
@@ -162,9 +162,10 @@
 <div id="hud" inert>
   <div id="top">
     <div id="head">
-      <a href="./">← 空を飛ぶ</a>
+      <button id="fly" type="button" aria-pressed="false">空を飛ぶ</button>
       <button id="about" type="button">この画面について</button>
       <button id="bird" type="button" aria-pressed="false">上から見る</button>
+      <a id="away" href="./" hidden>ほかの街へ</a>
     </div>
     <div id="goal" class="box">
       <div id="goal-row">
@@ -185,7 +186,7 @@
   <div id="here" hidden></div>
   <div id="goal-tag" hidden><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1l6 11H1z" fill="#0d2a20"/></svg><b></b><span></span></div>
   <div id="dock">
-  <div id="drive"><button id="menu" type="button" aria-controls="bottom"></button><div id="pad" aria-hidden="true">ここで<br>歩く</div><button id="auto" type="button" aria-pressed="false"></button></div>
+  <div id="drive"><button id="menu" type="button" aria-controls="bottom"></button><div id="pad" aria-hidden="true">ここで歩く</div><button id="auto" type="button" aria-pressed="false"></button></div>
   <div id="bottom" class="box">
     <div id="tabs" role="tablist"><button type="button" role="tab" id="tab-goal" aria-controls="page-goal">行き先</button><button type="button" role="tab" id="tab-water" aria-controls="page-water">災害の想定</button><button type="button" role="tab" id="tab-hour" aria-controls="page-hour">時刻と車</button></div>
     <div id="page-goal" role="tabpanel" aria-labelledby="tab-goal"><div class="choices"><button id="goal-stamp" type="button">スタンプ <span id="stamp-count"></span></button><button id="goal-shelter" type="button">避難場所</button><button id="goal-supply" type="button">給水所</button><button id="goal-toilet" type="button">トイレ</button><button id="goal-open" type="button" hidden>広い所</button><button id="goal-hospital" type="button" hidden>病院</button></div><div id="range" class="choices" role="group" aria-label="ゆっくり歩いて着ける範囲"><button id="range-here" type="button"></button><button id="range-town" type="button"></button></div><div id="range-box" hidden><ul id="range-legend"></ul><p id="range-note" class="note"></p></div></div>
@@ -206,7 +207,7 @@
       <li>🫨 地面の色で、強い地震のときに液状化しやすい所を知る</li>
       <li>🚰 断水のときに水をもらえる場所を見つける</li>
     </ul>
-    <p class="note">スマホ：いちばん下の丸で歩く、街をなぞって見回す。パソコン：矢印か WASD で歩く（Shift で走る）、ドラッグで見回す。「自動で歩く」を押すと、手を離したまま矢印の道を進みます。</p>
+    <p class="note">スマホ：いちばん下の丸で歩く、街をなぞって見回す。パソコン：矢印か WASD で歩く（Shift で走る）、ドラッグで見回す。「自動で歩く」を押すと、手を離したまま矢印の道を進みます。「空を飛ぶ」を押すと、カモメがその場から飛び立ちます。</p>
     <div class="key" id="intro-reference">
       <p><b>あくまで参考です</b><span>個人が公開データから作った画面で、国や市が作ったものではありません。水の深さや道すじは、実際とは違うことがあります。避難の判断には使わず、災害のときは、市や気象庁の情報と、まわりの状況に従ってください。</span></p>
     </div>

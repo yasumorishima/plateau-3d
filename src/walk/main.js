@@ -12,6 +12,8 @@ import { createNightUniforms } from '../windows.js';
 import { lightAt } from './day.js';
 import { createClouds } from './clouds.js';
 import { createCenterLines, createFlood, createGround, createLampMap, createTint, createSurfaceUniforms, townBox } from './ground.js';
+import { createFlight, loadRoofs } from './flight.js';
+import { createOutside } from './outside.js';
 import { createHero, HERO_HEIGHT } from './hero.js';
 import { createInput } from './input.js';
 import { createPanel, depthWords } from './panel.js';
@@ -59,8 +61,8 @@ const panel = createPanel(walk, Boolean(walk.model || walk.toilet?.parks || stai
 
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
-  ? { pixelRatio: 1.5, shadowSize: 2048, cacheBytes: 0.35e9, thingRange: 65, wallRange: 340, wallError: 32, leaves: 90, wall: { minSize: 256, maxSize: 2048, pixelsPerMeter: 40 }, thing: { minSize: 64, maxSize: 512, pixelsPerMeter: 60 } }
-  : { pixelRatio: 2, shadowSize: 4096, cacheBytes: 0.8e9, thingRange: 110, wallRange: 900, wallError: 16, leaves: 150, wall: { minSize: 256, maxSize: 4096, pixelsPerMeter: 60 }, thing: { minSize: 64, maxSize: 1024, pixelsPerMeter: 100 } };
+  ? { pixelRatio: 1.5, shadowSize: 2048, reach: 1, cacheBytes: 0.35e9, thingRange: 65, wallRange: 340, wallError: 32, leaves: 90, wall: { minSize: 256, maxSize: 2048, pixelsPerMeter: 40 }, thing: { minSize: 64, maxSize: 512, pixelsPerMeter: 60 } }
+  : { pixelRatio: 2, shadowSize: 4096, reach: 1, cacheBytes: 0.8e9, thingRange: 110, wallRange: 900, wallError: 16, leaves: 150, wall: { minSize: 256, maxSize: 4096, pixelsPerMeter: 60 }, thing: { minSize: 64, maxSize: 1024, pixelsPerMeter: 100 } };
 
 let renderer;
 try {
@@ -158,6 +160,8 @@ if (model) {
 
 // ---- 主人公
 const hero = createHero();
+const roofs = images[`${folder}/roofs.png`] && await loadRoofs(images[`${folder}/roofs.png`], town).catch(cannotLoad);
+const flight = roofs ? createFlight(town, roofs) : null; // 屋根の表が無い場所では、飛べない
 scene.add(hero.group);
 const at = new Vector3(), aim = new Vector3();
 {
@@ -207,7 +211,7 @@ const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
 const LOOK_AHEAD = 10; // m。道すじのこの先へ向く。14 m では、足元ですぐ曲がる所で、初めの矢印が画面の外に出ることがあった
 let isTurnWanted = false, turnTo = null;
 function faceRoute() {
-  if (view.range) return; // 範囲を見る間は、向きを変えない
+  if (view.range || flight?.isFlying) return; // 範囲を見る間は、向きを変えない
   isTurnWanted = true;
   turnTo = null;
   routeAt = null;
@@ -268,6 +272,76 @@ function standOn(px, py) {
   setBird(true);
   faceRoute();
 }
+// ---- 空を飛ぶ
+const LANDING = [120, 420]; // m。降りる道を探す広さ。近くに無ければ（海の上など）、広げて探す
+const HINT_TIME = 6000; // ms
+let around = null; // 範囲の外の地面。初めて飛び立つときに読む
+let flySince = -Infinity, noticeAt = { text: '', time: -Infinity };
+const tell = (text) => { noticeAt = { text, time: performance.now() }; };
+function setFly(on) {
+  if (!ready || on === flight.isFlying) return;
+  if (!on) { land(); return; }
+  if (town.ceilings[town.cellAt(at.x, at.z)]) { tell('屋根の下です。ひらけた所で飛べます'); return; }
+  around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, onError: () => { failed++; } }).then((mesh) => { scene.add(mesh); return mesh; });
+  around.then((mesh) => { mesh.visible = flight.isFlying; });
+  setAuto(false);
+  setBird(false);
+  flight.start({ x: at.x, y: hero.group.position.y, z: at.z }, heading);
+  Object.assign(view, { pitch: 0.24, distance: Math.max(view.distance, 9) });
+  turnTo = null;
+  isTurnWanted = false;
+  path = null;
+  route.mesh.visible = false;
+  panel.setRoutes(null);
+  panel.setFly(true);
+  quality.reach = 1.5; // 高い所からは遠くまで見えるので、建物を読む範囲を広げる
+  flySince = performance.now();
+}
+function land() {
+  if (flight.isLanding) return;
+  const { x, z, heading: way } = flight.at;
+  const street = LANDING.map((radius) => route.streetNear(Math.round(x - Math.sin(way) * 30), Math.round(z - Math.cos(way) * 30), radius)).find(Boolean);
+  if (!street) { tell('降りられる道を探しています。少し進んでから、もう一度押してください'); return; }
+  const y = town.heightAt(...street), [sx, sz] = street;
+  flight.land({ x: sx, y, z: sz, way: openWay(sx, sz, Math.atan2(x - sx, z - sz)) });
+}
+// 降りたとき壁に向かないよう、OPEN m 先まで歩ける向きのうち、飛んできた向きにいちばん近いものを選ぶ
+const OPEN = 14;
+function openWay(x, z, way) {
+  let best = way, longest = 0;
+  for (let k = 0; k < 24; k++) {
+    const turn = way + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 12, here = { x, z };
+    let far = 0;
+    for (; far < OPEN; far += 0.5) {
+      const nx = here.x - Math.sin(turn) * 0.5, nz = here.z - Math.cos(turn) * 0.5;
+      if (!town.canStep(here, nx, nz) || town.isBuilding(nx - Math.sin(turn) * 0.5, nz - Math.cos(turn) * 0.5)) break;
+      Object.assign(here, { x: nx, z: nz });
+    }
+    if (far > longest) { longest = far; best = turn; }
+    if (far >= OPEN) break;
+  }
+  return best;
+}
+function endFlight() {
+  flight.stop();
+  around.then((mesh) => { mesh.visible = false; });
+  route.mesh.visible = true;
+  routeAt = null;
+  quality.reach = 1;
+  walked = 0;
+  inside = null;
+  panel.setFly(false);
+  faceRoute();
+}
+// 地図のような見方へ切り替えるときは、すぐ近くの道に降りたことにする
+function landNow() {
+  if (!flight?.isFlying) return;
+  const street = LANDING.map((radius) => route.streetNear(Math.round(at.x), Math.round(at.z), radius)).find(Boolean);
+  if (street) at.set(street[0], town.heightAt(...street), street[1]);
+  height = at.y;
+  endFlight();
+}
+
 let tapMissAt = -Infinity, townSince = -Infinity;
 function setBird(bird, range = null) {
   view.bird = bird;
@@ -382,6 +456,7 @@ function pickGentle(careful, gentle, caution) {
 }
 // 道すじを、少し歩くか見方を変えるたびにたどり直して、地面に矢印を並べる
 function updateRoute() {
+  if (flight?.isFlying) return; // 空では、行き先への向きと、まっすぐの距離だけを出す
   const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
   if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.range === view.range && routeAt.flooded === flooded) return;
   routeAt = { x: at.x, z: at.z, bird: view.bird, range: view.range, flooded };
@@ -484,12 +559,14 @@ panel.connect({
   setGoal(kind) { setAuto(false); setGoal(kind); faceRoute(); },
   setRouteMode(mode) { routeMode = mode; faceRoute(); },
   setBird(bird) { setBird(bird); faceRoute(); },
-  setRange(range) { setAuto(false); setBird(Boolean(range), range); faceRoute(); },
+  setFly,
+  setRange(range) { setAuto(false); landNow(); setBird(Boolean(range), range); faceRoute(); },
   isReady: () => ready,
 });
 const input = createInput(stage, $('stick'), { isPad: panel.isPad, onTouch: panel.setTouch, onTap: standOn });
 setAuto(false);
 panel.markBird(false, null);
+panel.setFly(flight ? false : null);
 setWater(-1);
 setHour(hour, dayKind);
 
@@ -548,6 +625,16 @@ function moveAlong(seconds) {
 const AUTO_LOOK = 5000; // ms。自動で歩く間は、見回したあと、これだけ待ってから前へ向き直る
 function move(seconds) {
   const { x, y } = panel.isOpen() ? { x: 0, y: 0 } : input.move();
+  if (flight?.isFlying) {
+    if (panel.isOpen()) return 0; // 案内を読む間は、その場で待つ
+    flight.update(seconds, { x, y });
+    const { x: fx, z: fz, heading: way, speed } = flight.at;
+    at.set(fx, 0, fz);
+    heading = way;
+    if (!flight.isFlying) endFlight();
+    if (performance.now() - lookTime > 1500) view.yaw += wrap(heading - view.yaw) * Math.min(1, seconds * 2.2);
+    return speed;
+  }
   const strength = Math.min(1, Math.hypot(x, y));
   if (strength < 0.08) return isAuto ? moveAlong(seconds) : 0;
   if (isAuto) setAuto(false);
@@ -595,12 +682,14 @@ function placeCamera(seconds, now) {
   height += (at.y + (depthNow(at.x, at.z) > 1 ? depthNow(at.x, at.z) - 0.75 : 0) - height) * Math.min(1, seconds * 8);
   if (view.range === 'town') focus.set(town.left + town.width / 2, height, town.top + town.height / 2);
   else focus.set(at.x, height + HERO_HEIGHT * (view.bird ? 1 : 1.15), at.z);
+  const isFlying = Boolean(flight?.isFlying);
+  if (isFlying) { height = flight.at.y; focus.y = height + 1.3; }
   const pitch = view.range ? 1.45 : view.bird ? 1.1 : view.pitch;
   const back = view.range ? rangeBack : view.bird ? 260 : view.distance;
   const dx = Math.sin(view.yaw) * Math.cos(pitch), dz = Math.cos(view.yaw) * Math.cos(pitch);
   // 後ろに建物があるときは、その手前まで寄る
   let free = back;
-  if (!view.bird) {
+  if (!view.bird && !isFlying) {
     for (let d = 0.8; d <= back; d += 0.4) {
       if (town.isBuilding(focus.x + dx * d, focus.z + dz * d)) { free = Math.max(1.6, d - 0.7); break; }
     }
@@ -609,19 +698,20 @@ function placeCamera(seconds, now) {
   wanted.set(focus.x + dx * reach, focus.y + Math.sin(pitch) * reach, focus.z + dz * reach);
   wanted.y = Math.max(wanted.y, town.heightAt(wanted.x, wanted.z) + 0.6, town.heightAt(wanted.x, wanted.z) + depthNow(wanted.x, wanted.z) + 0.4);
   const ceiling = town.ceilings[town.cellAt(wanted.x, wanted.z)] ?? 0;
-  if (ceiling && !view.bird) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
+  if (isFlying && town.isBuilding(wanted.x, wanted.z)) wanted.y = Math.max(wanted.y, flight.roofAt(wanted.x, wanted.z) + 1.5);
+  if (ceiling && !view.bird && !isFlying) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
   camera.position.copy(wanted);
   camera.lookAt(focus);
   camera.updateMatrixWorld();
   // 読む範囲の端が、霧に溶けるようにする
-  scene.fog.near = view.range ? camera.far : quality.wallRange * (view.bird ? 0.75 : 0.35);
-  scene.fog.far = view.range ? camera.far * 2 : quality.wallRange * 1.25;
+  scene.fog.near = view.range ? camera.far : quality.wallRange * (view.bird ? 0.75 : isFlying ? 0.6 : 0.35);
+  scene.fog.far = view.range ? camera.far * 2 : quality.wallRange * 1.25 * quality.reach;
 }
 
 // カメラから主人公までの線に、車（半分の長さ 3 m ほど）がかかるか
 const CAR_REACH = 3.4; // m
 function blocksView(x, z) {
-  if (view.bird) return false;
+  if (view.bird || flight?.isFlying) return false;
   const { x: cx, z: cz } = camera.position, dx = at.x - cx, dz = at.z - cz;
   const t = MathUtils.clamp(((x - cx) * dx + (z - cz) * dz) / (dx * dx + dz * dz || 1), 0, 0.9);
   return Math.hypot(x - cx - dx * t, z - cz - dz * t) < CAR_REACH;
@@ -655,9 +745,10 @@ function updateHud(now) {
   hudTime = now;
   if (!ready && (!isLoading() || now - openedAt > READY_WAIT)) { ready = true; panel.ready(); }
   if (!ready) panel.loading(countPending());
-  const depth = town.depthAt(at.x, at.z, waterIndex);
-  panel.setDepth(waterIndex < 0 ? null : { depth, words: depthWords(depth) });
-  if (quake === 'shake') panel.setWall(town.isNearWall(at.x, at.z));
+  const depth = town.depthAt(at.x, at.z, waterIndex), isFlying = Boolean(flight?.isFlying);
+  panel.setDepth(waterIndex < 0 || isFlying ? null : { depth, words: depthWords(depth) });
+  if (isFlying) panel.setLand(null);
+  else if (quake === 'shake') panel.setWall(town.isNearWall(at.x, at.z));
   else panel.setLand(quake ? town.landAt(at.x, at.z) : null, town.widthAt(at.x, at.z));
   updateRoute();
   updateReach();
@@ -675,9 +766,10 @@ function updateHud(now) {
     minutes: meters / REAL_WALK,
     slowMinutes: goalKind === 'shelter' ? meters / SLOW_WALK : undefined,
     deepest: waterIndex >= 0 ? path?.deepest : undefined,
+    isWaterCut: isFlying && waterIndex >= 0,
     angle: wrap(view.yaw - yawTo(ax, az)),
   }, goalKind);
-  panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : view.range !== 'town' ? '' : now - tapMissAt < 2500 ? '近くに、歩ける道がありません' : now - townSince < 5000 ? '道をさわると、そこに立ちます' : '');
+  panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now - noticeAt.time < 3500 ? noticeAt.text : isFlying && flight.isTurning ? 'ここが端です。内側へ曲がります' : isFlying && now - flySince < HINT_TIME ? '左右で曲がる、上下で高さを変える' : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : view.range !== 'town' ? '' : now - tapMissAt < 2500 ? '近くに、歩ける道がありません' : now - townSince < 5000 ? '道をさわると、そこに立ちます' : '');
 }
 
 // 上から見ているあいだ、行き先の名前と道のりを、旗の所か、旗のある側の画面の端に出す
@@ -715,12 +807,14 @@ renderer.setAnimationLoop((now) => {
   const size = view.range ? 30 : view.bird ? 9 : 1;
   hero.group.position.copy(at);
   if (!view.bird && town.isStair(at.x, at.z)) hero.group.position.y += RISER; // 階段は坂として歩くので、足先が段に埋まらないように上げる
+  const isFlying = Boolean(flight?.isFlying);
+  if (isFlying) hero.group.position.y = flight.at.y;
   hero.group.rotation.y = heading;
   hero.group.scale.setScalar(size);
-  hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000 });
+  hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000, flight: isFlying ? flight.pose(now / 1000) : undefined });
   cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1, blocksView);
   spots.forEach(({ flag }) => flag.spin(now / 1000));
-  if (ready && !panel.isOpen()) {
+  if (ready && !panel.isOpen() && !isFlying) {
     // 自動で歩く間は、通りすがりの旗では止まらない
     const exits = path?.goal.beyond ? [path.goal] : [];
     const near = [...spots, ...exits].filter((spot) => (spot.flag?.group.visible ?? true) && (!isAuto || spot.kind === goalKind) && Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE)
@@ -771,6 +865,8 @@ if (params.has('capture')) {
     exits: gateSpots.filter(isWithinHours).map(({ name, x, z, beyond }) => ({ name, x, z, beyond })),
     townBox: { left: town.left, top: town.top, width: town.width, height: town.height },
     isLoading,
+    putFlight(place) { flight.put(place); view.yaw = heading = flight.at.heading; },
+    flight: () => flight && { ...flight.at, isFlying: flight.isFlying, isLanding: flight.isLanding, isTurning: flight.isTurning, roof: flight.roofAt(at.x, at.z), ground: town.heightAt(at.x, at.z), isInWall: town.isBuilding(at.x, at.z) && flight.roofAt(at.x, at.z) > flight.at.y },
     state: () => ({ x: at.x, y: at.y, z: at.z, depth: depthNow(at.x, at.z), rise, stamps: stamped.size, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     place(x, z, yaw, pitch = view.pitch, distance = view.distance) {
       at.set(x, town.heightAt(x, z), z);

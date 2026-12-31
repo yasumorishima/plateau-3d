@@ -92,7 +92,8 @@ export function createPanel(walk, hasOsm) {
       ...(walk.closed ?? []).map(({ name, date, until, source }) => fold('工事中の所', text(`${name}は、工事中（${date}に確認。${until}）なので、トイレや広い所の行き先にしていません。画面の街並みは、工事の前のものです。`), make('p', {}, link(source)))),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
-      ...(walk.model ? [fold(walk.model.name, text('外側の壁・柱・2 階の通路・スロープ・照明塔は、個人が 3D プリント用に作った非公式の模型の形です。球場や球団とは関係ありません。柱の数や太さなどには推定があり、壁と床の色は、PLATEAU の建物の写真をもとにした推定です。催しのときなど、通路やスロープに入れないことがあります。避難先の案内ではありません。'))] : []),
+      fold('空を飛ぶ', text('歩いている所から飛び立ち、近くの道に降ります。屋根の高さは 4 m ごとの表で見ているので、細い塔や看板をかすめることがあります。範囲の外の地面は、粗い航空写真と標高です。水の想定は、範囲の中だけに出します。')),
+      ...(walk.model ? [fold(walk.model.name, text('外側の壁・柱・2 階の通路・スロープ・照明塔は、個人が 3D プリント用に作った非公式の模型の形です。球場や球団とは関係ありません。柱の数や太さなどには推定があり、外側の色（白い柱、れんが色の低い壁、紺色の帯）は、公開されている外観の写真を見て決めた、おおよその色です。看板やロゴは入れていません。催しのときなど、通路やスロープに入れないことがあります。避難先の案内ではありません。'))] : []),
       fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・鉄道中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.hospital ? ['、', link({ text: walk.hospital.name, url: walk.hospital.page })] : []), ...(walk.model ? ['、', link({ text: walk.model.name, url: walk.model.page })] : []), ...(hasOsm ? ['、', link(OSM), '（ODbL）'] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
     ),
   );
@@ -155,7 +156,9 @@ export function createPanel(walk, hasOsm) {
   if (matchMedia('(pointer: coarse)').matches) setTouch();
   const isWalking = () => document.body.classList.contains('walking');
   $('menu').addEventListener('click', () => setWalking(!isWalking()));
-  $('auto').addEventListener('click', () => handlers.setAuto($('auto').getAttribute('aria-pressed') !== 'true'));
+  let isFlying = false;
+  $('fly').addEventListener('click', () => handlers.setFly(!isFlying));
+  $('auto').addEventListener('click', () => isFlying ? handlers.setFly(false) : handlers.setAuto($('auto').getAttribute('aria-pressed') !== 'true'));
   const PAD_MARGIN = 16; // px。帯の少し上に触れても歩けるようにする
 
   const set = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
@@ -177,7 +180,20 @@ export function createPanel(walk, hasOsm) {
       const { left, right, top } = $('dock').getBoundingClientRect();
       return isWalking() && x >= left && x <= right && y >= top - PAD_MARGIN;
     },
+    // on が null なら、この場所では飛べない
+    setFly(on) {
+      isFlying = Boolean(on);
+      $('fly').hidden = on === null;
+      set('fly', isFlying ? '道に降りる' : '空を飛ぶ');
+      $('fly').setAttribute('aria-pressed', isFlying);
+      $('bird').hidden = isFlying;
+      $('away').hidden = on === false; // 飛んでいる間は、街の外の空（空から見る画面）へも行ける
+      set('pad', isFlying ? 'ここで\n飛ぶ' : 'ここで\n歩く');
+      set('auto', isFlying ? '▼ 降りる' : '▶ 自動で歩く');
+      if (isFlying) setWalking(true);
+    },
     setAuto(on) {
+      if (isFlying) return;
       $('auto').textContent = on ? '■ とまる' : '▶ 自動で歩く';
       $('auto').setAttribute('aria-pressed', on);
       if (on) setWalking(true);
@@ -299,13 +315,13 @@ export function createPanel(walk, hasOsm) {
       set('goal-name', goal ? `${goal.name}${goal.isOutside ? '（地図の外）' : ''}` : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
       set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分${goal.slowMinutes ? `（ゆっくり ${Math.max(1, Math.round(goal.slowMinutes))} 分）` : ''}` : '');
       $('goal-arrow').hidden = !goal;
-      const notes = [goal?.hasStairs && '途中に階段', goal?.slope >= LONG_SLOPE && `途中に坂 約 ${farOf(goal.slope)}`, GOAL_NOTES[kind]].filter(Boolean);
+      const notes = [goal?.isWaterCut && '水を出しているのは地図の範囲だけです', goal?.hasStairs && '途中に階段', goal?.slope >= LONG_SLOPE && `途中に坂 約 ${farOf(goal.slope)}`, GOAL_NOTES[kind]].filter(Boolean);
       $('goal-note').hidden = !goal || !notes.length;
       set('goal-note', notes.join('。'));
       $('way').hidden = goal?.deepest === undefined;
       set('way-title', goal?.isOutside ? '途中（地図の中）' : '途中の最大');
       if (goal?.deepest !== undefined) set('way-value', goal.deepest ? metersOf(goal.deepest) : '0 m');
-      $('auto').disabled = !goal;
+      $('auto').disabled = !goal && !isFlying;
       if (goal) $('goal-arrow').style.transform = `rotate(${goal.angle}rad)`;
     },
     // 近い道と、caution（ROUTES のどれか）を避ける道の見くらべ。避けても良くならない所では、careful に近い道と同じものが来る
