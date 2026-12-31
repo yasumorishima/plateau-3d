@@ -2,6 +2,7 @@
 import { isNarrow } from './width.js';
 import { DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { createReach, REACH_MINUTES } from './reach.js';
+import { DEEP } from './field.js';
 import { createRoute } from './route.js';
 import { createFrame } from '../frame.js';
 import { createMeasure } from '../measure.js';
@@ -189,17 +190,21 @@ const REACH_MOVE = 10; // m。これだけ動いたら、範囲を作り直す
 const reachArea = createReach(town, surfaceUniforms, REACH_LIMITS);
 let reachAt = null, isReachWaiting = false;
 async function updateReach() {
-  if (!view.range || isReachWaiting || reachAt && Math.hypot(reachAt.x - at.x, reachAt.z - at.z) < REACH_MOVE) return;
+  const key = `${waterIndex}/${quake}`;
+  if (!view.range || isReachWaiting || reachAt?.key === key && Math.hypot(reachAt.x - at.x, reachAt.z - at.z) < REACH_MOVE) return;
   isReachWaiting = true;
-  reachAt = { x: at.x, z: at.z };
-  const table = await route.askReach(at.x, at.z, REACH_LIMITS.at(-1));
+  reachAt = { x: at.x, z: at.z, key };
+  const avoid = quake === 'after' ? { narrow: true } : waterIndex >= 0 ? { water: waterIndex } : null;
+  const tables = await route.askReach(at.x, at.z, REACH_LIMITS.at(-1), avoid);
   isReachWaiting = false;
-  if (view.range) { reachArea.show(table); countReach(); }
+  if (view.range && key === `${waterIndex}/${quake}`) { reachArea.show(tables); countReach(); }
 }
 const goalsNow = () => spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
 function countReach() {
-  const far = goalsNow().map(({ x, z }) => reachArea.metersTo(x, z));
-  panel.setReach(REACH_LIMITS.map((limit) => far.filter((meters) => meters <= limit).length), goalKind);
+  const far = (which) => goalsNow().map(({ x, z }) => reachArea.metersTo(x, z, which)), all = far('all'), clean = far('clean');
+  const counts = REACH_LIMITS.map((limit) => clean.filter((meters) => meters <= limit).length);
+  const caution = quake === 'after' ? 'narrow' : waterIndex >= 0 ? 'water' : null;
+  panel.setReach(caution ? [...counts, all.filter((meters, i) => meters < Infinity && clean[i] === Infinity).length] : counts, goalKind, caution);
 }
 function setBird(bird, range = false) {
   view.bird = bird;
@@ -270,7 +275,6 @@ const nearestGoal = (x, z) => spots.filter((spot) => spot.kind === goalKind && i
   .map((spot) => ({ spot, distance: Math.hypot(spot.x - x, spot.z - z) }))
   .sort((a, b) => a.distance - b.distance)[0];
 
-const DEEP = 0.5; // m。ひざの上。これより深い所を歩く長さを、道の見くらべに使う
 // 道すじに、着く所・途中でいちばん深い水・深い水を歩く長さ・狭い道を歩く長さを書きそえる
 function measurePath(found) {
   if (!found) return null;
@@ -604,7 +608,8 @@ renderer.setAnimationLoop((now) => {
       if (near.kind === goalKind && isOpen(near)) setAuto(false);
       arrive(near);
     }
-    inside = near ?? null;
+    // 範囲を見る間は、いる所の旗を隠すことがある。街に戻ったときに同じ案内を出さないよう、離れるまで覚えておく
+    inside = near ?? (view.range && inside && Math.hypot(inside.x - at.x, inside.z - at.z) < ARRIVE ? inside : null);
   }
   placeCamera(seconds, now);
   followCamera();
