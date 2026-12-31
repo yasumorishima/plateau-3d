@@ -284,6 +284,7 @@ try {
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
   const words = ({ goal, meters, deep, deepest }) => `${goal} ${meters.toFixed(0)} m・深い水 ${deep.toFixed(0)} m・最大 ${deepest.toFixed(1)} m`;
   check('水の浅い道は、深い水を歩く長さが短い', routes?.near.deep - routes?.careful.deep >= 20, routes && `近い道 ${words(routes.near)} → 浅い道 ${words(routes.careful)}`);
+  check('水の浅い道でも、車道らしい所や道でない土地を歩く長さは増えない', routes?.careful.road <= routes?.near.road + 15 && routes?.careful.off <= routes?.near.off + 15, routes && `車道らしい所 ${Math.round(routes.near.road)}→${Math.round(routes.careful.road)} m、道でない土地 ${Math.round(routes.near.off)}→${Math.round(routes.careful.off)} m`);
   await page.getByRole('button', { name: '水の浅い道' }).click();
   await page.waitForTimeout(700);
   const chosen = await page.evaluate(() => [globalThis.capture.route().meters, globalThis.capture.routes().careful.meters]);
@@ -426,6 +427,7 @@ try {
   }
   const best = compared.sort((p, q) => q.gain - p.gain)[0];
   check('広い道は、狭い道を歩く長さが短い', compared.length >= 5 && best.gain >= 20 && compared.every(({ gain, near, careful }) => gain > -10 && careful.meters < near.meters * 1.6), compared.map(({ spot, near, careful }) => `${spot.name} ${Math.round(near.narrow)}→${Math.round(careful.narrow)} m（道のり ${Math.round(near.meters)}→${Math.round(careful.meters)} m）`).join('、'));
+  check('広い道でも、車道らしい所や道でない土地を歩く長さは増えない', compared.every(({ near, careful }) => careful.road <= near.road + 15 && careful.off <= near.off + 15), compared.map(({ spot, near, careful }) => `${spot.name} ${Math.round(near.road)}→${Math.round(careful.road)} m`).join('、'));
   await page.evaluate(({ x, z }) => globalThis.capture.place(x + 12, z, 0), best.spot);
   await page.getByRole('button', { name: '広い道' }).click();
   await page.waitForTimeout(2500);

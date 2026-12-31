@@ -297,7 +297,7 @@ export function createPanel(walk) {
       $('auto').disabled = !goal;
       if (goal) $('goal-arrow').style.transform = `rotate(${goal.angle}rad)`;
     },
-    // 近い道と、caution（ROUTES のどれか）を避ける道の見くらべ。差が小さいときは、そう伝える
+    // 近い道と、caution（ROUTES のどれか）を避ける道の見くらべ。避けても良くならない所では、careful に近い道と同じものが来る
     setRoutes(paths, chosen, caution) {
       $('routes').hidden = !paths;
       if (!paths) return;
@@ -309,8 +309,7 @@ export function createPanel(walk) {
         const value = `${farOf(meters)}・${bad} ${length < 5 ? 'なし' : farOf(length)}`;
         if (facts.textContent !== value) facts.textContent = value;
       }
-      const isBetter = near[caution] - careful[caution] >= 20 || caution === 'deep' && near.deepest - careful.deepest >= 0.2;
-      set('routes-note', near.goal.beyond ? `近い道の${bad}は、地図の中だけの長さです。地図の外は分かりません。` : isBetter ? better : same);
+      set('routes-note', near.goal.beyond ? `近い道の${bad}は、地図の中だけの長さです。地図の外は分かりません。` : careful === near ? same : better);
     },
     setNotice(value) { set('notice', value); },
     setHour(hour, kind, traffic) {
