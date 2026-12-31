@@ -11,6 +11,7 @@ const BACK = [2, 3, 0, 1, 6, 7, 4, 5];
 const WEIGHT = { [KIND.sidewalk]: 10, [KIND.street]: 12, [KIND.road]: 30, [KIND.land]: 26, [KIND.planting]: 34 };
 const BESIDE_WALL = 5;
 
+const OUTSIDE = WEIGHT[KIND.street]; // 範囲の外の道を 1 m 進む重さ。範囲の中の道すじは、平均で歩道の 1.22 倍だった
 export const weightOf = (kind) => WEIGHT[kind] ?? 0; // 0 は通れない
 export const DEEP = 0.5; // m。ひざの上。これより深い水を「深い水」とする
 const DEEPEST = 3; // m。これより深い水は、同じ重さにする
@@ -83,7 +84,7 @@ export function buildReach(town, starts, limit, closed, gates = []) {
   const meters = new Float32Array(town.width * town.height).fill(Infinity);
   const before = new Map(starts.map((start) => [start, 0]));
   for (const [cell, far] of gates) before.set(cell, Math.min(far, before.get(cell) ?? Infinity));
-  spread(town, weigh(town, () => 1, closed), [...before].map(([cell, far]) => [cell, Math.round(far * weightOf(KIND.sidewalk))]), (other, cell, way) => {
+  spread(town, weigh(town, () => 1, closed), [...before].map(([cell, far]) => [cell, Math.round(far * OUTSIDE)]), (other, cell, way) => {
     const far = meters[cell] + (way > 3 ? Math.SQRT2 : 1);
     if (far > limit) return false;
     meters[other] = far;
@@ -107,9 +108,9 @@ export function buildReaches(town, start, limit, avoid) {
   return { all, clean: buildReach(town, [start], limit, (cell) => all[cell] > exit && isThin(cell)) };
 }
 
-// goals はマスの番号の並び。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
-export function buildField(town, goals, avoid) {
+// goals はマスの番号の並び。gates（[マス, そこまでの長さ m] の並び）は、範囲の外の行き先から道が入ってくる所。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
+export function buildField(town, goals, avoid, gates = []) {
   const next = new Uint8Array(town.width * town.height).fill(UNREACHED);
-  spread(town, weigh(town, burdenOf(town, avoid)), goals.map((goal) => [goal, 0]), (other, _, way) => { next[other] = BACK[way]; }, (goal) => { next[goal] = 254; });
+  spread(town, weigh(town, burdenOf(town, avoid)), [...goals.map((goal) => [goal, 0]), ...gates.map(([cell, far]) => [cell, Math.round(far * OUTSIDE)])], (other, _, way) => { next[other] = BACK[way]; }, (goal) => { next[goal] = 254; });
   return next;
 }

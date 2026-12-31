@@ -117,6 +117,8 @@ tilesets.forEach((tiles) => scene.add(tiles.group));
 
 const [map, traffic, outside = []] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.()]);
 const outsideSpots = outside.map((spot) => ({ ...spot, kind: 'shelter' }));
+// 範囲の外の避難先へ出て行く、範囲の端の所。道すじでは、ここを行き先として案内する（beyond は、そこから先の道のり m）
+const gateSpots = outsideSpots.filter(({ unsure }) => !unsure).flatMap(({ gates, ...spot }) => gates.map(([x, z, beyond]) => ({ ...spot, x, z, beyond })));
 const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map })
   .catch((error) => { panel.fail('街のデータを読み込めませんでした。通信を確かめて、開き直してください。'); throw error; });
 
@@ -168,13 +170,13 @@ const route = createRoute(town, () => { routeAt = null; });
 scene.add(route.mesh);
 let goalKey = '';
 function refreshRoute() {
-  const goals = spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
-  const key = goals.map(({ name }) => name).join('/') + goalKind + waterIndex + quake;
+  const goals = goalsNow(), gates = gatesNow();
+  const key = [...goals, ...gates].map(({ name }) => name).join('/') + goalKind + waterIndex + quake;
   if (key === goalKey) return;
   goalKey = key;
   paths = {};
   path = null;
-  route.setGoals(goals, quake === 'after' ? { narrow: true } : waterIndex >= 0 ? { water: waterIndex } : null);
+  route.setGoals(goals, quake === 'after' ? { narrow: true } : waterIndex >= 0 ? { water: waterIndex } : null, gates.map(({ x, z, beyond }) => [x, z, beyond]));
 }
 // 行き先や見方を選んだら、道すじの進む方（上から見るときは行き先の方）へ、視点を回す
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -212,18 +214,19 @@ async function updateTown() {
   isReachWaiting = true;
   reachAt = { key };
   const table = await route.askAround(goals, REACH_LIMITS.at(-1), beyond.flatMap(({ gates }) => gates));
-  const isKnown = goalKind === 'shelter' && outside.length > 0; // 範囲の外まで調べてあるのは、避難先だけ
-  const maybe = isKnown ? await route.askAround([], REACH_LIMITS.at(-1), unsure.flatMap(({ gates }) => gates)) : null;
+  const maybe = isKnown() ? await route.askAround([], REACH_LIMITS.at(-1), unsure.flatMap(({ gates }) => gates)) : null;
   isReachWaiting = false;
-  if (view.range === 'town') panel.setTown(reachArea.showTown(table, maybe), goalKind, beyond.length, isKnown);
+  if (view.range === 'town') panel.setTown(reachArea.showTown(table, maybe), goalKind, beyond.length, isKnown());
 }
+const isKnown = () => goalKind === 'shelter' && outside.length > 0; // 範囲の外まで調べてあるのは、避難先だけ
 const goalsNow = () => spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
+const gatesNow = () => gateSpots.filter((spot) => spot.kind === goalKind && isOpen(spot));
 function countReach() {
   if (view.range !== 'here' || !reachAt?.done) return;
   const far = (which) => goalsNow().map(({ x, z }) => reachArea.metersTo(x, z, which)), all = far('all'), clean = far('clean');
   const counts = REACH_LIMITS.map((limit) => clean.filter((meters) => meters <= limit).length);
   const caution = quake === 'after' ? 'narrow' : waterIndex >= 0 ? 'water' : null;
-  panel.setReach(caution ? [...counts, all.filter((meters, i) => meters < Infinity && clean[i] === Infinity).length] : counts, goalKind, caution);
+  panel.setReach(caution ? [...counts, all.filter((meters, i) => meters < Infinity && clean[i] === Infinity).length] : counts, goalKind, caution, isKnown());
 }
 function setBird(bird, range = null) {
   view.bird = bird;
@@ -312,7 +315,10 @@ function measurePath(found) {
       if (isNarrow(town.widthAt(x, z))) narrow += length / steps;
     }
   }
-  return { ...found, goal: nearestGoal(...points.at(-1)).spot, deepest, deep, narrow };
+  const [x, z] = points.at(-1), farTo = (spot) => Math.hypot(spot.x - x, spot.z - z);
+  // 同じ端の所から何か所かへ行けるときは、その先がいちばん近い所
+  const goal = [...goalsNow(), ...gatesNow()].sort((a, b) => Math.round(farTo(a) - farTo(b)) || (a.beyond ?? 0) - (b.beyond ?? 0))[0];
+  return { ...found, meters: found.meters + (goal.beyond ?? 0), goal, deepest, deep, narrow };
 }
 // 道すじを、少し歩くか見方を変えるたびにたどり直して、地面に矢印を並べる
 function updateRoute() {
@@ -332,6 +338,11 @@ function updateRoute() {
 }
 
 function arrive(spot) {
+  if (spot.beyond) {
+    const [x, z] = spot.at;
+    panel.showOutside({ name: spot.name, hours: spot.hours, meters: spot.beyond, minutes: spot.beyond / SLOW_WALK, way: yawTo(x, z) });
+    return;
+  }
   const depths = walk.water.map(({ name }, i) => ({ name, depth: town.depthAt(spot.x, spot.z, i) }));
   if (spot.kind === 'stamp') {
     const isNew = !stamped.has(spot.name);
@@ -581,6 +592,7 @@ function updateHud(now) {
   const meters = path?.meters ?? nearest?.distance;
   panel.setGoal(spot && {
     name: spot.name,
+    isOutside: !!spot.beyond,
     isRoute: !!path,
     distance: meters,
     minutes: meters / REAL_WALK,
@@ -603,7 +615,7 @@ function updateTag() {
   if (!view.bird || view.range === 'town' || !path || panel.isOpen()) { panel.setTag(null); return; }
   const { goal, meters } = path;
   panel.setTag({
-    name: goal.name, meters, kind: goal.kind, angle: wrap(view.yaw - yawTo(goal.x, goal.z)),
+    name: goal.beyond ? `${goal.name}（地図の外）` : goal.name, meters, kind: goal.kind, angle: wrap(view.yaw - yawTo(goal.x, goal.z)),
     seen: onScreen(goal.x, town.heightAt(goal.x, goal.z), goal.z), hero: onScreen(at.x, at.y, at.z),
   });
 }
@@ -632,7 +644,8 @@ renderer.setAnimationLoop((now) => {
   spots.forEach(({ flag }) => flag.spin(now / 1000));
   if (ready && !panel.isOpen()) {
     // 自動で歩く間は、通りすがりの旗では止まらない
-    const near = spots.filter((spot) => spot.flag.group.visible && (!isAuto || spot.kind === goalKind) && Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE)
+    const exits = path?.goal.beyond ? [path.goal] : [];
+    const near = [...spots, ...exits].filter((spot) => (spot.flag?.group.visible ?? true) && (!isAuto || spot.kind === goalKind) && Math.hypot(spot.x - at.x, spot.z - at.z) < ARRIVE)
       .sort((a, b) => (b.kind === goalKind) - (a.kind === goalKind))[0];
     if (near && near !== inside) {
       if (near.kind === goalKind && isOpen(near)) setAuto(false);
@@ -677,6 +690,7 @@ new ResizeObserver(() => {
 if (params.has('capture')) {
   globalThis.capture = {
     spots: spots.map(({ name, kind, x, z, open }) => ({ name, kind, x, z, open })),
+    exits: gateSpots.filter(isWithinHours).map(({ name, x, z, beyond }) => ({ name, x, z, beyond })),
     isLoading,
     state: () => ({ x: at.x, y: at.y, z: at.z, depth: depthNow(at.x, at.z), rise, stamps: stamped.size, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     place(x, z, yaw, pitch = view.pitch, distance = view.distance) {
@@ -690,7 +704,7 @@ if (params.has('capture')) {
     onScreen: (x, z) => onScreen(x, town.heightAt(x, z) + depthNow(x, z), z),
     isBuilding: town.isBuilding,
     routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, goal }]) => [mode, { meters, deepest, deep, narrow, goal: goal.name }])),
-    route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, deepest: path.deepest, arrows: route.mesh.count },
+    route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, beyond: path.goal.beyond, end: [path.goal.x, path.goal.z], deepest: path.deepest, arrows: route.mesh.count },
     land: town.landAt,
     reachTo: reachArea.metersTo,
     reachLimits: REACH_LIMITS,

@@ -240,6 +240,21 @@ try {
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
   await tab('災害の想定');
 
+  // いちばん近い避難先が地図の外のとき：地図の端まで案内し、着いたら、この先は地図の外だと伝える
+  let outer = null;
+  for (const exit of (await page.evaluate(() => globalThis.capture.exits)).sort((a, b) => a.beyond - b.beyond)) {
+    await go(exit);
+    await page.waitForTimeout(700);
+    outer = await page.evaluate(() => globalThis.capture.route());
+    if (outer?.beyond) break;
+  }
+  check('地図の外の避難先が近い所では、そこを案内する', outer?.beyond > 0 && outer.meters >= outer.beyond && (await page.locator('#goal-name').textContent()).includes('地図の外'), outer && `${outer.goal} ${outer.meters.toFixed(0)} m（うち地図の外 ${outer.beyond} m）`);
+  await page.waitForSelector('#card[open]', { timeout: 10000 }).catch(() => {});
+  const edgeCard = await page.locator('#card').innerText();
+  check('地図の端の案内', ['この先です', '地図の外なので、歩けません', '水の深さ', 'あくまで参考'].every((word) => edgeCard.includes(word)), edgeCard.split('\n').filter(Boolean)[1]);
+  await shot('edge');
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
+
   // 近い道と水の浅い道：高潮の想定で、差のはっきり出る所を選んで見くらべる
   await press(facts[1][2]);
   let routes = null;
