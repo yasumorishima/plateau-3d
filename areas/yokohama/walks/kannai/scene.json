@@ -16,11 +16,18 @@
   "water": [
     { "id": "tsunami", "name": "津波", "dataset": "14100_tnm_14_1", "shelter": "skhb05" },
     { "id": "surge", "name": "高潮", "dataset": "14100_htd_14_1", "shelter": "skhb03" },
-    { "id": "flood", "name": "大岡川の洪水", "dataset": "14100_fld_pref_oookagawa_oookagawa-hinogawa-etc_l2", "shelter": "skhb01" }
+    { "id": "flood", "name": "大岡川の洪水", "short": "洪水", "dataset": "14100_fld_pref_oookagawa_oookagawa-hinogawa-etc_l2", "shelter": "skhb01" }
   ],
   "land": {
-    "id": "quake", "name": "地震と地面", "hazard": "地震", "shelter": "skhb04",
+    "id": "quake", "name": "揺れの後", "hazard": "地震", "shelter": "skhb04",
     "official": { "text": "横浜市の液状化マップ", "url": "https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/ekijioka/ekijouka-map.html" }
+  },
+  "shake": {
+    "name": "揺れ",
+    "open": [
+      { "name": "横浜公園", "at": [139.6406, 35.4445] },
+      { "name": "大通り公園", "at": [139.63455, 35.44255] }
+    ]
   },
   "tsunami_date": "2026 年 11 月 16 日",
   "tsunami_page": "https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/tsunami/tsunami.html",

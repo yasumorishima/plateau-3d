@@ -2,6 +2,7 @@
 import { decodePng } from '../png.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { describeLand } from './land.js';
+import { NEAR_WALL } from './width.js';
 
 const STEP = 0.6; // m。1 マスでこれより大きい段差は越えない（bake-walk.mjs と合わせる）
 
@@ -17,11 +18,13 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
   const count = width * height;
   const heights = new Float32Array(count);
   const kinds = new Uint8Array(count);
+  const nearWall = new Uint8Array(count); // 建物の高さの半分より近い所か
   const widths = new Uint8Array(count); // 面した道の幅の区分（width.js の番号）
   for (let i = 0; i < count; i++) {
     heights[i] = (ground.data[i * 3] * 256 + ground.data[i * 3 + 1]) / 100 - 30;
     kinds[i] = ground.data[i * 3 + 2];
-    widths[i] = land.data[i * 3 + 2];
+    widths[i] = land.data[i * 3 + 2] & ~NEAR_WALL;
+    nearWall[i] = land.data[i * 3 + 2] & NEAR_WALL;
   }
 
   const cellAt = (x, z) => {
@@ -42,7 +45,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
   };
 
   return {
-    left, top, width, height, heights, kinds, widths,
+    left, top, width, height, heights, kinds, widths, nearWall,
     depths: water.data, // 3 つずつ並ぶ。値 ÷ 25 が m
     lands: land.data, // 3 つずつ並ぶ。元の地形・人が手を加えた地形（land.js の番号）・道の幅
     cellAt,
@@ -59,6 +62,10 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
     landAt(x, z) {
       const cell = cellAt(x, z);
       return cell < 0 ? null : describeLand(land.data[cell * 3], land.data[cell * 3 + 1]);
+    },
+    isNearWall(x, z) {
+      const cell = cellAt(x, z);
+      return cell >= 0 && nearWall[cell] > 0;
     },
     // いる道の幅の区分。道の上でなければ 0
     widthAt(x, z) {

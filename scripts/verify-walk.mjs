@@ -90,8 +90,8 @@ try {
   // 3. 水の想定：同じ場所で 3 種類を出し、深さの表示が、元の表の値と合うか
   await tab('災害の想定');
   const facts = await page.evaluate(({ x, z }) => globalThis.capture.facts(x, z), rest);
-  for (const [name, depth] of facts) {
-    await press(name);
+  for (const [name, depth, button] of facts) {
+    await press(button);
     await page.waitForFunction(() => globalThis.capture.state().rise >= 1);
     await page.waitForTimeout(400);
     const text = await page.locator('#depth-value').textContent();
@@ -99,7 +99,7 @@ try {
     check(`${name}の深さの表示`, Math.abs(parseFloat(text) - depth) <= 0.051, `${text}（${words}）`);
     if (name === facts[0][0]) await shot('water');
   }
-  await press(facts[0][0]);
+  await press(facts[0][2]);
   check('水を出すと、行き先が避難場所になる', await page.locator('#goal-shelter').getAttribute('aria-pressed') === 'true', await page.locator('#goal-name').textContent());
 
   // 避難先までの道すじ：矢印が出て、建物を通らず、途中まで進むと短くなる
@@ -112,7 +112,7 @@ try {
   check('避難経路ではないことが、道のりの下に出る', await page.locator('#goal-note').isVisible(), await page.locator('#goal-note').textContent());
   // 行き先を選ぶと、道すじの進む方を向く：いったん後ろを向けてから、選び直す
   await page.evaluate(({ x, z, ahead }) => globalThis.capture.place(x, z, Math.atan2(-(ahead[0] - x), -(ahead[1] - z)) + Math.PI), { ...rest, ahead: route.points[1] });
-  await press(facts[0][0]);
+  await press(facts[0][2]);
   await page.waitForTimeout(3000);
   const ahead = await page.evaluate(() => {
     const [[x, z], [nx, nz]] = globalThis.capture.route().points, length = Math.hypot(nx - x, nz - z), far = Math.min(8, length);
@@ -137,7 +137,7 @@ try {
   const go = (spot) => page.evaluate(({ x, z }) => globalThis.capture.place(x, z, 0), spot);
 
   // 近い道と水の浅い道：高潮の想定で、差のはっきり出る所を選んで見くらべる
-  await press(facts[1][0]);
+  await press(facts[1][2]);
   let routes = null;
   for (const spot of spots.filter(({ kind }) => kind === 'stamp')) {
     await go({ x: spot.x + 9, z: spot.z });
@@ -176,7 +176,7 @@ try {
   const still = await state();
   check('もう一度押すと止まる', Math.hypot(still.x - stopped.x, still.z - stopped.z) < 1.5 && await page.locator('#auto').getAttribute('aria-pressed') === 'false');
   if (device === 'phone') await page.click('#menu');
-  await press(facts[0][0]);
+  await press(facts[0][2]);
 
   // 5. 避難場所とスタンプに着く
   for (const [kind, seal] of [['shelter', '避難場所'], ['stamp', 'スタンプ！']]) {
@@ -223,10 +223,30 @@ try {
   await shot('toilet');
   await page.click('#card-close');
 
-  // 地震と地面：地面の色、いる所の土地の説明、地震で指定された避難場所
+  // 揺れ：建物に近い所か、離れた広い所への道、着いたときの案内
+  await tab('災害の想定');
+  await press('揺れ');
+  const places = await page.evaluate((all) => all.map(({ x, z }) => globalThis.capture.isNearWall(x, z)), spots);
+  check('広い所は、どれも建物から離れている', spots.some(({ kind }) => kind === 'open') && spots.every(({ kind }, i) => kind !== 'open' || !places[i]));
+  await page.evaluate(({ x, z }) => globalThis.capture.place(x + 1, z + 1, 0), spots[places.findIndex((isNear, i) => isNear && spots[i].kind === 'stamp')]);
+  await page.waitForTimeout(1500);
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
+  check('建物に近い所にいると、落ちてくる物への注意が出る', /建物に近い所.*注意/s.test(await page.locator('#land').innerText()));
+  const openGoal = await page.evaluate(() => globalThis.capture.route()?.goal);
+  check('建物から離れた広い所へ案内する', spots.some(({ kind, name }) => kind === 'open' && name === openGoal), openGoal);
+  check('市が指定した避難場所ではないことが出る', (await page.locator('#goal-note').innerText()).includes('避難場所の案内ではありません'));
+  await shot('shake');
+  await go(spots.find((spot) => spot.kind === 'open'));
+  await page.waitForSelector('#card[open]');
+  const wide = await page.locator('#card-body').innerText();
+  check('広い所の案内', ['頭を守', '津波', '市が指定した避難場所の案内ではありません'].every((word) => wide.includes(word)), await page.locator('#card-body h2').textContent());
+  await page.click('#card-close');
+  check('離れた所では、表示が変わる', (await page.locator('#land').innerText()).includes('建物から離れた所'));
+
+  // 揺れの後：地面の色、いる所の土地の説明、地震で指定された避難場所
   await tab('災害の想定');
   await page.evaluate(({ x, z }) => globalThis.capture.place(x, z, -0.8), before);
-  await press('地震と地面');
+  await press('揺れの後');
   await page.waitForTimeout(2500);
   const land = await page.evaluate(({ x, z }) => globalThis.capture.land(x, z), before);
   const landText = (await page.locator('#land').innerText()).replace(/\s+/g, ' ');
@@ -250,7 +270,7 @@ try {
   check('広い道を選ぶと、道すじが変わる', Math.abs(await page.evaluate(() => globalThis.capture.route().meters - globalThis.capture.routes().careful.meters)) < 1 && await page.getByRole('button', { name: '広い道' }).getAttribute('aria-pressed') === 'true', (await page.locator('#routes-buttons').innerText()).replace(/\n+/g, ' '));
   if (device === 'phone') {
     const box = await page.locator('#bottom').boundingBox();
-    check('「地震と地面」でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
+    check('「揺れの後」でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
   check('道の幅が出る', /道の幅：/.test(await page.locator('#land').innerText()));
   await shot('land');
