@@ -23,7 +23,7 @@
 | `land.png` の B：道の幅 | PLATEAU の道路の形から測った幅（歩道こみ、4 区分）。ふさがりやすさの係数は、内閣府（2013）の式（市の 2026 年 10 月の地震被害想定の報告書 7 章 4 にも載っている） |
 | `scene.json` の津波の時間 | 神奈川県「[津波浸水想定について（解説）](https://www.pref.kanagawa.jp/uploaded/attachment/774580.pdf)」（2015 年）の表 2、中区の値（最大の波の到達時間）。数字だけを引き、図は使わない |
 | ゆっくり歩く速さ（`src/walk/main.js`） | 横浜市「[地震被害想定調査報告書](https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/data/shiryodata/jishinjoho/higaisoutei.html)」（2026 年 10 月）手法編 4 章。要支援者同行で 0.53 m/秒 |
-| `land.png` の B の 16：建物に近い所 | PLATEAU の屋根の高さの半分より近い所。「高さの 2 分の 1」は[外壁の診断指針（建設省、1990）](https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html)と[国総研（2017）](https://www.nilim.go.jp/lab/bcg/kisya/journal/kisya20170830.pdf)から |
+| `land.png` の B の 16：建物に近い所 | PLATEAU の屋根の高さの半分より近い所。「高さの 2 分の 1」は[外壁の診断指針（建設省、1990）](https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html)、看板などは[応急危険度判定マニュアル（日本建築防災協会、2026 年改訂版）](https://www.ishi-kjk.com/info/2026/260629_1-1.pdf)の（PDF の 19 ページ、「取り付いている地上からの高さの 1/2 を半径とした円」）と[国総研（2017）](https://www.nilim.go.jp/lab/bcg/kisya/journal/kisya20170830.pdf)から |
 | `map.json` の `open`：広い所 | `scene.json` の `shake.open` に書いた公園の中で、まわり 5 m も建物から離れた所。象の鼻パークは海に面していて、津波のおそれがあるので入れない |
 | `map.json` の `toilets`：公衆トイレ | 横浜市の「公衆トイレ一覧」の CSV（CC BY 4.0、2026-12-28 更新）。範囲に 2 か所 |
 | `map.json` の `supplies`：給水所 | 横浜市水道局の「災害時給水所」の CSV（CC BY 4.0） |

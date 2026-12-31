@@ -2,7 +2,7 @@
 import { isNarrow } from './width.js';
 import { DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createReach, REACH_MINUTES } from './reach.js';
-import { DEEP } from './field.js';
+import { DEEP, isOffRoad } from './field.js';
 import { createRoute } from './route.js';
 import { createFrame } from '../frame.js';
 import { createMeasure } from '../measure.js';
@@ -176,7 +176,7 @@ function refreshRoute() {
   goalKey = key;
   paths = {};
   path = null;
-  route.setGoals(goals, quake === 'after' ? { narrow: true } : waterIndex >= 0 ? { water: waterIndex } : null, gates.map(({ x, z, beyond }) => [x, z, beyond]));
+  route.setGoals(goals, { shake: { wall: true }, after: { narrow: true } }[quake] ?? (waterIndex >= 0 ? { water: waterIndex } : null), gates.map(({ x, z, beyond }) => [x, z, beyond]));
 }
 // 行き先や見方を選んだら、道すじの進む方（上から見るときは行き先の方）へ、視点を回す
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -317,11 +317,11 @@ const nearestGoal = (x, z) => spots.filter((spot) => spot.kind === goalKind && i
   .map((spot) => ({ spot, distance: Math.hypot(spot.x - x, spot.z - z) }))
   .sort((a, b) => a.distance - b.distance)[0];
 
-// 道すじに、着く所・途中でいちばん深い水・深い水を歩く長さ・狭い道を歩く長さを書きそえる
+// 道すじに、着く所・途中でいちばん深い水・深い水を歩く長さ・狭い道を歩く長さ・建物に近い所を歩く長さ・車道や車道らしい所を歩く長さを書きそえる
 function measurePath(found) {
   if (!found) return null;
   const { points } = found;
-  let deepest = town.depthAt(...points[0], waterIndex), deep = 0, narrow = 0;
+  let deepest = town.depthAt(...points[0], waterIndex), deep = 0, narrow = 0, wall = 0, road = 0, off = 0;
   for (let i = 1; i < points.length; i++) {
     const [px, pz] = points[i - 1], [qx, qz] = points[i], length = Math.hypot(qx - px, qz - pz), steps = Math.ceil(length);
     for (let k = 1; k <= steps; k++) {
@@ -329,23 +329,30 @@ function measurePath(found) {
       deepest = Math.max(deepest, depth);
       if (depth >= DEEP) deep += length / steps;
       if (isNarrow(town.widthAt(x, z))) narrow += length / steps;
+      if (town.isNearWall(x, z)) wall += length / steps;
+      const cell = town.cellAt(x, z);
+      if (town.carriage[cell]) road += length / steps;
+      else if (isOffRoad(town.kinds[cell])) off += length / steps;
     }
   }
   const [x, z] = points.at(-1), farTo = (spot) => Math.hypot(spot.x - x, spot.z - z);
   // 同じ端の所から何か所かへ行けるときは、その先がいちばん近い所
   const goal = [...goalsNow(), ...gatesNow()].sort((a, b) => Math.round(farTo(a) - farTo(b)) || (a.beyond ?? 0) - (b.beyond ?? 0))[0];
-  return { ...found, meters: found.meters + (goal.beyond ?? 0), goal, deepest, deep, narrow };
+  return { ...found, meters: found.meters + (goal.beyond ?? 0), goal, deepest, deep, narrow, wall, road, off };
 }
+// 建物から離れて歩く道を出すのは、建物の近くがはっきり減り、車道らしい所や道でない土地が増えないときだけ。ほかでは近い道をそのまま使う
+const isWorthApart = (near, careful) => near.wall - careful.wall >= 20 && careful.road - near.road <= 15 && careful.off - near.off <= 15;
 // 道すじを、少し歩くか見方を変えるたびにたどり直して、地面に矢印を並べる
 function updateRoute() {
   const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
   if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.range === view.range && routeAt.flooded === flooded) return;
   routeAt = { x: at.x, z: at.z, bird: view.bird, range: view.range, flooded };
-  const hasHazard = quake === 'after' || waterIndex >= 0;
+  const caution = { shake: 'wall', after: 'narrow' }[quake] ?? (waterIndex >= 0 ? 'deep' : null), hasHazard = caution !== null;
   paths = { near: measurePath(route.find('near', at.x, at.z, 14)), careful: hasHazard ? measurePath(route.find('careful', at.x, at.z, 14)) : null };
+  if (caution === 'wall' && paths.near && paths.careful && !isWorthApart(paths.near, paths.careful)) paths.careful = paths.near;
   path = paths[routeMode] ?? paths.near;
   if (!hasHazard) panel.setRoutes(null);
-  else if (paths.near && paths.careful) panel.setRoutes(paths, routeMode, quake === 'after'); // 作っている間は、前の値を出しておく
+  else if (paths.near && paths.careful) panel.setRoutes(paths, routeMode, caution); // 作っている間は、前の値を出しておく
   route.draw(path, { size: view.range ? 22 : view.bird ? 7 : 1.3, spacing: view.range ? 44 : view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
   if (isTurnWanted && path && (!hasHazard || paths[routeMode])) {
     isTurnWanted = false;
@@ -720,7 +727,7 @@ if (params.has('capture')) {
     },
     onScreen: (x, z) => onScreen(x, town.heightAt(x, z) + depthNow(x, z), z),
     isBuilding: town.isBuilding,
-    routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, goal }]) => [mode, { meters, deepest, deep, narrow, goal: goal.name }])),
+    routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, wall, road, off, goal }]) => [mode, { meters, deepest, deep, narrow, wall, road, off, goal: goal.name }])),
     route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, beyond: path.goal.beyond, end: [path.goal.x, path.goal.z], deepest: path.deepest, arrows: route.mesh.count },
     land: town.landAt,
     reachTo: reachArea.metersTo,

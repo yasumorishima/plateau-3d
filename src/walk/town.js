@@ -3,6 +3,7 @@ import { decodePng } from '../png.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { describeLand } from './land.js';
 import { NEAR_WALL } from './width.js';
+import { findCarriage } from './field.js';
 
 const STEP = 0.6; // m。1 マスでこれより大きい段差は越えない（bake-walk.mjs と合わせる）
 
@@ -46,6 +47,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
 
   return {
     left, top, width, height, heights, kinds, widths, nearWall,
+    carriage: findCarriage({ width, height, kinds }),
     depths: water.data, // 3 つずつ並ぶ。値 ÷ 25 が m
     lands: land.data, // 3 つずつ並ぶ。元の地形・人が手を加えた地形（land.js の番号）・道の幅
     cellAt,

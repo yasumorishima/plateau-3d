@@ -64,6 +64,11 @@ function crown(count, seed) {
   return geometry;
 }
 
+// カメラのすぐ手前の木は、カモメと道が隠れないように、近いほど点々と透かす（4.5 m から透け始め、2.5 m で消える）
+const FADE = `#include <clipping_planes_fragment>
+if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= smoothstep(2.5, 4.5, length(vViewPosition))) discard;`;
+const fadeNear = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', FADE); };
+
 export function createTrees(trees, town, { leaves, uniforms }) {
   const group = new Group();
   const map = leafTexture();
@@ -71,11 +76,13 @@ export function createTrees(trees, town, { leaves, uniforms }) {
   // 表と裏で向きを変えず、樹冠の丸みに沿った明るさにする
   leafMaterial.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { night: uniforms.night });
+    fadeNear(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
   };
   const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map, alphaTest: 0.5 });
   const barkMaterial = new MeshLambertMaterial({ color: '#4a4038' });
+  barkMaterial.onBeforeCompile = fadeNear;
   const trunk = mergeGeometries([
     new CylinderGeometry(0.7, 1, 1, 8).translate(0, 0.5, 0),
     ...[0, 2.1, 4.2].map((angle) => new CylinderGeometry(0.25, 0.5, 0.5, 6).translate(0, 0.25, 0).rotateZ(0.09).translate(0, 0.9, 0).rotateY(angle)),

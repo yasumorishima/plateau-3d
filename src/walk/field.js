@@ -15,10 +15,30 @@ const OUTSIDE = WEIGHT[KIND.street]; // 範囲の外の道を 1 m 進む重さ�
 export const weightOf = (kind) => WEIGHT[kind] ?? 0; // 0 は通れない
 export const DEEP = 0.5; // m。ひざの上。これより深い水を「深い水」とする
 const DEEPEST = 3; // m。これより深い水は、同じ重さにする
-// 避けたいものがある所の重さの倍率を、マスの番号から答える関数。avoid は { water: 水の種類の番号, strength }（深い水）か { narrow: true, strength }（狭い道）。無ければ 1 倍
+// 避けたいものがある所の重さの倍率を、マスの番号から答える関数。avoid は { water: 水の種類の番号, strength }（深い水）か { narrow: true, strength }（狭い道）か { wall: true, strength }（建物に近い所。strength 倍）。無ければ 1 倍
 // depths は 3 つずつ並ぶ深さ（値 ÷ 25 が m）
-export function burdenOf({ depths, widths }, avoid) {
+// 車道と、車道らしい所か。歩道と車道の区別が無い道（関内では道の 8 割）では、端から MIDDLE m より内側を車道らしい所とみなす
+const MIDDLE = 4;
+const OFF_CARRIAGE = 3; // 道の上の 400 か所から測って、車道らしい所を歩く長さが近い道より増える所が無くなる強さ
+export const isOffRoad = (kind) => kind === KIND.land || kind === KIND.planting;
+export function findCarriage({ width, height, kinds }) {
+  const count = width * height, far = new Float32Array(count), carriage = new Uint8Array(count);
+  for (let i = 0; i < count; i++) far[i] = kinds[i] === KIND.street || kinds[i] === KIND.road ? Infinity : 0;
+  const pass = (from, to, step) => {
+    for (let i = from; i !== to; i += step) {
+      if (far[i]) far[i] = Math.min(far[i], far[i - step] + 1, far[i - step * width] + 1, far[i - step * (width + 1)] + Math.SQRT2, far[i - step * (width - 1)] + Math.SQRT2);
+    }
+  };
+  pass(width + 1, count, 1);
+  pass(count - width - 2, -1, -1);
+  for (let i = 0; i < count; i++) carriage[i] = kinds[i] === KIND.road || kinds[i] === KIND.street && far[i] > MIDDLE ? 1 : 0;
+  return carriage;
+}
+
+export function burdenOf({ kinds, depths, widths, nearWall, carriage }, avoid) {
   if (!avoid) return () => 1;
+  // 建物から離れるかわりに、車道や、道でない土地（敷地や線路の脇など）へ出ないようにする
+  if (avoid.wall) return (cell) => (carriage[cell] ? avoid.strength * OFF_CARRIAGE : nearWall[cell] || isOffRoad(kinds[cell]) ? avoid.strength : 1);
   if (avoid.narrow) return (cell) => 1 + avoid.strength * WIDTHS[widths[cell]].clog;
   return (cell) => 1 + avoid.strength * Math.min(depths[cell * 3 + avoid.water] / 25, DEEPEST);
 }
