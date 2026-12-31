@@ -464,7 +464,11 @@ try {
     check('坂の少ない道が出ても、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
   await shot('slope');
+  const flat = await page.locator('#goal-note').textContent();
   await page.getByRole('button', { name: '近い道' }).click();
+  await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に坂'), null, { timeout: 15000 }).catch(() => {});
+  const steep = await page.locator('#goal-note').innerText();
+  check('坂を通る道でだけ、坂の長さを出す', /途中に坂 約 \d+ m/.test(steep) && !flat.includes('途中に坂'), steep);
   await page.evaluate(() => globalThis.capture.place(-96.5, 137.5, 0));
   await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に階段'), null, { timeout: 15000 }).catch(() => {});
   check('階段を通る道では、そう出す', (await page.locator('#goal-note').innerText()).includes('途中に階段'));
@@ -480,7 +484,7 @@ try {
   check('建物に近い所にいると、落ちてくる物への注意が出る', /建物に近い所.*注意/s.test(await page.locator('#land').innerText()));
   const openGoal = await page.evaluate(() => globalThis.capture.route()?.goal);
   check('建物から離れた広い所へ案内する', spots.some(({ kind, name }) => kind === 'open' && name === openGoal), openGoal);
-  check('市が指定した避難場所ではないことが出る', (await page.locator('#goal-note').innerText()).includes('避難場所の案内ではありません'));
+  check('市の避難案内ではないことが出る', (await page.locator('#goal-note').innerText()).includes('市の避難案内ではありません'));
   await shot('shake');
   // 近い道と、建物から離れて歩く道の見くらべ。スタンプの場所を順に回り、差がいちばん大きい所で道を選ぶ
   await page.waitForFunction(() => globalThis.capture.routes(), null, { timeout: 15000 });
