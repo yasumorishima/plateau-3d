@@ -256,9 +256,30 @@ const isOldStep = (t) => stairs.some((stair) => t.every(([x, y, z]) => isInStair
 for (const t of triangles) if (!isOldStep(t) && !(upOf(t) > 0.99 && middleOf(t)[1] < BASE)) keep(t); // 模型の地面は使わない
 for (const stair of stairs) kept.push(...buildStair(stair));
 const positions = [], looks = [], index = [], known = new Map();
-for (const t of kept) {
+const { top: lowTop, center, from: brickFrom, to: brickTo } = walk.model.brick;
+// 低い壁の境目が水平になるよう、壁を lowTop の高さで切り分ける。塔や高い柱（TALL より上まで続く面）は、写真のとおり下まで白いので切らない
+const TALL = 18; // m
+function splitWall(t) {
+  const high = Math.max(...t.map((p) => p[1])), low = Math.min(...t.map((p) => p[1]));
+  if (low > lowTop - 0.05 || high < lowTop + 0.05 || high > TALL || Math.abs(upOf(t)) > 0.5) return [t];
+  const parts = [[], []];
+  t.forEach((p, i) => {
+    const q = t[(i + 1) % 3], side = p[1] > lowTop ? 1 : 0;
+    parts[side].push(p);
+    if (side === (q[1] > lowTop ? 1 : 0)) return;
+    const share = (lowTop - p[1]) / (q[1] - p[1]), cut = [p[0] + (q[0] - p[0]) * share, lowTop, p[2] + (q[2] - p[2]) * share];
+    parts[0].push(cut);
+    parts[1].push(cut);
+  });
+  return parts.flatMap((part) => part.slice(2).map((p, i) => [part[0], part[i + 1], p]));
+}
+// 写真でれんが色と確かめた向き（中心から見て、北から時計回りの度）にあるか
+const isBrick = (x, z) => { const turn = (Math.atan2(x - center[0], center[1] - z) * 180 / Math.PI + 360) % 360; return turn >= brickFrom && turn <= brickTo; };
+for (const t of kept.flatMap(splitWall)) {
   const up = upOf(t), [x, y, z] = middleOf(t), cell = cellOf(x, z);
-  const look = y > (photo[cell] === -Infinity ? 14 : photo[cell] + 0.5) && isTower[cell] ? LOOK.tower : up > 0.5 && cell >= 0 && Math.abs(y - ground[cell] - rise[cell]) < 0.5 ? LOOK.floor : up < -0.5 ? LOOK.ceiling : LOOK.wall;
+  let look = y > (photo[cell] === -Infinity ? 14 : photo[cell] + 0.5) && isTower[cell] ? LOOK.tower : up > 0.5 && cell >= 0 && Math.abs(y - ground[cell] - rise[cell]) < 0.5 ? LOOK.floor : up < -0.5 ? LOOK.ceiling : LOOK.wall;
+  if (look === LOOK.wall && y < lowTop && Math.max(...t.map((p) => p[1])) <= lowTop + 0.01) look = isBrick(x, z) ? LOOK.brick : LOOK.base;
+  if (look === LOOK.floor && isBrick(x, z)) look = LOOK.brickFloor;
   for (const p of t) {
     const spot = [p[0] - left, p[1] + 5, p[2] - top].map((v) => Math.max(0, Math.round(v * 100))), key = `${spot}/${look}`;
     if (!known.has(key)) { known.set(key, looks.length); positions.push(...spot); looks.push(look); }
