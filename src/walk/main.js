@@ -147,7 +147,8 @@ surfaceUniforms.townBox.value.copy(townBox(town));
 const ground = createGround(town, {
   bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, anisotropy: 8, onError: () => { failed++; },
 });
-scene.add(ground.mesh, createCenterLines(town, map.roads), lamps.mesh, cars.group, createTrees(map.trees, town, { leaves: quality.leaves, uniforms: surfaceUniforms }));
+const trees = createTrees(map.trees, town, { leaves: quality.leaves, uniforms: surfaceUniforms });
+scene.add(ground.mesh, createCenterLines(town, map.roads), lamps.mesh, cars.group, trees.group);
 const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
 floods.forEach(({ mesh }) => scene.add(mesh));
 const LAND_OPACITY = { walk: 0.2, bird: 0.45 }; // 歩く高さでは、街が実物らしく見えるように薄くする
@@ -491,7 +492,7 @@ function arrive(spot) {
     panel.showStamp({ name: spot.name, depths, isNew, land: town.landAt(spot.x, spot.z), count: stamped.size, total: map.stamps.length });
   } else if (spot.kind === 'supply') panel.showSupply({ name: spot.name, equipment: spot.equipment, depths });
   else if (spot.kind === 'toilet') panel.showToilet(spot);
-  else if (spot.kind === 'open') panel.showOpen(spot);
+  else if (spot.kind === 'open') panel.showOpen({ name: spot.name, depths });
   else if (spot.kind === 'hospital') panel.showHospital({ ...spot, others: hospitalsFrom(spot) });
   else {
     panel.showShelter({
@@ -828,6 +829,7 @@ renderer.setAnimationLoop((now) => {
   }
   placeCamera(seconds, now);
   followCamera();
+  trees.update(camera.position);
   if (!view.range) tilesets.forEach((tiles) => tiles.update());
   updateShadows(now);
   updateHud(now);

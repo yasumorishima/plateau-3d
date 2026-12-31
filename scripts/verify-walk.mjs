@@ -557,7 +557,10 @@ try {
   await page.waitForSelector('#card[open]');
   const wide = await page.locator('#card-body').innerText();
   check('広い所の案内', ['頭を守', '津波', '市が指定した避難場所の案内ではありません'].every((word) => wide.includes(word)), await page.locator('#card-body h2').textContent());
+  await shot('open');
   await page.click('#card-close');
+  const wet = await page.evaluate(({ x, z }) => globalThis.capture.facts(x, z), spots.find((spot) => spot.kind === 'open'));
+  check('広い所の案内に、津波の想定の深さを出す', wet.some(([, depth]) => depth > 0) && wide.includes('水が来る所です') && wet.every(([name]) => wide.includes(name)), wet.map(([name, depth]) => `${name} ${depth.toFixed(1)} m`).join('、'));
   check('離れた所では、表示が変わる', (await page.locator('#land').innerText()).includes('建物から離れた所'));
 
   // 揺れの後：地面の色、いる所の土地の説明、地震で指定された避難場所

@@ -1,5 +1,5 @@
 // 歩く街の地面と、重ねる水。道はアスファルト、そのほかは航空写真（地理院タイル）
-import { Group, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, LinearFilter, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, RedFormat, SRGBColorSpace, Vector4 } from 'three';
+import { Box3, Group, Sphere, Vector3, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, LinearFilter, InstancedMesh, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial, PlaneGeometry, RedFormat, SRGBColorSpace, Vector4 } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
 import { WALL_COLORS } from './wallColors.js';
 import { describeLand, LEVELS, WATER } from './land.js';
@@ -41,6 +41,34 @@ function buildMesh(town, heightOf, extra) {
   geometry.setIndex(index);
   geometry.computeVertexNormals();
   return geometry;
+}
+
+// 1 枚の網を PIECE m 四方に分ける。画面に入らない所を、描かずに済ませるため。点は共有する
+const PIECE = 144; // m
+function splitMesh(mesh, town, sink = 0) {
+  const { geometry, material } = mesh, { array } = geometry.attributes.position, index = geometry.index.array;
+  const across = Math.ceil(town.width / PIECE), pieces = new Map(), group = new Group();
+  for (let i = 0; i < index.length; i += 3) {
+    const p = index[i] * 3, key = Math.floor((array[p + 2] - town.top) / PIECE) * across + Math.floor((array[p] - town.left) / PIECE);
+    if (!pieces.has(key)) pieces.set(key, []);
+    pieces.get(key).push(index[i], index[i + 1], index[i + 2]);
+  }
+  for (const list of pieces.values()) {
+    const part = new BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute);
+    part.setIndex(list);
+    const box = new Box3(), point = new Vector3();
+    for (const i of list) box.expandByPoint(point.fromArray(array, i * 3));
+    box.min.y -= sink; // 頂点を動かす分
+    part.boundingBox = box;
+    part.boundingSphere = box.getBoundingSphere(new Sphere());
+    const piece = new Mesh(part, material);
+    piece.receiveShadow = mesh.receiveShadow;
+    piece.renderOrder = mesh.renderOrder;
+    group.add(piece);
+  }
+  group.visible = mesh.visible;
+  return group;
 }
 
 // 街灯が照らす明るさの絵（1 マス 1 m）
@@ -173,7 +201,10 @@ export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onEr
         vec2 p = vPlace.xz;
         // 1 m のマスの階段が目立たないよう、まわりとならしてから境目を決める
         kinds = vec4(0.0);
-        for (int i = 0; i < 4; i++) {
+        // 遠くでは、細かい模様は平均の明るさにならされて見えない。計算を省く
+        bool isFar = distance(vPlace, cameraPosition) > 120.0;
+        if (isFar) kinds = texture2D(kindMap, (p - townBox.xy) / townBox.zw);
+        else for (int i = 0; i < 4; i++) {
           vec2 step_ = vec2(i < 2 ? 0.9 : -0.9, i % 2 == 0 ? 0.9 : -0.9);
           kinds += 0.25 * texture2D(kindMap, (p + step_ - townBox.xy) / townBox.zw);
         }
@@ -181,14 +212,15 @@ export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onEr
         float rest = 1.0 - max(max(kinds.r, kinds.g), max(kinds.b, kinds.a));
         diffuseColor.rgb = vec3(0.0);
         if (rest < 1.0) { // 要る質感だけを計算する
-          if (kinds.r > 0.0) diffuseColor.rgb = asphalt(p);
-          if (kinds.g > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, paving(p), kinds.r > 0.0 ? kinds.g : 1.0);
+          if (kinds.r > 0.0) diffuseColor.rgb = isFar ? farAsphalt(p) : asphalt(p);
+          if (kinds.g > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, isFar ? farPaving(p) : paving(p), kinds.r > 0.0 ? kinds.g : 1.0);
           if (kinds.b > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3), kinds.b); // 水が受ける光を測るための色
           if (kinds.a > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, grass(p), kinds.a);
         }
         if (rest > 0.0) {
           // 航空写真は 1 画素が約 50 cm なので、近くでは細かい模様を足す
-          vec3 land = pow(texture2D(photoMap, p * photoPlace.xz + photoPlace.yw).rgb, vec3(0.85)) * (0.79 + 0.28 * fine(p, 22.0) + 0.14 * fine(p, 5.0));
+          vec3 land = pow(texture2D(photoMap, p * photoPlace.xz + photoPlace.yw).rgb, vec3(0.85));
+          if (!isFar) land *= 0.79 + 0.28 * fine(p, 22.0) + 0.14 * fine(p, 5.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, land, rest);
         }`)
       .replace('#include <opaque_fragment>', /* glsl */`
@@ -201,7 +233,7 @@ export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onEr
   const mesh = new Mesh(buildMesh(town, (cell) => town.heights[cell] - (hasFineRoad(town.kinds[cell]) ? UNDER_ROAD : 0)), material);
   mesh.receiveShadow = true;
   mesh.renderOrder = 1; // 建物に隠れる所を描かずに済むように、後で描く
-  return { mesh, ready: photo.ready };
+  return { mesh: splitMesh(mesh, town), ready: photo.ready };
 }
 
 // 想定される水。rise を 0〜1 に変えると、地面から想定の高さまで上がる
@@ -238,7 +270,7 @@ export function createFlood(town, index, shared) {
   mesh.receiveShadow = true;
   mesh.renderOrder = 3;
   mesh.visible = false;
-  return { mesh, rise };
+  return { mesh: splitMesh(mesh, town, 12), rise };
 }
 
 // 地面に薄く重ねる色。show('land') で液状化の傾向、show('wall') で建物に近い所、show(null) で消す
