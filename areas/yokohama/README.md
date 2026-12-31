@@ -27,7 +27,7 @@
 | `map.json` の `open`：広い所 | `scene.json` の `shake.open` に書いた公園の中で、まわり 5 m も建物から離れた所。象の鼻パークは海に面していて、津波のおそれがあるので入れない |
 | `map.json` の `toilets`：公衆トイレ | 横浜市の「公衆トイレ一覧」の CSV（CC BY 4.0、2026-12-28 更新）。範囲に 2 か所 |
 | `map.json` の `hospitals`：災害時救急病院 | 横浜市の「災害時救急病院一覧」（PDF、2026-02-01 時点）から、名前だけを手で写した（`scene.json` の `hospital`）。位置は、住所を地理院の住所検索で調べ、地理院地図の建物の名前と合うことを確かめた。範囲に 2 か所。範囲のすぐ外の横浜掖済会病院は `hospital.outside` に書き、位置は国土地理院の地図と住所検索で確かめた |
-| `map.json` の `supplies`：給水所 | 横浜市水道局の「災害時給水所」の CSV（CC BY 4.0） |
+| `map.json` の `supplies`：給水所 | 横浜市水道局の「災害時給水所」の CSV（CC BY 4.0）。日ノ出川公園の緊急給水栓は範囲の端から約 5 m 外なので、範囲の中のいちばん近い道（約 23 m）へ案内する |
 | `model.bin`：横浜スタジアムの外側の形と歩ける床 | `3d-prints` の模型（STL）を `scripts/bake-model.mjs` で加工。もとは PLATEAU と © OpenStreetMap contributors（ODbL）。このファイルも ODbL |
 | `tilesets.bin`：建物・道・信号などのタイルの一覧 | PLATEAU の配信 URL にある `tileset.json` 4 つを、中身を変えずに縮めたもの（3.44 → 0.31 MB、`scripts/bake-tilesets.mjs`）。形や写真は入っていない |
 | `steps.json`：街の階段 | © OpenStreetMap contributors（ODbL）。地面の高さの階段 25 本（2026-12-31 時点、`scripts/bake-steps.mjs`）。このファイルも ODbL |
@@ -60,6 +60,7 @@
 - 大通り公園の関内駅側（1〜3 区）は、2026 年 9 月に着工し、2027 年 7 月に開園の予定（[事業者の発表](https://www.mitsuifudosan.co.jp/corporate/news/2026/1210_01/)）。歩ける範囲の中の大通り公園は、ほぼ全部がここに入る。2026 年 8 月の[現地の記事](https://2hokkaido.hatenablog.com/entry/2026/08/12/063000)に、工事区域は中に入れないとある。市の発表では、閉鎖の範囲と期間は見つからなかった。
 - そのため、2 区のトイレと「広い所」の大通り公園を、行き先から外した（`scene.json` の `closed` に理由を書き、「この画面について」に出す）。「広い所」は、すぐ南の日ノ出川公園（4,654 m²。[2026 年度の事業計画書](https://www.city.yokohama.lg.jp/business/kyoso/public-facility/kaku-katsuyou/kankyo/park/keikakuhoukoku/jigyokeikakuhoukoku.files/0975_20260710.pdf)）に替えた。
 - 2 区のトイレには、男子・女子・多目的の 3 つがあった（市の[公募設置等指針](https://www.city.yokohama.lg.jp/kurashi/machizukuri-kankyo/midori-koen/koen/renkei/oodoori-1-3-p-pfi.html)、2024 年）。開園したら、場所と設備を確かめて戻す。
+- ほかの行き先も、休館・移転・建替えのお知らせを検索した（2026-12-31）。見つかった閉鎖は無い。津波避難施設は市の一覧（2026-11-16 現在）、公衆トイレは市のページ（2026-12-28 更新）に閉鎖の知らせが無いことも見た。1 つずつ問い合わせたわけではない。横浜公園は、催しで一部を短く閉じることがある（[2026-07-27 の例](https://www.baystars.co.jp/news/2026/07/0727_04.php)）。
 - 日ノ出川公園にもトイレはあるが、車いす対応と開いている時間が分からないので、入れていない。
 
 ## 建物の細かさ
