@@ -154,7 +154,7 @@ try {
 
   // ゆっくり歩いて着ける範囲：地図のように見え、近い避難場所が範囲に入り、道すじの長さと食い違わない
   await tab('行き先');
-  await page.click('#range');
+  await page.click('#range-here');
   await page.waitForFunction(() => document.querySelectorAll('#range-legend li').length === 3 && globalThis.capture.reachTo(globalThis.capture.state().x, globalThis.capture.state().z) < 5, null, { timeout: 15000 });
   await page.waitForTimeout(1500);
   const reach = await page.evaluate(() => {
@@ -195,16 +195,48 @@ try {
   const [badge, here] = [await page.locator('#goal-tag').boundingBox(), await page.locator('#here').boundingBox()];
   check('行き先の札が、いまいる所の印に重ならない', !badge || badge.y + badge.height <= here.y + here.height / 2 - 20 || badge.y >= here.y + here.height / 2 + 20 || badge.x + badge.width <= here.x || badge.x >= here.x + here.width, badge && `札 ${badge.y.toFixed(0)}～${(badge.y + badge.height).toFixed(0)} px、印の中心 ${(here.y + here.height / 2).toFixed(0)} px`);
   await shot('range-split');
-  await page.click('#range');
+  await page.click('#range-here');
   check('範囲を消すと、歩く画面に戻る', await page.locator('#bird').getAttribute('aria-pressed') === 'false' && await page.locator('#range-box').isHidden());
   // いまいる所の旗のカードを閉じて、もう一度範囲を出し入れしても、同じカードは開かない
   await page.waitForTimeout(500);
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
-  await page.click('#range');
+  await page.click('#range-here');
   await page.waitForTimeout(500);
-  await page.click('#range');
+  await page.click('#range-here');
   await page.waitForTimeout(700);
   check('範囲を出し入れしても、見たカードがまた開かない', !await page.locator('#card[open]').count());
+  await tab('災害の想定');
+
+  const setHour = async (hour) => { await tab('時刻と車'); await page.locator('#hour').fill(String(hour)); };
+  // 街ぜんたい：道ごとに、いちばん近い避難場所までの遠さ。夜は閉まる建物があるので、近い所が減る
+  await press(facts[0][2]);
+  await tab('行き先');
+  const readTown = async () => {
+    await page.waitForTimeout(2500);
+    const text = `${await page.locator('#range-legend').innerText()} ${await page.locator('#range-note').innerText()}`.replace(/\n/g, '、');
+    return { text, shares: [...text.matchAll(/(\d+)%/g)].map(([, share]) => Number(share)) };
+  };
+  await page.click('#range-town');
+  const byDayTown = await readTown();
+  await shot('town');
+  const sum = byDayTown.shares.reduce((a, b) => a + b, 0);
+  check('街ぜんたいの割合が、わからない所も入れて 100% になる', byDayTown.shares.length === 4 && Math.abs(sum - 100) <= 2, byDayTown.text);
+  check('遠さの地図は、危険の度合いではないことを出す', byDayTown.text.includes('危険の度合いではありません') && byDayTown.text.includes('地図の端でわからない'));
+  const reached = await page.evaluate(() => globalThis.capture.spots.filter(({ kind, name }) => kind === 'shelter' && name === globalThis.capture.route()?.goal).map(({ x, z }) => globalThis.capture.reachTo(x, z)));
+  check('行き先の所では、遠さが 0 m になる', reached.length > 0 && Math.min(...reached) < 1, `${reached.map((far) => far.toFixed(1)).join('・')} m`);
+  if (device === 'phone') {
+    const box = await page.locator('#bottom').boundingBox();
+    check('街ぜんたいでも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
+  }
+  await setHour(23);
+  await tab('行き先');
+  const byNightTown = await readTown();
+  check('夜は、近い避難先が減る', byNightTown.shares[0] < byDayTown.shares[0], `5 分以内の道：10 時 ${byDayTown.shares[0]}% → 23 時 ${byNightTown.shares[0]}%`);
+  await setHour(10);
+  await tab('行き先');
+  await page.click('#range-town');
+  await page.waitForTimeout(700);
+  if (await page.locator('#card[open]').count()) await page.click('#card-close');
   await tab('災害の想定');
 
   // 近い道と水の浅い道：高潮の想定で、差のはっきり出る所を選んで見くらべる
@@ -261,7 +293,6 @@ try {
   }
   // 津波避難施設は、選んだ時刻に受け入れている所だけを案内する
   const limited = spots.find((spot) => spot.open && !spot.open.weekend);
-  const setHour = async (hour) => { await tab('時刻と車'); await page.locator('#hour').fill(String(hour)); };
   const goalName = () => page.locator('#goal-name').textContent();
   await setHour(10);
   await go(limited);

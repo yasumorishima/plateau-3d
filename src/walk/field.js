@@ -68,12 +68,12 @@ function spread({ width, height, heights }, { weights, heaviest }, starts, reach
   }
 }
 
-// start のマスから、道すじと同じ道の選び方で歩いた長さ m の表。limit m より先は Infinity
+// starts のマス（いちばん近い所）から、道すじと同じ道の選び方で歩いた長さ m の表。limit m より先は Infinity
 // 長さは 8 つの向きだけで測るので、まっすぐ歩くより最大 8% 長く出る（範囲は狭めになる）
-export function buildReach(town, start, limit, closed) {
+export function buildReach(town, starts, limit, closed) {
   const meters = new Float32Array(town.width * town.height).fill(Infinity);
-  meters[start] = 0;
-  spread(town, weigh(town, () => 1, closed), [start], (other, cell, way) => {
+  for (const start of starts) meters[start] = 0;
+  spread(town, weigh(town, () => 1, closed), starts, (other, cell, way) => {
     const far = meters[cell] + (way > 3 ? Math.SQRT2 : 1);
     if (far > limit) return false;
     meters[other] = far;
@@ -83,18 +83,18 @@ export function buildReach(town, start, limit, closed) {
 
 // 歩いて着ける範囲の 2 つの表：all はどこを通ってもよいとき、clean は avoid（深い水か狭い道）を通らないとき
 export function buildReaches(town, start, limit, avoid) {
-  const all = buildReach(town, start, limit);
+  const all = buildReach(town, [start], limit);
   if (!avoid) return { all, clean: all };
   const { kinds, depths, widths } = town;
   if (!avoid.narrow) {
     const isDeep = (cell) => depths[cell * 3 + avoid.water] / 25 >= DEEP;
-    return { all, clean: isDeep(start) ? new Float32Array(all.length).fill(Infinity) : buildReach(town, start, limit, isDeep) };
+    return { all, clean: isDeep(start) ? new Float32Array(all.length).fill(Infinity) : buildReach(town, [start], limit, isDeep) };
   }
   // 狭い道の上にいるときは、そこから出るまでの間だけは通ってよいことにする
   const isThin = (cell) => [KIND.street, KIND.road, KIND.sidewalk].includes(kinds[cell]) && isNarrow(widths[cell]);
   let exit = Infinity;
   for (let i = 0; i < all.length; i++) if (all[i] < exit && !isThin(i)) exit = all[i];
-  return { all, clean: buildReach(town, start, limit, (cell) => all[cell] > exit && isThin(cell)) };
+  return { all, clean: buildReach(town, [start], limit, (cell) => all[cell] > exit && isThin(cell)) };
 }
 
 // goals はマスの番号の並び。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
