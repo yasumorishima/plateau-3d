@@ -404,9 +404,19 @@ try {
   await shot('toilet');
   await page.click('#card-close');
 
-  // 街の階段：避けないと階段を通る 4 か所から、階段を通らずに案内する。階段の途中から始めたときは、そう出す
+  // 公園のトイレ：車いす対応のほかは「なし」と書かず、市の一覧に無いことと出どころを出す
+  for (const spot of spots.filter(({ kind, name }) => kind === 'toilet' && name.endsWith('のトイレ'))) {
+    await go(spot);
+    await page.waitForSelector('#card[open]');
+    const park = await page.locator('#card').innerText(); // 「あくまで参考」は、どのカードにも共通の所にある
+    check('公園のトイレの案内', [spot.name, '車いす：あり', '市の一覧に無い', 'OpenStreetMap', 'あくまで参考', '携帯トイレ'].every((word) => park.includes(word)) && !park.includes('：なし'), spot.name);
+    await shot('toilet-park');
+    await page.click('#card-close');
+  }
+
+  // 街の階段：避けないと階段を通る 5 か所から、階段を通らずに案内する。階段の途中から始めたときは、そう出す
   const onSteps = [];
-  for (const [x, z] of [[-131.5, 86.5], [-83.5, -376.5], [-559.5, -481.5], [-185.5, 134.5]]) {
+  for (const [x, z] of [[-131.5, 86.5], [-125.5, -371.5], [-550.5, -489.5], [-183.5, 143.5], [259.5, 439.5]]) {
     await page.evaluate(([a, b]) => globalThis.capture.place(a, b, 0), [x, z]);
     await page.waitForFunction(([a, b]) => { const found = globalThis.capture.route(); return found && Math.hypot(found.points[0][0] - a, found.points[0][1] - b) < 3; }, [x, z], { timeout: 15000 });
     onSteps.push(await page.evaluate(() => {
@@ -417,6 +427,25 @@ try {
     }));
   }
   check('街の階段を避けて案内する', onSteps.every((cells) => cells === 0), `階段の上の点 ${onSteps.join('・')}`);
+  // 縁石：避けないと 5 cm 以上の縁石にかかる 5 か所から、かからずに案内する（角を 0.5 m 未満かすめるのは数えない）
+  const onCurbs = [];
+  for (const [x, z] of [[-563, -544], [-167, -8], [30, -316], [88, 9], [238, -40]]) {
+    await page.evaluate(([a, b]) => globalThis.capture.place(a, b, 0), [x, z]);
+    await page.waitForFunction(([a, b]) => { const found = globalThis.capture.route(); return found && Math.hypot(found.points[0][0] - a, found.points[0][1] - b) < 3; }, [x, z], { timeout: 15000 });
+    onCurbs.push(await page.evaluate(() => {
+      const { points } = globalThis.capture.route();
+      let times = 0, run = 0;
+      for (let i = 1; i < points.length; i++) {
+        const [px, pz] = points[i - 1], [qx, qz] = points[i], length = Math.hypot(qx - px, qz - pz);
+        for (let s = 0; s < length; s += 0.1) {
+          run = globalThis.capture.isOnCurb(px + (qx - px) * s / length, pz + (qz - pz) * s / length) ? run + 1 : 0;
+          if (run === 5) times++;
+        }
+      }
+      return times;
+    }));
+  }
+  check('縁石を避けて案内する', onCurbs.every((times) => times === 0), `縁石にかかる回数 ${onCurbs.join('・')}`);
   await page.evaluate(() => globalThis.capture.place(-96.5, 137.5, 0));
   await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に階段'), null, { timeout: 15000 }).catch(() => {});
   check('階段を通る道では、そう出す', (await page.locator('#goal-note').innerText()).includes('途中に階段'));
