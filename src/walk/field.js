@@ -13,9 +13,10 @@ const BESIDE_WALL = 5;
 
 const OUTSIDE = WEIGHT[KIND.street]; // 範囲の外の道を 1 m 進む重さ。範囲の中の道すじは、平均で歩道の 1.22 倍だった
 const YARD = 60; // 建物に近い土地（建物の敷地）を 1 m 進む重さ。公園の中ほどなど、建物から離れた土地は WEIGHT のまま
+// 2 階の通路や建物の下（onDeck）も同じ重さ。催しのときに入れないことがあるので、近道には使わない
 const LOTS = [KIND.land, KIND.planting, KIND.rail];
 // town のマスを 1 m 進む重さ。0 は通れない
-export const weightAt = ({ kinds, nearWall }, cell) => (nearWall[cell] && LOTS.includes(kinds[cell]) ? YARD : WEIGHT[kinds[cell]] ?? 0);
+export const weightAt = ({ kinds, nearWall, onDeck }, cell) => (onDeck[cell] || nearWall[cell] && LOTS.includes(kinds[cell]) ? YARD : WEIGHT[kinds[cell]] ?? 0);
 export const DEEP = 0.5; // m。ひざの上。これより深い水を「深い水」とする
 const DEEPEST = 3; // m。これより深い水は、同じ重さにする
 // 避けたいものがある所の重さの倍率を、マスの番号から答える関数。avoid は { water: 水の種類の番号, strength }（深い水）か { narrow: true, strength }（狭い道）か { wall: true, strength }（建物に近い所。strength 倍）。無ければ 1 倍

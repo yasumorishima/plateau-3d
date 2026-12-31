@@ -16,6 +16,7 @@ import { createHero, HERO_HEIGHT } from './hero.js';
 import { createInput } from './input.js';
 import { createPanel, depthWords } from './panel.js';
 import { createCars, createFlag, createLamps } from './things.js';
+import { createModelMesh, layFloors, loadModel, paveUnder } from './model.js';
 import { createTiles } from './tiles.js';
 import { createTrees } from './trees.js';
 import { loadTown } from './town.js';
@@ -25,6 +26,7 @@ const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'defau
 const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import: 'default' }); // 範囲のすぐ外の避難先
 const traffics = import.meta.glob('../../areas/*/walks/*/traffic.json', { import: 'default' });
 const images = import.meta.glob('../../areas/*/walks/*/*.png', { eager: true, query: '?url', import: 'default' });
+const models = import.meta.glob('../../areas/*/walks/*/model.bin', { eager: true, query: '?url', import: 'default' }); // 模型から作った、建物の外側の形
 const catalogs = import.meta.glob('../../areas/*/datasets_*.json', { import: 'default' });
 const DEFAULT_AREA = 'yokohama/kannai';
 
@@ -101,8 +103,11 @@ const frame = createFrame(walk);
 const nightUniforms = createNightUniforms();
 let failed = 0;
 let shadowsDirty = true;
+const cannotLoad = (error) => { panel.fail('街のデータを読み込めませんでした。通信を確かめて、開き直してください。'); throw error; };
+const model = models[`${folder}/model.bin`] && await loadModel(models[`${folder}/model.bin`]).catch(cannotLoad);
 const tilesets = createTiles({
   walk,
+  model,
   catalog: await catalogs[`../../areas/${city}/${walk.datasets_file}`](),
   frame,
   camera: loadCamera,
@@ -120,7 +125,11 @@ const outsideSpots = outside.map((spot) => ({ ...spot, kind: 'shelter' }));
 // 範囲の外の避難先へ出て行く、範囲の端の所。道すじでは、ここを行き先として案内する（beyond は、そこから先の道のり m）
 const gateSpots = outsideSpots.filter(({ unsure }) => !unsure).flatMap(({ gates, ...spot }) => gates.map(([x, z, beyond]) => ({ ...spot, x, z, beyond })));
 const town = await loadTown({ groundUrl: images[`${folder}/ground.png`], waterUrl: images[`${folder}/water.png`], landUrl: images[`${folder}/land.png`], map })
-  .catch((error) => { panel.fail('街のデータを読み込めませんでした。通信を確かめて、開き直してください。'); throw error; });
+  .catch(cannotLoad);
+if (model) {
+  for (const kind of ['trees', 'lamps']) map[kind] = map[kind].filter(([x, z]) => !model.isBody(x, z));
+  paveUnder(model, town);
+}
 
 const lamps = createLamps(map.lamps, town);
 const cars = createCars(map.roads, town);
@@ -135,6 +144,10 @@ floods.forEach(({ mesh }) => scene.add(mesh));
 const LAND_OPACITY = { walk: 0.2, bird: 0.45 }; // 歩く高さでは、街が実物らしく見えるように薄くする
 const tint = createTint(town, LAND_OPACITY.walk);
 scene.add(tint.group);
+if (model) {
+  scene.add(createModelMesh(model, surfaceUniforms));
+  layFloors(model, town);
+}
 
 // ---- 主人公
 const hero = createHero();
@@ -563,6 +576,8 @@ function placeCamera(seconds, now) {
   reach = free < reach ? free : reach + (free - reach) * Math.min(1, seconds * 3);
   wanted.set(focus.x + dx * reach, focus.y + Math.sin(pitch) * reach, focus.z + dz * reach);
   wanted.y = Math.max(wanted.y, town.heightAt(wanted.x, wanted.z) + 0.6, town.heightAt(wanted.x, wanted.z) + depthNow(wanted.x, wanted.z) + 0.4);
+  const ceiling = town.ceilings[town.cellAt(wanted.x, wanted.z)] ?? 0;
+  if (ceiling && !view.bird) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
   camera.position.copy(wanted);
   camera.lookAt(focus);
   camera.updateMatrixWorld();
@@ -739,6 +754,7 @@ if (params.has('capture')) {
     reachLimits: REACH_LIMITS,
     isNearWall: town.isNearWall,
     kindAt: (x, z) => town.kinds[town.cellAt(x, z)],
+    isOnDeck: (x, z) => town.onDeck[town.cellAt(x, z)] > 0,
     isOverWater: (x, z) => town.overWater[town.cellAt(x, z)] > 0,
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),
   };

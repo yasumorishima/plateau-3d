@@ -12,9 +12,9 @@ const WALL = 3; // 離れて歩く道で、建物に近い所を避ける強さ�
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
 export function createRoute(town, onChange) {
-  const { left, top, width, height, heights, kinds, depths, widths, nearWall, overWater, carriage } = town;
+  const { left, top, width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, carriage } = town;
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
-  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, overWater, carriage } });
+  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, carriage } });
   const reachWaiting = []; // 頼んだ順に答えが届く
   let fields = {}, asked = 0, burden = burdenOf(town), isOffRiver = false;
   worker.onmessage = ({ data }) => {

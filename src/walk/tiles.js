@@ -1,5 +1,5 @@
 // 歩く街の建物・道・信号や標識。PLATEAU のデータを、歩く人の近くから細かく読む
-import { BufferAttribute, MeshLambertMaterial } from 'three';
+import { BufferAttribute, MeshLambertMaterial, Vector4 } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { TilesRenderer } from '3d-tiles-renderer/three';
 import { GLTFExtensionsPlugin } from '3d-tiles-renderer/three/plugins';
@@ -8,6 +8,7 @@ import { photoLoaderPlugin } from '../photos.js';
 import { FetchTilePlugin } from '../receiveTile.js';
 import { ShrinkTexturesPlugin } from '../ShrinkTexturesPlugin.js';
 import { addWindows } from '../windows.js';
+import { cutBuilding } from './model.js';
 import { passPlace, SURFACE_GLSL } from './surface.js';
 
 const ROAD_LOOK = { 歩道部: 1, 歩道部の段差: 2, 島: 2, 植栽: 3 }; // surface.js の質感。書いていないものは 0（アスファルト）
@@ -25,6 +26,7 @@ const WALL_PHOTO = /* glsl */`
     float pixels = (length(dFdx(vMapUv) * vec2(textureSize(map, 0))) + length(dFdy(vMapUv) * vec2(textureSize(map, 0)))) / meters;
     vec3 face = normalize(cross(dx, dy));
     float coarse = (1.0 - smoothstep(14.0, 20.0, pixels)) * (1.0 - smoothstep(0.25, 0.4, abs(face.y)));
+    if (all(greaterThan(vPlace.xz, plainBox.xy)) && all(lessThan(vPlace.xz, plainBox.zw))) coarse = 0.0; // 球場など、窓の並ぶ建物ではない所
     float near = 1.0 - smoothstep(35.0, 110.0, distance(vPlace, cameraPosition));
     vec2 grain = vec2(vPlace.x + vPlace.z, vPlace.y);
     diffuseColor.rgb *= 0.92 + 0.16 * fine(grain, 16.0);
@@ -122,8 +124,9 @@ function markRoad(model) {
   });
 }
 
-export function createTiles({ walk, catalog, frame, camera, renderer, quality, uniforms, nightUniforms, onChange, onError }) {
+export function createTiles({ walk, catalog, frame, camera, renderer, quality, uniforms, nightUniforms, model, onChange, onError }) {
   const roadMaterial = createRoadMaterial(uniforms);
+  const plainBox = { value: new Vector4(...(model?.box ?? [0, 0, 0, 0])) };
 
   // kind：building・road・thing（信号や標識）
   const add = (id, kind, { far, photos, error }) => {
@@ -135,19 +138,20 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
     tiles.registerPlugin(shrink);
     if (kind !== 'road' && !dataset.gzip) tiles.registerPlugin(new FetchTilePlugin(() => false)); // 道は、属性の表も要る
     if (far) tiles.registerPlugin(nearOnly(tiles, far));
-    tiles.registerPlugin({ name: 'WALK_PLUGIN', async processTileModel(model) {
+    tiles.registerPlugin({ name: 'WALK_PLUGIN', async processTileModel(scene) {
       if (kind === 'road') {
-        markRoad(model);
+        markRoad(scene);
       } else {
-        await mergeTile(model, {
+        if (kind === 'building' && model) cutBuilding(model, scene, frame.ecefToLocal);
+        await mergeTile(scene, {
           photoColor: '#fff',
           plainColor: kind === 'building' ? '#cfc9be' : '#fff',
           createMaterial(map, side) {
             const material = new MeshLambertMaterial({ map, side, vertexColors: true });
             material.onBeforeCompile = (shader) => {
-              Object.assign(shader.uniforms, uniforms);
+              Object.assign(shader.uniforms, uniforms, { plainBox });
               passPlace(shader);
-              shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE_GLSL}`);
+              shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nuniform vec4 plainBox;`);
               skipPhotoOnPlain(shader, kind === 'building' ? WALL_PHOTO : '');
               if (kind === 'thing') shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', THING_COLOR);
               if (kind === 'building') {
@@ -165,7 +169,7 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
           },
         });
       }
-      model.traverse((mesh) => {
+      scene.traverse((mesh) => {
         if (!mesh.isMesh) return;
         if (kind === 'road') {
           mesh.material.dispose();
