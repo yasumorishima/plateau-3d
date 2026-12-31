@@ -53,6 +53,7 @@ try {
   const seconds = (Date.now() - opened) / 1000, megabytes = bytes / 1e6;
   check('歩き出せるまでの時間', seconds <= LIMITS.seconds, `${seconds.toFixed(1)} 秒（上限 ${LIMITS.seconds}）`);
   check('歩き出せるまでの通信量', megabytes <= LIMITS.megabytes, `${megabytes.toFixed(1)} MB（上限 ${LIMITS.megabytes}）`);
+  check('始める前に「あくまで参考」が出る', (await page.locator('#intro-reference').innerText()).includes('避難の判断には使わず'));
   await page.click('#start');
   await settle();
   await shot('start');
@@ -71,6 +72,7 @@ try {
     await page.waitForTimeout(4000);
     await shot('walking');
     check('歩く指が、主人公より下の帯に収まる', await topOf('#dock') > (await heroAt()).y + 60 && !(await page.locator('#bottom').isVisible()), `指 ${(thumb.y - 40).toFixed(0)}～${thumb.y.toFixed(0)} px、主人公 ${(await heroAt()).y.toFixed(0)} px、画面の高さ ${page.viewportSize().height} px`);
+    check('歩く間も、「あくまで参考」が見えている', await page.locator('#reference').isVisible());
     check('歩く間も、出典が見えている', await page.locator('#credit').isVisible());
     await touch('touchEnd');
   } else {
@@ -135,6 +137,20 @@ try {
 
   const spots = await page.evaluate(() => globalThis.capture.spots);
   const go = (spot) => page.evaluate(({ x, z }) => globalThis.capture.place(x, z, 0), spot);
+
+  // 津波：最大の波は後から来ることと、ゆっくり歩く時間
+  await tab('災害の想定');
+  await press(facts[0][2]);
+  await page.waitForTimeout(1500);
+  const warning = await page.locator('#water-warning').innerText(), far = await page.locator('#goal-far').innerText();
+  const [quick, slow] = (far.match(/約 (\d+) 分（ゆっくり (\d+) 分/) ?? []).slice(1).map(Number);
+  check('津波では、最大の波は後から来ることを出す', warning.includes('後から来ます'), warning);
+  check('避難先まで、ゆっくり歩く時間も出る', slow > quick, far);
+  await shot('warning');
+  if (device === 'phone') {
+    const box = await page.locator('#bottom').boundingBox();
+    check('津波でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
+  }
 
   // 近い道と水の浅い道：高潮の想定で、差のはっきり出る所を選んで見くらべる
   await press(facts[1][2]);
@@ -293,8 +309,12 @@ try {
   await page.click('#about');
   const about = await page.locator('#card-body').innerText();
   check('注意書き（最大の想定・必ずこうなるのではない・公式の確認先）', about.includes('最大') && about.includes('必ずこうなる') && about.includes('ハザードマップ'));
+  check('この画面についての最初に「あくまで参考」が出る', /^この画面について\s*あくまで参考/.test(about) && about.includes('避難の判断には使わない'));
+  check('案内のカードに「あくまで参考」が出る', await page.locator('#card-reference').isVisible());
   await shot('about');
   await page.click('#card-close');
+  const reference = page.locator('#reference');
+  check('「あくまで参考」が、いつも見える所にある', await reference.isVisible() && (await reference.innerText()).includes('市や気象庁の情報'));
   const credit = page.locator('#credit');
   check('出典が見えている', await credit.isVisible() && /PLATEAU.*地理院タイル.*横浜市.*交通量/.test(await credit.innerText()));
   const inside = await credit.evaluate((element) => { const { bottom, right } = element.getBoundingClientRect(); return bottom <= innerHeight && right <= innerWidth; });
