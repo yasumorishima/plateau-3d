@@ -21,13 +21,9 @@ export function burdenOf({ depths, widths }, avoid) {
   return (cell) => 1 + avoid.strength * Math.min(depths[cell * 3 + avoid.water] / 25, DEEPEST);
 }
 
-// goals はマスの番号の並び。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
-export function buildField(town, goals, avoid) {
-  const { width, height, heights, kinds } = town, burden = burdenOf(town, avoid);
-  const count = width * height;
-  const next = new Uint8Array(count).fill(UNREACHED);
-  const cost = new Uint32Array(count).fill(0xffffffff);
-  const weights = new Uint16Array(count);
+// マスごとの、1 m 進む重さ。0 は通れない
+function weigh({ width, height, kinds }, burden) {
+  const count = width * height, weights = new Uint16Array(count);
   let heaviest = 0;
   for (let i = 0; i < count; i++) {
     if (kinds[i] & BLOCKED) continue;
@@ -37,9 +33,15 @@ export function buildField(town, goals, avoid) {
     weights[i] = Math.round((weight + (wall ? BESIDE_WALL : 0)) * burden(i));
     heaviest = Math.max(heaviest, weights[i]);
   }
+  return { weights, heaviest };
+}
+
+// starts から、重さの小さい順に広げる。reached(先のマス, 元のマス, 向き) が false を返した所へは広げない
+function spread({ width, height, heights }, { weights, heaviest }, starts, reached) {
+  const cost = new Uint32Array(width * height).fill(0xffffffff);
   const buckets = Array.from({ length: Math.ceil(heaviest * Math.SQRT2) + 2 }, () => []);
-  for (const goal of goals) { cost[goal] = 0; next[goal] = 254; buckets[0].push(goal); }
-  let waiting = goals.length;
+  for (const start of starts) { cost[start] = 0; buckets[0].push(start); }
+  let waiting = starts.length;
   for (let now = 0; waiting; now++) {
     const bucket = buckets[now % buckets.length];
     while (bucket.length) {
@@ -55,13 +57,32 @@ export function buildField(town, goals, avoid) {
         if (!weights[other] || Math.abs(heights[other] - heights[cell]) > STEP) continue;
         if (way > 3 && (!weights[row * width + c] || !weights[r * width + column])) continue; // 角は斜めに通らない
         const total = now + Math.round((weights[cell] + weights[other]) / 2 * (way > 3 ? Math.SQRT2 : 1));
-        if (total >= cost[other]) continue;
+        if (total >= cost[other] || reached(other, cell, way) === false) continue;
         cost[other] = total;
-        next[other] = BACK[way];
         buckets[total % buckets.length].push(other);
         waiting++;
       }
     }
   }
+}
+
+// start のマスから、道すじと同じ道の選び方で歩いた長さ m の表。limit m より先は Infinity
+// 長さは 8 つの向きだけで測るので、まっすぐ歩くより最大 8% 長く出る（範囲は狭めになる）
+export function buildReach(town, start, limit) {
+  const meters = new Float32Array(town.width * town.height).fill(Infinity);
+  meters[start] = 0;
+  spread(town, weigh(town, () => 1), [start], (other, cell, way) => {
+    const far = meters[cell] + (way > 3 ? Math.SQRT2 : 1);
+    if (far > limit) return false;
+    meters[other] = far;
+  });
+  return meters;
+}
+
+// goals はマスの番号の並び。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
+export function buildField(town, goals, avoid) {
+  const next = new Uint8Array(town.width * town.height).fill(UNREACHED);
+  for (const goal of goals) next[goal] = 254;
+  spread(town, weigh(town, burdenOf(town, avoid)), goals, (other, _, way) => { next[other] = BACK[way]; });
   return next;
 }

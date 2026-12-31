@@ -105,7 +105,7 @@ function createRoadMaterial(uniforms) {
       .replace('#include <color_fragment>', /* glsl */`
         vec2 p = vPlace.xz;
         diffuseColor.rgb = vLook < 0.5 ? asphalt(p) : vLook < 1.5 ? paving(p) : vLook < 2.5 ? concrete(p) : grass(p);`)
-      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\noutgoingLight = withReach(outgoingLight, vPlace.xz);\n#include <opaque_fragment>');
   };
   return material;
 }
