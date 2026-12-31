@@ -296,6 +296,45 @@ console.log(`細かい道路 ${painted} マス、標高との差は平均 ${(gap
   console.log(`高速道路 ${queue.length} マス（中心線のまわり ${lines}）`);
 }
 
+// ---- 線路の下：高架の下の土地のうち、道の中心線が通る所は道にし、ほかは道すじが避ける種類にする
+{
+  const TRACKS = 4; // m。線路の中心線からの幅（複線）
+  const HALF = { '3m未満': 2, '3m-5.5m未満': 3, '5.5m-13m未満': 5.5, '13m-19.5m未満': 8.5, '19.5m以上': 12 };
+  const linesOf = async (layer, isWanted) => (await Promise.all(tilesAt(16).map(async ([x, y]) => {
+    const file = await get(`${GSI}/${layer}/16/${x}/${y}.geojson`, true);
+    return (file ? JSON.parse(Buffer.from(file).toString()).features : [])
+      .filter(({ geometry, properties }) => geometry.type === 'LineString' && isWanted(properties))
+      .map(({ geometry, properties }) => ({ properties, points: geometry.coordinates.map(([lon, lat]) => frame.toLocal(lon, lat, 0)) }));
+  }))).flat();
+  const near = (lines, halfOf) => {
+    const found = new Uint8Array(cells);
+    for (const { properties, points } of lines) {
+      const half = halfOf(properties);
+      for (let k = 1; k < points.length; k++) {
+        const a = points[k - 1], b = points[k], long = Math.hypot(b.x - a.x, b.z - a.z);
+        for (let d = 0; d <= long; d += 0.5) {
+          const px = a.x + (b.x - a.x) * d / (long || 1) - left, pz = a.z + (b.z - a.z) * d / (long || 1) - top;
+          for (let j = Math.max(0, Math.floor(pz - half)); j <= Math.min(height - 1, pz + half); j++) {
+            for (let i = Math.max(0, Math.floor(px - half)); i <= Math.min(width - 1, px + half); i++) if (Math.hypot(i + 0.5 - px, j + 0.5 - pz) <= half) found[j * width + i] = 1;
+          }
+        }
+      }
+    }
+    return found;
+  };
+  const [rails, ways] = await Promise.all([
+    linesOf('experimental_railcl', (p) => !/地下|トンネル/.test(p.railState ?? '') && /普通鉄道/.test(p.type ?? '')),
+    linesOf('experimental_rdcl', (p) => p.motorway !== 1 && p.rdCtg !== '高速自動車国道等' && p.state !== 'トンネル')
+  ]);
+  const under = near(rails, () => TRACKS), way = near(ways, (p) => HALF[p.rnkWidth] ?? 3);
+  let street = 0, other = 0;
+  for (let i = 0; i < cells; i++) {
+    if (!under[i] || kind[i] !== KIND.land) continue;
+    if (way[i]) { kind[i] = KIND.street; street++; } else { kind[i] = KIND.rail; other++; }
+  }
+  console.log(`線路の下の土地：道にした所 ${street} マス、避ける所 ${other} マス`);
+}
+
 // ---- 建物：人の高さにかかっている所は通れない（高い所だけにある屋根や渡り廊下の下は通れる）
 const CLEAR = 2.2; // m
 const lowest = new Float32Array(cells).fill(Infinity), highest = new Float32Array(cells).fill(-Infinity);
