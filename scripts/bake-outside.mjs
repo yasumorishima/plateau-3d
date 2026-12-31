@@ -6,6 +6,8 @@
 // 道のりは中心線をたどって測る。範囲の中で、画面の計算と 1,268 組を比べると平均 13% 長く出る（近く見せすぎない側）。
 import { readFile, writeFile } from 'node:fs/promises';
 import { createFrame } from '../src/frame.js';
+import { decodePng } from '../src/png.js';
+import { BLOCKED, KIND } from '../src/walk/kinds.js';
 
 const LIMIT = 330; // m。「街ぜんたい」のいちばん遠い区分（ゆっくり歩いて 10 分＝318 m）より少し先まで
 const STEP = 5; // m。中心線を、この長さの点に切る
@@ -85,6 +87,33 @@ function gatesFrom(x, z) {
   return gates;
 }
 
+// ---- 範囲の中で、避難先などの旗と歩いてつながっている所。つながらない入り口（海の向こうの島など）は使わない
+const joined = new Uint8Array(town.width * town.height);
+{
+  const file = await readFile(new URL('ground.png', folder)), { data } = await decodePng(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+  const heightOf = (cell) => (data[cell * 3] * 256 + data[cell * 3 + 1]) / 100 - 30;
+  const canWalk = (cell) => { const kind = data[cell * 3 + 2]; return !(kind & BLOCKED) && kind !== KIND.water && kind !== KIND.motorway; };
+  const cellOf = (x, z) => Math.floor(z - town.top) * town.width + Math.floor(x - town.left);
+  const queue = [cellOf(town.stamps[0].x, town.stamps[0].z)];
+  joined[queue[0]] = 1;
+  for (let k = 0; k < queue.length; k++) {
+    const cell = queue[k], column = cell % town.width;
+    for (const next of [column ? cell - 1 : -1, column < town.width - 1 ? cell + 1 : -1, cell - town.width, cell + town.width]) {
+      if (next < 0 || next >= joined.length || joined[next] || !canWalk(next) || Math.abs(heightOf(next) - heightOf(cell)) > 0.6) continue; // 0.6 m は town.js の STEP と同じ
+      joined[next] = 1;
+      queue.push(next);
+    }
+  }
+}
+const NEAR = 4; // m。route.js と同じ。入り口から、歩ける所を探す広さ
+function isJoined([x, z]) {
+  for (let b = -NEAR; b <= NEAR; b++) for (let a = -NEAR; a <= NEAR; a++) {
+    const column = Math.floor(x + a - town.left), row = Math.floor(z + b - town.top);
+    if (column >= 0 && row >= 0 && column < town.width && row < town.height && joined[row * town.width + column]) return true;
+  }
+  return false;
+}
+
 // ---- 範囲の外の避難先
 const outside = [];
 for (const { id: hazard, shelter } of [...walk.water, walk.land]) {
@@ -103,6 +132,7 @@ for (const { name, at, open, hours } of buildings.facilities) {
 }
 const rows = outside.map(({ x, z, ...spot }) => ({ ...spot, at: [Math.round(x), Math.round(z)], gates: gatesFrom(x, z) }));
 for (const { name, points, open } of buildings.unsure) rows.push({ name, for: ['tsunami'], open, unsure: true, gates: points.flatMap((at) => gatesFrom(...localOf(...at)) ?? []) });
+for (const row of rows) row.gates = row.gates?.filter(isJoined);
 for (const { name, gates } of rows) console.log(name, gates ? gates.length ? `入り口 ${gates.length} か所、いちばん近くて ${gates[0][2]} m` : '範囲まで届かない' : '道から遠い');
 const used = rows.filter(({ gates }) => gates?.length);
 await writeFile(new URL('outside.json', folder), `[\n${used.map((row) => JSON.stringify(row)).join(',\n')}\n]\n`);

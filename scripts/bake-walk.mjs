@@ -596,6 +596,9 @@ if (walk.toilet) {
   }
 }
 
+// 災害のときに、けが人を受け入れる病院（手で作った表）
+const hospitals = (walk.hospital?.places ?? []).map(({ entrance, ...place }) => ({ ...doorOf(place), entrance }));
+
 // ---- 土地の成り立ち（国土地理院のベクトルタイル「地形分類」）
 const lands = await Promise.all(['experimental_landformclassification1', 'experimental_landformclassification2'].map(async (layer) => {
   const out = new Uint8Array(cells), unknown = new Set();
@@ -713,7 +716,7 @@ function png(pixel) {
 }
 const groundPng = png((i) => { const v = Math.round((ground[i] + 30) * 100); return [v >> 8, v & 255, kind[i]]; });
 const waterPng = png((i) => [0, 1, 2].map((k) => Math.min(255, Math.ceil((depths[k]?.[i] ?? 0) * 25))));
-const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, toilets, open, stamps, trees: [...trees, ...planted], lamps });
+const map = JSON.stringify({ left, top, width, height, roads, shelters, supplies, toilets, hospitals, open, stamps, trees: [...trees, ...planted], lamps });
 await writeFile(new URL('ground.png', folder), groundPng);
 await writeFile(new URL('water.png', folder), waterPng);
 // 道の幅（歩道もふくむ）：PLATEAU の道路の形の中で、そのマスをふくむいちばん大きな円の直径を幅とみなす。

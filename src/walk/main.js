@@ -158,6 +158,7 @@ const spots = [
   ...map.shelters.map((spot) => ({ ...spot, kind: 'shelter', flag: createFlag('#28b487', 'shelter') })),
   ...map.supplies.map((spot) => ({ ...spot, kind: 'supply', flag: createFlag('#2f8fe0', 'supply') })),
   ...map.toilets.map((spot) => ({ ...spot, kind: 'toilet', flag: createFlag('#9a78e0', 'toilet') })),
+  ...(map.hospitals ?? []).map((spot) => ({ ...spot, kind: 'hospital', flag: createFlag('#ffb300', 'hospital') })),
   ...map.open.map((spot) => ({ ...spot, kind: 'open', flag: createFlag('#7cc243', 'open') })),
 ];
 for (const spot of spots) {
@@ -302,8 +303,8 @@ function isWithinHours({ open }) {
 function refreshFlags() {
   for (const spot of spots) {
     spot.flag.setDone(!isOpen(spot) || spot.kind !== goalKind);
-    // 旗が重なる所では、いまの行き先の旗だけを立てる。広い所の旗は、行き先に選んだときだけ
-    spot.flag.group.visible = spot.kind === goalKind || !view.range && spot.kind !== 'open' && !spots.some((other) => other.kind === goalKind && Math.hypot(other.x - spot.x, other.z - spot.z) < ARRIVE);
+    // 旗が重なる所では、いまの行き先の旗だけを立てる。広い所と病院の旗は、行き先に選んだときだけ
+    spot.flag.group.visible = spot.kind === goalKind || !view.range && !['open', 'hospital'].includes(spot.kind) && !spots.some((other) => other.kind === goalKind && Math.hypot(other.x - spot.x, other.z - spot.z) < ARRIVE);
   }
   panel.setStamps(stamped.size, map.stamps.length);
   refreshRoute();
@@ -379,6 +380,7 @@ function arrive(spot) {
   } else if (spot.kind === 'supply') panel.showSupply({ name: spot.name, equipment: spot.equipment, depths });
   else if (spot.kind === 'toilet') panel.showToilet(spot);
   else if (spot.kind === 'open') panel.showOpen(spot);
+  else if (spot.kind === 'hospital') panel.showHospital(spot);
   else {
     panel.showShelter({
       name: spot.name,

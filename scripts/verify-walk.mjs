@@ -463,9 +463,23 @@ try {
   await settle();
   await shot('land-above');
   await page.click('#bird');
+  // 病院は、揺れの後だけの行き先。診療しているとは限らないことを、いつも出す
+  await tab('行き先');
+  await press('病院');
+  await page.waitForFunction(() => globalThis.capture.route(), null, { timeout: 15000 });
+  const hospitals = spots.filter(({ kind }) => kind === 'hospital'), hospitalGoal = await goalName();
+  check('災害時救急病院へ案内する', hospitals.some(({ name }) => name === hospitalGoal) && (await page.locator('#goal-note').innerText()).includes('診療しているとは限りません'), hospitalGoal);
+  await go(hospitals[0]);
+  await page.waitForSelector('#card[open]');
+  const hospital = await page.locator('#card-body').innerText();
+  check('病院の案内', ['診療中', '旗が無ければ', 'あくまで参考', '災害時救急病院一覧'].every((word) => hospital.includes(word)), await page.locator('#card-body h2').textContent());
+  await shot('hospital');
+  await page.click('#card-close');
+  await tab('災害の想定');
 
   // 6. 夜
   await press('なし');
+  check('病院は、揺れの後だけの行き先', await page.locator('#goal-hospital').isHidden() && await page.locator('#goal-stamp').getAttribute('aria-pressed') === 'true');
   await tab('時刻と車');
   const trafficDay = await page.locator('#traffic').textContent();
   await page.locator('#hour').fill('20');

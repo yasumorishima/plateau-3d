@@ -29,7 +29,8 @@ const ROUTES = {
   narrow: { title: '広い道', bad: '狭い道', better: '幅 13 m 未満の狭い道は、ふさがりやすいとされています。', same: 'ここからは、狭い道を歩く長さはほとんど変わりません。' },
   wall: { title: '離れて歩く道', bad: '建物の近く', better: '揺れている間は歩かず、頭を守ります。歩くのはそのあと。', same: '差はほとんどなし。揺れている間は歩かず、頭を守ります。' },
 };
-const GOAL_NAMES = { stamp: 'スタンプ', shelter: '避難場所', supply: '給水所', toilet: 'トイレ', open: '広い所' };
+const GOAL_NOTES = { shelter: 'あくまで参考。市の避難経路ではありません', open: 'あくまで参考。市が指定した避難場所の案内ではありません', hospital: 'あくまで参考。診療しているとは限りません' };
+const GOAL_NAMES = { stamp: 'スタンプ', shelter: '避難場所', supply: '給水所', toilet: 'トイレ', open: '広い所', hospital: '病院' };
 const DRINK = 3; // L。1 人が 1 日に要る飲み水の目安
 const SUPPLIES = {
   災害用地下給水タンク: '災害のあと、およそ 3 日間使えます。地域の人が仮設の蛇口を付けて配ります。',
@@ -84,7 +85,7 @@ export function createPanel(walk) {
       fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」の地図では、道をさわるとそこに立ち、避難場所などまでの道すじを見られます。色は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。避難場所は、地図のすぐ外にある所も数え、いちばん近ければ、地図の端まで案内します（外の道のりは、道路の中心線で測った目安です）。位置や、いまも開いているかを確かめられなかった避難先があり、そこなら 10 分以内かもしれない道は、色を付けていません。給水所とトイレは外を調べていないので、地図の端の近くで 10 分を超える所に、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
-      fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・鉄道中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
+      fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・鉄道中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.hospital ? ['、', link({ text: walk.hospital.name, url: walk.hospital.page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
     ),
   );
   $('about').addEventListener('click', about);
@@ -118,7 +119,7 @@ export function createPanel(walk) {
   });
   pages.forEach((id) => $(`tab-${id}`).addEventListener('click', () => openPage(id)));
   openPage('goal');
-  const goalButtons = { stamp: $('goal-stamp'), shelter: $('goal-shelter'), supply: $('goal-supply'), toilet: $('goal-toilet'), open: $('goal-open') };
+  const goalButtons = { stamp: $('goal-stamp'), shelter: $('goal-shelter'), supply: $('goal-supply'), toilet: $('goal-toilet'), open: $('goal-open'), hospital: $('goal-hospital') };
   goalButtons.supply.hidden = !walk.supply;
   goalButtons.toilet.hidden = !walk.toilet;
   Object.entries(goalButtons).forEach(([kind, button]) => button.addEventListener('click', () => handlers.setGoal(kind)));
@@ -260,6 +261,7 @@ export function createPanel(walk) {
     showQuake(scene) {
       $('land-box').hidden = !scene;
       goalButtons.open.hidden = scene !== 'shake'; // 広い所は、揺れのときだけの行き先
+      goalButtons.hospital.hidden = scene !== 'after' || !walk.hospital; // 病院は、揺れの後だけの行き先
       if (!scene) return;
       $('land-legend').replaceChildren(...quakes[scene].legend.map(({ name, color }) => {
         const mark = make('i');
@@ -289,8 +291,8 @@ export function createPanel(walk) {
       set('goal-name', goal ? `${goal.name}${goal.isOutside ? '（地図の外）' : ''}` : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
       set('goal-far', goal ? `${goal.isRoute ? '道のり' : 'まっすぐ'} ${farOf(goal.distance)}・歩いて約 ${Math.max(1, Math.round(goal.minutes))} 分${goal.slowMinutes ? `（ゆっくり ${Math.max(1, Math.round(goal.slowMinutes))} 分）` : ''}` : '');
       $('goal-arrow').hidden = !goal;
-      $('goal-note').hidden = !goal || !['shelter', 'open'].includes(kind);
-      set('goal-note', kind === 'open' ? 'あくまで参考。市が指定した避難場所の案内ではありません' : 'あくまで参考。市の避難経路ではありません');
+      $('goal-note').hidden = !goal || !GOAL_NOTES[kind];
+      set('goal-note', GOAL_NOTES[kind] ?? '');
       $('way').hidden = goal?.deepest === undefined;
       set('way-title', goal?.isOutside ? '途中（地図の中）' : '途中の最大');
       if (goal?.deepest !== undefined) set('way-value', goal.deepest ? metersOf(goal.deepest) : '0 m');
@@ -353,6 +355,17 @@ export function createPanel(walk) {
         text('揺れている間は、無理に移動せず、まず頭を守ります。おさまったら、建物やブロック塀から離れて、次の揺れに備えます。', 'strong'),
         text('海の近くで強い揺れや長い揺れを感じたら、ここで待たずに、津波から逃げられる高い所へ向かいます。'),
         make('p', { className: 'small', textContent: '建物の形だけから選んだ場所で、市が指定した避難場所の案内ではありません。' }),
+      );
+    },
+    showHospital({ name, entrance }) {
+      open(
+        make('div', { className: 'seal amber', textContent: '災害時救急病院' }),
+        make('h2', { textContent: name }),
+        text('災害のとき、被害を免れていれば、おもに入院が要るけがの人を受け入れる病院です。診療できるときは、黄色い「診療中」の旗を掲げます。'),
+        text('旗が無ければ、診療していないかもしれません。', 'strong'),
+        make('ul', { className: 'allowed' }, ...['軽いけが：「診療中」の旗がある近くの診療所', 'すり傷など：自分たちで手当て', '命にかかわるけが：災害拠点病院（この地図の中にはありません）'].map((line) => make('li', { className: 'no', textContent: line }))),
+        ...(entrance ? [text(entrance)] : []),
+        make('p', { className: 'small' }, `あくまで参考です。${walk.hospital.date}時点の`, link({ text: walk.hospital.name, url: walk.hospital.page }), 'から。いまの受け入れは、災害のときの市の案内で確かめてください。'),
       );
     },
     showToilet({ name, where, wheelchair, ostomate, baby }) {

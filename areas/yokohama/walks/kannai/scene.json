@@ -47,6 +47,15 @@
     "page": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/gomi-recycle/shinyo/toilet.html",
     "file": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/gomi-recycle/shinyo/toilet.files/0023_20261228.csv"
   },
+  "hospital": {
+    "name": "横浜市「災害時救急病院一覧」",
+    "date": "2026 年 2 月 1 日",
+    "page": "https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/kenko-iryo/iryo/kyukyu/saigai/saigaiiryo.html",
+    "places": [
+      { "name": "ふれあい横浜ホスピタル", "at": [139.63562, 35.44228] },
+      { "name": "横浜中央病院", "at": [139.643799, 35.440868], "entrance": "正面の入り口は南側で、この地図の外です。" }
+    ]
+  },
   "stamps": [
     { "name": "日本大通り", "at": [139.6425, 35.4468] },
     { "name": "横浜税関", "building": "横浜税関" },
