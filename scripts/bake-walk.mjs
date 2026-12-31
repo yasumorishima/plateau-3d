@@ -442,9 +442,10 @@ for (const { dataset } of walk.water) {
 
 // ---- 車の走る道の線（地理院の道路中心線）と、指定緊急避難場所
 const roads = [];
-await Promise.all(tilesAt(16).map(async ([x, y]) => {
-  const file = await get(`${GSI}/experimental_rdcl/16/${x}/${y}.geojson`, true);
-  if (!file) return;
+// 届いた順ではなく、決まった順に足す（作り直すたびに並びが変わらないように。避難場所も同じ）
+const roadFiles = await Promise.all(tilesAt(16).map(([x, y]) => get(`${GSI}/experimental_rdcl/16/${x}/${y}.geojson`, true)));
+for (const file of roadFiles) {
+  if (!file) continue;
   for (const { geometry, properties } of JSON.parse(Buffer.from(file).toString()).features) {
     if (geometry.type !== 'LineString' || properties.state !== '通常部') continue;
     if (!/国道|都道府県道|市区町村道/.test(properties.rdCtg) || !/5\.5m|13m|19\.5m/.test(properties.rnkWidth) || properties.motorway === 1 || properties.type !== '通常部') continue;
@@ -452,10 +453,10 @@ await Promise.all(tilesAt(16).map(async ([x, y]) => {
     const inside = ({ x: px, z }) => px > left && z > top && px < left + width && z < top + height;
     if (points.every(inside)) roads.push({ wide: !properties.rnkWidth.startsWith('5.5m'), main: properties.rdCtg !== '市区町村道等', line: points.flatMap(({ x: px, z }) => [+px.toFixed(1), +z.toFixed(1)]) });
   }
-}));
+}
 const shelters = [];
-await Promise.all(tilesAt(10).flatMap(([x, y]) => [...walk.water, walk.land].map(async ({ id: hazard, shelter }) => {
-  const file = await get(`${GSI}/${shelter}/10/${x}/${y}.geojson`, true);
+const shelterFiles = await Promise.all(tilesAt(10).flatMap(([x, y]) => [...walk.water, walk.land].map(async ({ id: hazard, shelter }) => ({ hazard, file: await get(`${GSI}/${shelter}/10/${x}/${y}.geojson`, true) }))));
+for (const { hazard, file } of shelterFiles) {
   for (const { geometry, properties } of file ? JSON.parse(Buffer.from(file).toString()).features : []) {
     const [lon, lat] = geometry.coordinates;
     if (lon < west || lon > east || lat < south || lat > north) continue;
@@ -468,13 +469,14 @@ await Promise.all(tilesAt(10).flatMap(([x, y]) => [...walk.water, walk.land].map
       shelters.push({ name, x: door.x, z: door.z, for: [hazard] });
     }
   }
-})));
+}
 
 // 津波避難施設（市と協定を結んだ建物）。避難場所と重なる学校（also_shelters）は、避難場所のほうだけに載せる
 for (const { basis, building, at, ...facility } of tsunami?.facilities ?? []) shelters.push({ ...facility, ...doorOf({ name: facility.name, building, at }), for: ['tsunami'], building: true });
 
 // 災害時給水所。同じ場所の設備は、1 か所にまとめる
 const supplies = [];
+const EDGE = 20; // m。範囲の端からこれより近い設備は、範囲の中のいちばん近い道へ案内する（公園が端にかかると、設備だけ外に出ることがある）
 if (walk.supply) {
   const [head, ...rows] = new TextDecoder('shift_jis').decode(await get(walk.supply.file)).trim().split(/\r?\n/).map((line) => line.split(','));
   const column = (name) => {
@@ -485,7 +487,8 @@ if (walk.supply) {
   const [type, name, lat, lon, capacity] = ['Type', 'Name', 'Latitude', 'Longitude', 'Capacity'].map(column);
   for (const row of rows) {
     const [px, py] = [Number(row[lon]), Number(row[lat])];
-    if (!(px > west && px < east && py > south && py < north)) continue;
+    const { x: ex, z: ez } = frame.toLocal(px, py, 0);
+    if (!(ex > left - EDGE && ex < left + width + EDGE && ez > top - EDGE && ez < top + height + EDGE)) continue;
     const equipment = { type: row[type], cubic: Number(row[capacity].match(/(\d+)m3/)?.[1] ?? 0) };
     const found = supplies.find((s) => s.name === row[name]);
     if (found) found.equipment.push(equipment);
