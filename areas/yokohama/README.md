@@ -26,6 +26,7 @@
 | `land.png` の B の 16：建物に近い所 | PLATEAU の屋根の高さの半分より近い所。「高さの 2 分の 1」は[外壁の診断指針（建設省、1990）](https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html)、看板などは[応急危険度判定マニュアル（日本建築防災協会、2026 年改訂版）](https://www.ishi-kjk.com/info/2026/260629_1-1.pdf)の（PDF の 19 ページ、「取り付いている地上からの高さの 1/2 を半径とした円」）と[国総研（2017）](https://www.nilim.go.jp/lab/bcg/kisya/journal/kisya20170830.pdf)から |
 | `map.json` の `open`：広い所 | `scene.json` の `shake.open` に書いた公園の中で、まわり 5 m も建物から離れた所。象の鼻パークは海に面していて、津波のおそれがあるので入れない |
 | `map.json` の `toilets`：公衆トイレ | 横浜市の「公衆トイレ一覧」の CSV（CC BY 4.0、2026-12-28 更新）。範囲に 2 か所 |
+| `map.json` の `hospitals`：災害時救急病院 | 横浜市の「災害時救急病院一覧」（PDF、2026-02-01 時点）から、名前だけを手で写した（`scene.json` の `hospital`）。位置は、住所を地理院の住所検索で調べ、地理院地図の建物の名前と合うことを確かめた。範囲に 2 か所 |
 | `map.json` の `supplies`：給水所 | 横浜市水道局の「災害時給水所」の CSV（CC BY 4.0） |
 | `tsunami-buildings.json`：津波避難施設（手で作った表） | 横浜市の「津波避難施設一覧」（PDF、2026-11-16 現在）。位置の決め方は下 |
 

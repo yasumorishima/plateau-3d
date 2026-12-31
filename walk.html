@@ -64,6 +64,7 @@
   #here { position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px var(--line), inset 0 0 0 2px var(--line); }
   #goal-tag[data-kind=stamp] { background: #ff9db3; }
   #goal-tag[data-kind=open] { background: #bfe59b; }
+  #goal-tag[data-kind=hospital] { background: #ffd57a; }
   #goal-tag[data-kind=toilet] { background: #c9b5f5; }
   #goal-tag[data-kind=supply] { background: #8cc6f5; }
   #goal-tag svg { flex: none; }
@@ -129,6 +130,7 @@
   #card details p { margin-bottom: 12px; font-size: 14px; }
   .seal.blue { border-color: #2f8fe0; color: #1c62a3; }
   .seal.violet { border-color: #7d5bc6; color: #5f3fa6; }
+  .seal.amber { border-color: #ffb300; color: #7a5200; }
   .seal.green { border-color: var(--green); color: #16785a; }
   h2 { font-size: 22px; line-height: 1.35; }
   h3 { margin: 6px 0 0; font-size: 15px; }
@@ -185,7 +187,7 @@
   <div id="drive"><button id="menu" type="button" aria-controls="bottom"></button><div id="pad" aria-hidden="true">ここで<br>歩く</div><button id="auto" type="button" aria-pressed="false"></button></div>
   <div id="bottom" class="box">
     <div id="tabs" role="tablist"><button type="button" role="tab" id="tab-goal" aria-controls="page-goal">行き先</button><button type="button" role="tab" id="tab-water" aria-controls="page-water">災害の想定</button><button type="button" role="tab" id="tab-hour" aria-controls="page-hour">時刻と車</button></div>
-    <div id="page-goal" role="tabpanel" aria-labelledby="tab-goal"><div class="choices"><button id="goal-stamp" type="button">スタンプ <span id="stamp-count"></span></button><button id="goal-shelter" type="button">避難場所</button><button id="goal-supply" type="button">給水所</button><button id="goal-toilet" type="button">トイレ</button><button id="goal-open" type="button" hidden>広い所</button></div><div id="range" class="choices" role="group" aria-label="ゆっくり歩いて着ける範囲"><button id="range-here" type="button"></button><button id="range-town" type="button"></button></div><div id="range-box" hidden><ul id="range-legend"></ul><p id="range-note" class="note"></p></div></div>
+    <div id="page-goal" role="tabpanel" aria-labelledby="tab-goal"><div class="choices"><button id="goal-stamp" type="button">スタンプ <span id="stamp-count"></span></button><button id="goal-shelter" type="button">避難場所</button><button id="goal-supply" type="button">給水所</button><button id="goal-toilet" type="button">トイレ</button><button id="goal-open" type="button" hidden>広い所</button><button id="goal-hospital" type="button" hidden>病院</button></div><div id="range" class="choices" role="group" aria-label="ゆっくり歩いて着ける範囲"><button id="range-here" type="button"></button><button id="range-town" type="button"></button></div><div id="range-box" hidden><ul id="range-legend"></ul><p id="range-note" class="note"></p></div></div>
     <div id="page-water" role="tabpanel" aria-labelledby="tab-water" hidden><div id="waters" class="choices"></div><p id="water-warning" hidden></p><div id="land-box" hidden><ul id="land-legend"></ul><p id="land-note" class="note"></p></div><div id="routes" hidden><div id="routes-buttons" class="choices" role="group" aria-label="道の選び方"></div><p id="routes-note" class="note"></p></div></div>
     <div id="page-hour" role="tabpanel" aria-labelledby="tab-hour" hidden><div class="row"><label for="hour" id="hour-label"></label><input id="hour" type="range" min="0" max="23" step="1"><div class="day" role="group" aria-label="曜日"><button id="weekday" type="button">平日</button><button id="weekend" type="button">土日祝</button></div></div><p id="traffic"></p></div>
   </div>
