@@ -250,6 +250,7 @@ try {
   await press(facts[0][2]);
 
   // 5. 避難場所とスタンプに着く
+  const stampsBefore = (await state()).stamps;
   for (const [kind, seal] of [['shelter', '避難場所'], ['stamp', 'スタンプ！']]) {
     await go(spots.find((spot) => spot.kind === kind));
     await page.waitForSelector('#card[open]');
@@ -284,7 +285,7 @@ try {
   await shot('supply');
   await page.click('#card-close');
   await tab('行き先');
-  check('スタンプの数が増える', (await page.locator('#stamp-count').textContent()).startsWith('1/'));
+  check('スタンプの数が 1 個増える', await page.locator('#stamp-count').textContent().then((text) => parseInt(text, 10) === stampsBefore + 1), `${stampsBefore} → ${await page.locator('#stamp-count').textContent()}`);
 
   await press('トイレ');
   await go(spots.find((spot) => spot.kind === 'toilet'));
