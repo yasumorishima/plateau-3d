@@ -31,9 +31,12 @@
     "name": "揺れ",
     "open": [
       { "name": "横浜公園", "at": [139.6406, 35.4445] },
-      { "name": "大通り公園", "at": [139.63455, 35.44255] }
+      { "name": "日ノ出川公園", "at": [139.634498, 35.441001] }
     ]
   },
+  "closed": [
+    { "name": "大通り公園（関内駅側の 1〜3 区）", "date": "2026 年 12 月", "until": "2027 年 7 月に開園の予定", "source": { "text": "事業者の発表", "url": "https://www.mitsuifudosan.co.jp/corporate/news/2026/1210_01/" } }
+  ],
   "tsunami_date": "2026 年 11 月 16 日",
   "tsunami_page": "https://www.city.yokohama.lg.jp/bousai-kyukyu-bohan/bousai-saigai/map/tsunami/tsunami.html",
   "tsunami_buildings": "tsunami-buildings.json",
@@ -48,8 +51,7 @@
     "file": "https://www.city.yokohama.lg.jp/kurashi/sumai-kurashi/gomi-recycle/shinyo/toilet.files/0023_20261228.csv",
     "parks": [
       { "osm": "way/353042768", "name": "横浜公園のトイレ", "where": "横浜公園の中", "proof": { "text": "神奈川県観光協会の横浜公園のページ", "url": "https://kanagawa-kankou.or.jp/spot/326" } },
-      { "osm": "node/3125467480", "name": "開港広場のトイレ", "where": "開港広場公園の中", "proof": { "text": "横浜市のバリアフリー情報", "url": "https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html" } },
-      { "osm": "node/2735712769", "name": "大通り公園のトイレ", "where": "大通り公園の中（万代町のあたり）", "checked": "2023 年 10 月" }
+      { "osm": "node/3125467480", "name": "開港広場のトイレ", "where": "開港広場公園の中", "proof": { "text": "横浜市のバリアフリー情報", "url": "https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html" } }
     ]
   },
   "hospital": {

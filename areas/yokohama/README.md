@@ -31,7 +31,7 @@
 | `model.bin`：横浜スタジアムの外側の形と歩ける床 | `3d-prints` の模型（STL）を `scripts/bake-model.mjs` で加工。もとは PLATEAU と © OpenStreetMap contributors（ODbL）。このファイルも ODbL |
 | `tilesets.bin`：建物・道・信号などのタイルの一覧 | PLATEAU の配信 URL にある `tileset.json` 4 つを、中身を変えずに縮めたもの（3.44 → 0.31 MB、`scripts/bake-tilesets.mjs`）。形や写真は入っていない |
 | `steps.json`：街の階段 | © OpenStreetMap contributors（ODbL）。地面の高さの階段 25 本（2026-12-31 時点、`scripts/bake-steps.mjs`）。このファイルも ODbL |
-| `toilets.json`：公園のトイレ | 位置は © OpenStreetMap contributors（`scripts/bake-toilets.mjs`、このファイルは ODbL）。市の「公衆トイレ一覧」に無い 3 か所。車いす対応は、横浜公園を[神奈川県観光協会のページ](https://kanagawa-kankou.or.jp/spot/326)、開港広場を[市のバリアフリー情報](https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html)で確かめた。大通り公園は OpenStreetMap の 2023-10-03 の記録だけ。象の鼻テラスのトイレは、開いている時間が建物しだいなので入れていない |
+| `toilets.json`：公園のトイレ | 位置は © OpenStreetMap contributors（`scripts/bake-toilets.mjs`、このファイルは ODbL）。市の「公衆トイレ一覧」に無い 2 か所。車いす対応は、横浜公園を[神奈川県観光協会のページ](https://kanagawa-kankou.or.jp/spot/326)、開港広場を[市のバリアフリー情報](https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html)で確かめた。大通り公園のトイレは、工事で入れないので外した（下の「工事中の所」）。象の鼻テラスのトイレは、開いている時間が建物しだいなので入れていない |
 | `curbs.json`：縁石の所 | 3D都市モデルの細かい道路（LOD3）の、歩道と車道の高さの差から作った（`scripts/bake-curbs.mjs`）。5 cm 以上の差がある 1 m のマス 5,656 個。細かい道路があるのは、範囲の道の広さの 19% だけ |
 | `slopes.json`：続いた坂の所 | 地理院の 1 m ごとの標高（`dem1a_png`。範囲の 78%）と `ground.png` から作った、20 m で 1 m 以上変わる 1 m のマス 34,241 個（`scripts/bake-slopes.mjs`） |
 | `tsunami-buildings.json`：津波避難施設（手で作った表） | 横浜市の「津波避難施設一覧」（PDF、2026-11-16 現在）。位置の決め方は下 |
@@ -54,6 +54,13 @@
 - モアレ山田町は、8 番地に並ぶ 2 棟のうち南西の棟（2026-12-31 に確認）。[UR の物件ページの地図](https://www.ur-net.go.jp/chintai/kanto/kanagawa/40_2740_map.html)の点が、南西の棟から 4 m、北東の棟から 33 m だった。範囲の端まで道に沿って 436 m あり、ゆっくり歩いて 10 分では届かないので、`outside.json` には入らない（前の 325 m は、北東の棟から測った値だった）。市の津波避難施設マップの印は、2 棟の真ん中に落ちて決め手にならない。
 - 職能開発総合センターは、位置は合っているが、中の訓練校が 2024 年 4 月に移転したので `unsure` に入れた。
 - 市の一覧が新しくなったら、`tsunami-buildings.json`・`outside-buildings.json` の名前・時間と、`scene.json` の `tsunami_date` を直し、`scripts/bake-walk.mjs` を動かす。
+
+### 工事中の所（2026-12-31 に確認）
+
+- 大通り公園の関内駅側（1〜3 区）は、2026 年 9 月に着工し、2027 年 7 月に開園の予定（[事業者の発表](https://www.mitsuifudosan.co.jp/corporate/news/2026/1210_01/)）。歩ける範囲の中の大通り公園は、ほぼ全部がここに入る。2026 年 8 月の[現地の記事](https://2hokkaido.hatenablog.com/entry/2026/08/12/063000)に、工事区域は中に入れないとある。市の発表では、閉鎖の範囲と期間は見つからなかった。
+- そのため、2 区のトイレと「広い所」の大通り公園を、行き先から外した（`scene.json` の `closed` に理由を書き、「この画面について」に出す）。「広い所」は、すぐ南の日ノ出川公園（4,654 m²。[2026 年度の事業計画書](https://www.city.yokohama.lg.jp/business/kyoso/public-facility/kaku-katsuyou/kankyo/park/keikakuhoukoku/jigyokeikakuhoukoku.files/0975_20260710.pdf)）に替えた。
+- 2 区のトイレには、男子・女子・多目的の 3 つがあった（市の[公募設置等指針](https://www.city.yokohama.lg.jp/kurashi/machizukuri-kankyo/midori-koen/koen/renkei/oodoori-1-3-p-pfi.html)、2024 年）。開園したら、場所と設備を確かめて戻す。
+- 日ノ出川公園にもトイレはあるが、車いす対応と開いている時間が分からないので、入れていない。
 
 ## 建物の細かさ
 

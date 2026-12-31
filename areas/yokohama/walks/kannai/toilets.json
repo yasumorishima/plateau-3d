@@ -1,5 +1,4 @@
 [
 {"name":"横浜公園のトイレ","where":"横浜公園の中","proof":{"text":"神奈川県観光協会の横浜公園のページ","url":"https://kanagawa-kankou.or.jp/spot/326"},"x":236.5,"z":172.5,"wheelchair":true},
-{"name":"開港広場のトイレ","where":"開港広場公園の中","proof":{"text":"横浜市のバリアフリー情報","url":"https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html"},"x":555.5,"z":-75.5,"wheelchair":true},
-{"name":"大通り公園のトイレ","where":"大通り公園の中（万代町のあたり）","checked":"2023 年 10 月","x":-294.5,"z":468.5,"wheelchair":true}
+{"name":"開港広場のトイレ","where":"開港広場公園の中","proof":{"text":"横浜市のバリアフリー情報","url":"https://www.city.yokohama.lg.jp/kenko-iryo-fukushi/fukushi-kaigo/fuku-machi/barrierfree/shisetsu/shisetsu/05063.html"},"x":555.5,"z":-75.5,"wheelchair":true}
 ]
