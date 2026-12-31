@@ -13,8 +13,10 @@ export function createRoute(town, onChange) {
   const { left, top, width, height, heights, kinds, depths, widths } = town;
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
   worker.postMessage({ town: { width, height, heights, kinds, depths, widths } });
+  const reachWaiting = []; // 頼んだ順に答えが届く
   let fields = {}, asked = 0, burden = burdenOf(town);
   worker.onmessage = ({ data }) => {
+    if (data.reach) { reachWaiting.shift()?.(data.reach); return; }
     if (data.id !== asked) return;
     fields[data.mode] = data.next;
     onChange();
@@ -91,6 +93,16 @@ export function createRoute(town, onChange) {
       const goals = spots.map(({ x, z }) => town.cellAt(x, z));
       worker.postMessage({ id: ++asked, mode: 'near', goals });
       if (avoid) worker.postMessage({ id: asked, mode: 'careful', goals, avoid });
+    },
+    // x, z から limit m までに歩いて着ける所の表（マスごとの長さ m。着けない所は Infinity）
+    askReach(x, z, limit) {
+      let start = -1, nearest = Infinity;
+      for (let b = -NEAR; b <= NEAR; b++) for (let a = -NEAR; a <= NEAR; a++) {
+        const cell = town.cellAt(x + a, z + b), far = Math.hypot(a, b);
+        if (cell >= 0 && weightAt(cell) && far < nearest) { nearest = far; start = cell; }
+      }
+      if (start < 0) return Promise.resolve(null);
+      return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ reach: { start, limit } }); });
     },
     // 道すじをたどって { points, meters, ahead } を返す。ahead は少し先の点（矢印の向きに使う）
     find(mode, x, z, lookAhead) {

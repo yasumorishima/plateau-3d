@@ -152,6 +152,31 @@ try {
     check('津波でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
 
+  // ゆっくり歩いて着ける範囲：地図のように見え、近い避難場所が範囲に入り、道すじの長さと食い違わない
+  await tab('行き先');
+  await page.click('#range');
+  await page.waitForFunction(() => document.querySelectorAll('#range-legend li').length === 2 && globalThis.capture.reachTo(globalThis.capture.state().x, globalThis.capture.state().z) < 5, null, { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  const reach = await page.evaluate(() => {
+    const { spots, route, reachTo, reachLimits, state } = globalThis.capture, { goal, meters } = route(), { x, z } = state();
+    const goalAt = spots.find(({ name, kind }) => name === goal && kind === 'shelter');
+    const all = spots.map((spot) => ({ far: reachTo(spot.x, spot.z), straight: Math.hypot(spot.x - x, spot.z - z) }));
+    return { goal, meters, table: reachTo(goalAt.x, goalAt.z), limits: reachLimits, shorter: all.filter(({ far, straight }) => far < straight - 9).length, inside: all.filter(({ far }) => far < Infinity).length };
+  });
+  const legend = await page.locator('#range-legend').innerText(), counts = [...legend.matchAll(/避難場所 (\d+) か所/g)].map(([, count]) => Number(count));
+  check('歩いて着ける範囲の表が、道すじの長さと合う', reach.table >= reach.meters * 0.93 - 5 && reach.table <= reach.meters * 1.1 + 5, `${reach.goal}：道すじ ${reach.meters.toFixed(0)} m・表 ${reach.table.toFixed(0)} m`);
+  check('範囲に、まっすぐの距離より短く着ける所が無い', reach.inside > 0 && reach.shorter === 0, `範囲の中の旗 ${reach.inside} か所`);
+  check('範囲に入る避難場所の数が出る', counts.length === 2 && counts[1] >= counts[0] && counts[1] >= (reach.meters < reach.limits[1] * 0.9 ? 1 : 0), legend.replace(/\n/g, '、'));
+  check('範囲は、大丈夫という意味ではないことを出す', (await page.locator('#range-box').innerText()).includes('大丈夫、という意味ではありません'));
+  await shot('range');
+  if (device === 'phone') {
+    const box = await page.locator('#bottom').boundingBox();
+    check('範囲を見るときも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
+  }
+  await page.click('#range');
+  check('範囲を消すと、歩く画面に戻る', await page.locator('#bird').getAttribute('aria-pressed') === 'false' && await page.locator('#range-box').isHidden());
+  await tab('災害の想定');
+
   // 近い道と水の浅い道：高潮の想定で、差のはっきり出る所を選んで見くらべる
   await press(facts[1][2]);
   let routes = null;

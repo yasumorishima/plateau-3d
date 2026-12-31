@@ -1,5 +1,6 @@
 // 画面の文字とボタン
 import { LEVELS as LAND_LEVELS } from './land.js';
+import { REACH_COLORS, REACH_MINUTES } from './reach.js';
 import { WALL_COLORS } from './wallColors.js';
 import { WIDTHS } from './width.js';
 const $ = (id) => document.getElementById(id);
@@ -16,6 +17,7 @@ const metersOf = (depth) => `${depth.toFixed(1)} m`;
 const farOf = (meters) => (meters < 1000 ? `${Math.max(10, Math.round(meters / 10) * 10)} m` : `${(meters / 1000).toFixed(1)} km`);
 
 const DAYS = { weekday: '平日', weekend: '土日祝' };
+const GOAL_NAMES = { stamp: 'スタンプ', shelter: '避難場所', supply: '給水所', toilet: 'トイレ', open: '広い所' };
 const DRINK = 3; // L。1 人が 1 日に要る飲み水の目安
 const SUPPLIES = {
   災害用地下給水タンク: '災害のあと、およそ 3 日間使えます。地域の人が仮設の蛇口を付けて配ります。',
@@ -67,7 +69,7 @@ export function createPanel(walk) {
       ...walk.water.filter(({ timing }) => timing).map(({ name, timing }) => fold(`${name}が来る時間`, text(timing.text), make('p', {}, link(timing.link)))),
       fold('揺れ', text('オレンジの所は、建物の高さの半分より近い所です。国の外壁の診断指針（1990 年）などが、外壁の落ちる範囲を「高さの 2 分の 1」としているのをもとにしました。建物の形だけから出した目安で、その建物から物が落ちるという意味ではありません。緑の所なら安全という意味でもありません。電線やブロック塀、木は入っていません。'), make('p', {}, link({ text: '外壁の診断指針（国土交通省）', url: 'https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html' }), '、', link({ text: '緊急地震速報を見聞きしたときの行動（気象庁）', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' }))),
       fold('揺れの後', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。「広い道」は、内閣府（2013 年）の道のふさがり方の式で、狭い道ほど係数が大きいことをもとに、狭い道を避けて選んだ道すじです。広い道でも、落ちてくる窓ガラスや看板に注意してください。道の幅は 3D 都市モデルの道路の形から測った目安です。揺れの強さや、建物ごとの倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
-      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。カモメは、見て回りやすいように、人より速く走ります。`)),
+      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。水や、ふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
       fold('出典', make('p', {}, '出典：', link(walk.credit), '、', link({ text: '地理院タイル（全国最新写真・標高タイル・道路中心線・指定緊急避難場所・地形分類）', url: GSI }), ...(walk.supply ? ['、', link({ text: `${walk.supply.name}（CC BY 4.0）`, url: walk.supply.page }), '、', link({ text: '市の津波避難施設一覧', url: walk.tsunami_page })] : []), ...(walk.toilet ? ['、', link({ text: `${walk.toilet.name}（CC BY 4.0）`, url: walk.toilet.page })] : []), ...(walk.traffic ? ['、', link({ text: '「交通量 API（国土交通省）機能による交通量（参考値）」（データ提供：日本道路交通情報センター）', url: API })] : []), 'を加工して作成')),
@@ -108,11 +110,8 @@ export function createPanel(walk) {
   goalButtons.supply.hidden = !walk.supply;
   goalButtons.toilet.hidden = !walk.toilet;
   Object.entries(goalButtons).forEach(([kind, button]) => button.addEventListener('click', () => handlers.setGoal(kind)));
-  $('bird').addEventListener('click', () => {
-    const bird = $('bird').getAttribute('aria-pressed') !== 'true';
-    $('bird').setAttribute('aria-pressed', bird);
-    handlers.setBird(bird);
-  });
+  $('bird').addEventListener('click', () => handlers.setBird($('bird').getAttribute('aria-pressed') !== 'true'));
+  $('range').addEventListener('click', () => handlers.setRange($('range').getAttribute('aria-pressed') !== 'true'));
   const dayButtons = { weekday: $('weekday'), weekend: $('weekend') };
   $('hour').addEventListener('input', () => handlers.setHour(Number($('hour').value), dayKind));
   let dayKind = 'weekday';
@@ -141,8 +140,12 @@ export function createPanel(walk) {
   return {
     connect(next) { handlers = next; },
     // 上と下の枠に隠れない所の中心（画面の座標）
-    freeCenter(bird) {
+    freeCenter(bird, range) {
       const bottom = $('dock').getBoundingClientRect(), head = $('head').getBoundingClientRect();
+      if (range) {
+        const isBeside = bottom.top < innerHeight * 0.25, wide = isBeside ? bottom.left : innerWidth, top = $('goal').getBoundingClientRect().bottom, end = isBeside ? innerHeight : bottom.top;
+        return { x: wide / 2, y: (top + end) / 2, wide, high: Math.max(end - top, 80) };
+      }
       return bottom.top < innerHeight * 0.25
         ? { x: bottom.left / 2, y: innerHeight * (bird ? 0.86 : 0.55) }
         : { x: innerWidth / 2, y: head.bottom + (bottom.top - head.bottom) * (bird ? 0.86 : isWalking() ? 0.52 : 0.62) }; // 上から見るときは行き先の側を広く、歩くときは親指から離す
@@ -195,6 +198,18 @@ export function createPanel(walk) {
     // chosen は、水の種類の番号（-1 はなし）か、地震の場面（'shake'・'after'）
     markHazard: (chosen) => hazardButtons.forEach(({ id, button }) => button.setAttribute('aria-pressed', id === chosen)),
     markGoal: (kind) => Object.entries(goalButtons).forEach(([id, button]) => button.setAttribute('aria-pressed', id === kind)),
+    markBird(bird, range) {
+      $('bird').setAttribute('aria-pressed', bird);
+      $('range').setAttribute('aria-pressed', range);
+      set('range', range ? '範囲を消して、街に戻る' : `ゆっくり歩いて ${REACH_MINUTES.join('・')} 分の範囲を見る`);
+      $('range-box').hidden = !range;
+    },
+    // counts は、近い方・遠い方の範囲に入る行き先の数
+    setReach: (counts, kind) => $('range-legend').replaceChildren(...counts.map((count, i) => {
+      const mark = make('i');
+      mark.style.background = REACH_COLORS[i];
+      return make('li', {}, mark, `${REACH_MINUTES[i]} 分以内：${GOAL_NAMES[kind]} ${count} か所`);
+    })),
     setStamps: (count, total) => set('stamp-count', `${count}/${total}`),
     setDepth(value) {
       $('depth').hidden = !value;

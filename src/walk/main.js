@@ -1,6 +1,7 @@
 // 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
 import { isNarrow } from './width.js';
 import { DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { createReach, REACH_MINUTES } from './reach.js';
 import { createRoute } from './route.js';
 import { createFrame } from '../frame.js';
 import { createMeasure } from '../measure.js';
@@ -140,7 +141,7 @@ const at = new Vector3(), aim = new Vector3();
 }
 let heading = Math.atan2(-(aim.x - at.x), -(aim.z - at.z)); // 0 は北向き。左回りが正
 hero.group.rotation.y = heading;
-const view = { yaw: heading, pitch: 0.24, distance: 8, bird: false };
+const view = { yaw: heading, pitch: 0.24, distance: 8, bird: false, range: false }; // range は、上から見るうちの、歩いて着ける範囲を見る見方
 let walked = 0; // m。水を出してからの道のり
 let edgeTime = -Infinity;
 
@@ -175,11 +176,44 @@ function refreshRoute() {
 const isCalm = matchMedia('(prefers-reduced-motion: reduce)');
 let isTurnWanted = false, turnTo = null;
 function faceRoute() {
+  if (view.range) return; // 範囲を見る間は、向きを変えない
   isTurnWanted = true;
   turnTo = null;
   routeAt = null;
 }
 const yawTo = (x, z) => Math.atan2(-(x - at.x), -(z - at.z));
+
+// ---- 歩いて着ける範囲（ゆっくり歩く速さで）
+const REACH_LIMITS = REACH_MINUTES.map((minutes) => minutes * SLOW_WALK);
+const REACH_MOVE = 10; // m。これだけ動いたら、範囲を作り直す
+const reachArea = createReach(town, surfaceUniforms, REACH_LIMITS);
+let reachAt = null, isReachWaiting = false;
+async function updateReach() {
+  if (!view.range || isReachWaiting || reachAt && Math.hypot(reachAt.x - at.x, reachAt.z - at.z) < REACH_MOVE) return;
+  isReachWaiting = true;
+  reachAt = { x: at.x, z: at.z };
+  const table = await route.askReach(at.x, at.z, REACH_LIMITS.at(-1));
+  isReachWaiting = false;
+  if (view.range) { reachArea.show(table); countReach(); }
+}
+const goalsNow = () => spots.filter((spot) => spot.kind === goalKind && isOpen(spot));
+function countReach() {
+  const far = goalsNow().map(({ x, z }) => reachArea.metersTo(x, z));
+  panel.setReach(REACH_LIMITS.map((limit) => far.filter((meters) => meters <= limit).length), goalKind);
+}
+function setBird(bird, range = false) {
+  view.bird = bird;
+  view.range = range;
+  if (!range) { reachArea.show(null); reachAt = null; }
+  tint.show(range ? null : { shake: 'wall', after: 'land' }[quake]);
+  tint.setOpacity(LAND_OPACITY[bird ? 'bird' : 'walk']);
+  tilesets.forEach(({ group }) => { group.visible = !range; }); // 範囲は、建物に隠れないように地図のように見せる
+  spots.forEach(({ flag }) => flag.setMapLook(range ? RANGE_SCALE : 1));
+  shadowsDirty = true;
+  panel.markBird(bird, range);
+  refreshFlags();
+  centerView();
+}
 
 let hour = 10;
 let dayKind = 'weekday';
@@ -196,7 +230,7 @@ let quake = null; // 地震のどの場面を選んでいるか。'shake'（揺�
 function setWater(index, scene = null) {
   waterIndex = index;
   quake = scene;
-  tint.show({ shake: 'wall', after: 'land' }[quake]);
+  tint.show(view.range ? null : { shake: 'wall', after: 'land' }[quake]);
   rise = 0;
   walked = 0;
   floods.forEach(({ mesh }, i) => { mesh.visible = i === index; });
@@ -221,10 +255,11 @@ function refreshFlags() {
   for (const spot of spots) {
     spot.flag.setDone(!isOpen(spot) || spot.kind !== goalKind);
     // 旗が重なる所では、いまの行き先の旗だけを立てる。広い所の旗は、行き先に選んだときだけ
-    spot.flag.group.visible = spot.kind === goalKind || spot.kind !== 'open' && !spots.some((other) => other.kind === goalKind && Math.hypot(other.x - spot.x, other.z - spot.z) < ARRIVE);
+    spot.flag.group.visible = spot.kind === goalKind || !view.range && spot.kind !== 'open' && !spots.some((other) => other.kind === goalKind && Math.hypot(other.x - spot.x, other.z - spot.z) < ARRIVE);
   }
   panel.setStamps(stamped.size, map.stamps.length);
   refreshRoute();
+  if (view.range) countReach();
 }
 function setGoal(kind) {
   goalKind = kind;
@@ -255,14 +290,14 @@ function measurePath(found) {
 // 道すじを、少し歩くか見方を変えるたびにたどり直して、地面に矢印を並べる
 function updateRoute() {
   const flooded = waterIndex >= 0 ? `${waterIndex}/${Math.round(rise * 4)}` : '';
-  if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.flooded === flooded) return;
-  routeAt = { x: at.x, z: at.z, bird: view.bird, flooded };
+  if (routeAt && Math.hypot(routeAt.x - at.x, routeAt.z - at.z) < 1.5 && routeAt.bird === view.bird && routeAt.range === view.range && routeAt.flooded === flooded) return;
+  routeAt = { x: at.x, z: at.z, bird: view.bird, range: view.range, flooded };
   const hasHazard = quake === 'after' || waterIndex >= 0;
   paths = { near: measurePath(route.find('near', at.x, at.z, 14)), careful: hasHazard ? measurePath(route.find('careful', at.x, at.z, 14)) : null };
   path = paths[routeMode] ?? paths.near;
   if (!hasHazard) panel.setRoutes(null);
   else if (paths.near && paths.careful) panel.setRoutes(paths, routeMode, quake === 'after'); // 作っている間は、前の値を出しておく
-  route.draw(path, { size: view.bird ? 7 : 1.3, spacing: view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
+  route.draw(path, { size: view.range ? 22 : view.bird ? 7 : 1.3, spacing: view.range ? 44 : view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
   if (isTurnWanted && path && (!hasHazard || paths[routeMode])) {
     isTurnWanted = false;
     turnTo = view.bird ? yawTo(path.goal.x, path.goal.z) : yawTo(...path.ahead);
@@ -331,11 +366,13 @@ panel.connect({
   setQuake(scene) { setAuto(false); setWater(-1, scene); faceRoute(); },
   setGoal(kind) { setAuto(false); setGoal(kind); faceRoute(); },
   setRouteMode(mode) { routeMode = mode; faceRoute(); },
-  setBird(bird) { view.bird = bird; tint.setOpacity(LAND_OPACITY[bird ? 'bird' : 'walk']); centerView(); faceRoute(); },
+  setBird(bird) { setBird(bird); faceRoute(); },
+  setRange(on) { setAuto(false); setBird(on, on); faceRoute(); },
   isReady: () => ready,
 });
 const input = createInput(stage, $('stick'), { isPad: panel.isPad, onTouch: panel.setTouch });
 setAuto(false);
+panel.markBird(false, false);
 setWater(-1);
 setHour(hour, dayKind);
 
@@ -440,8 +477,8 @@ function placeCamera(seconds, now) {
   view.distance = MathUtils.clamp(view.distance * Math.exp(zoom * 0.001), 4, 26);
   height += (at.y + (depthNow(at.x, at.z) > 1 ? depthNow(at.x, at.z) - 0.75 : 0) - height) * Math.min(1, seconds * 8);
   focus.set(at.x, height + HERO_HEIGHT * (view.bird ? 1 : 1.15), at.z);
-  const pitch = view.bird ? 1.1 : view.pitch;
-  const back = view.bird ? 260 : view.distance;
+  const pitch = view.range ? 1.45 : view.bird ? 1.1 : view.pitch;
+  const back = view.range ? rangeBack : view.bird ? 260 : view.distance;
   const dx = Math.sin(view.yaw) * Math.cos(pitch), dz = Math.cos(view.yaw) * Math.cos(pitch);
   // 後ろに建物があるときは、その手前まで寄る
   let free = back;
@@ -457,8 +494,8 @@ function placeCamera(seconds, now) {
   camera.lookAt(focus);
   camera.updateMatrixWorld();
   // 読む範囲の端が、霧に溶けるようにする
-  scene.fog.near = quality.wallRange * (view.bird ? 0.75 : 0.35);
-  scene.fog.far = quality.wallRange * 1.25;
+  scene.fog.near = view.range ? camera.far : quality.wallRange * (view.bird ? 0.75 : 0.35);
+  scene.fog.far = view.range ? camera.far * 2 : quality.wallRange * 1.25;
 }
 
 // カメラから主人公までの線に、車（半分の長さ 3 m ほど）がかかるか
@@ -503,6 +540,7 @@ function updateHud(now) {
   if (quake === 'shake') panel.setWall(town.isNearWall(at.x, at.z));
   else panel.setLand(quake ? town.landAt(at.x, at.z) : null, town.widthAt(at.x, at.z));
   updateRoute();
+  updateReach();
   const nearest = path ? null : nearestGoal(at.x, at.z); // 道すじが出る前や、道から離れた所では、まっすぐの距離を出す
   const spot = path?.goal ?? nearest?.spot;
   const [ax, az] = path?.ahead ?? [spot?.x, spot?.z];
@@ -526,7 +564,7 @@ function onScreen(x, y, z) {
   return point.z < 1 ? { x: (point.x + 1) / 2 * stage.clientWidth, y: (1 - point.y) / 2 * stage.clientHeight } : null;
 }
 function updateTag() {
-  const hereAt = view.bird ? onScreen(at.x, at.y + HERO_HEIGHT * 4.5, at.z) : null; // 上から見るときは 9 倍の大きさなので、その真ん中
+  const hereAt = view.bird ? onScreen(at.x, at.y + HERO_HEIGHT * (view.range ? 15 : 4.5), at.z) : null; // 上から見るときは 9 倍の大きさなので、その真ん中
   panel.setHere(hereAt);
   if (!view.bird || !path || panel.isOpen()) { panel.setTag(null); return; }
   const { goal, meters } = path;
@@ -551,7 +589,7 @@ renderer.setAnimationLoop((now) => {
     rise = Math.min(1, rise + seconds / RISE_SECONDS);
     floods[waterIndex].rise.value = MathUtils.smoothstep(rise, 0, 1);
   }
-  const size = view.bird ? 9 : 1;
+  const size = view.range ? 30 : view.bird ? 9 : 1;
   hero.group.position.copy(at);
   hero.group.rotation.y = heading;
   hero.group.scale.setScalar(size);
@@ -570,7 +608,7 @@ renderer.setAnimationLoop((now) => {
   }
   placeCamera(seconds, now);
   followCamera();
-  tilesets.forEach((tiles) => tiles.update());
+  if (!view.range) tilesets.forEach((tiles) => tiles.update());
   updateShadows(now);
   updateHud(now);
   updateTag();
@@ -579,10 +617,15 @@ renderer.setAnimationLoop((now) => {
   measure?.(now, { loading: isLoading(), flying: speed > 0, memoryBytes: tilesets[0].lruCache.resourceTracker?.getTotalBytes?.() ?? 0 });
 });
 
+const RANGE_SCALE = 24; // 範囲を見るときの、旗の大きさ
+const RANGE_MOST = 1900; // m
+let rangeBack = 900; // m。範囲を見るときの、カメラまでの距離
 // 主人公が、下の枠に隠れない所の真ん中に来るように、写す範囲をずらす
 function centerView() {
   const width = Math.max(1, stage.clientWidth), tall = Math.max(1, stage.clientHeight);
-  const { x, y } = panel.freeCenter(view.bird);
+  const { x, y, wide, high } = panel.freeCenter(view.bird, view.range);
+  // 遠い方の範囲が、枠に隠れない所に収まる高さ
+  if (view.range) rangeBack = Math.min(RANGE_MOST, REACH_LIMITS.at(-1) * tall / Math.min(wide, high) / Math.tan(camera.fov / 2 * MathUtils.DEG2RAD));
   camera.aspect = width / tall;
   camera.setViewOffset(width, tall, width / 2 - x, tall / 2 - y, width, tall);
 }
@@ -614,6 +657,8 @@ if (params.has('capture')) {
     routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, goal }]) => [mode, { meters, deepest, deep, narrow, goal: goal.name }])),
     route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, deepest: path.deepest, arrows: route.mesh.count },
     land: town.landAt,
+    reachTo: reachArea.metersTo,
+    reachLimits: REACH_LIMITS,
     isNearWall: town.isNearWall,
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),
   };

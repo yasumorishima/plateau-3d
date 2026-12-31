@@ -3,6 +3,7 @@ import { Group, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTextu
 import { BLOCKED, KIND } from './kinds.js';
 import { WALL_COLORS } from './wallColors.js';
 import { describeLand, LEVELS, WATER } from './land.js';
+import { REACH_COLORS } from './reach.js';
 import { createNoise, passPlace, SURFACE_GLSL, WATER_GLSL } from './surface.js';
 
 const GRID = 4; // m。地面と水の網の目
@@ -182,6 +183,7 @@ export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onEr
         if (rest < 1.0) { // 要る質感だけを計算する
           if (kinds.r > 0.0) diffuseColor.rgb = asphalt(p);
           if (kinds.g > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, paving(p), kinds.r > 0.0 ? kinds.g : 1.0);
+          if (kinds.b > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3), kinds.b); // 水が受ける光を測るための色
           if (kinds.a > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, grass(p), kinds.a);
         }
         if (rest > 0.0) {
@@ -192,6 +194,7 @@ export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onEr
       .replace('#include <opaque_fragment>', /* glsl */`
         outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);
         if (kinds.b > 0.0) outgoingLight = mix(outgoingLight, waterLook(vPlace, 9.0, reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.01))).rgb, kinds.b);
+        outgoingLight = withReach(outgoingLight, vPlace.xz);
         #include <opaque_fragment>`);
   };
   const hasFineRoad = (kind) => [KIND.road, KIND.sidewalk, KIND.planting].includes(kind & ~BLOCKED);
@@ -224,7 +227,8 @@ export function createFlood(town, index, shared) {
       .replace('#include <opaque_fragment>', /* glsl */`
         vec4 flood = waterLook(vPlace, vDepth, reflectedLight.indirectDiffuse + reflectedLight.directDiffuse + lampLight(vPlace.xz));
         outgoingLight = flood.rgb;
-        diffuseColor.a = flood.a;
+        diffuseColor.a = flood.a * (reachPower > 0.0 ? 0.6 : 1.0); // 範囲を見るときは、下の街も読めるように薄くする
+        outgoingLight = withReach(outgoingLight, vPlace.xz);
         #include <opaque_fragment>`);
   };
   const mesh = new Mesh(buildMesh(town, (cell) => {
@@ -289,6 +293,6 @@ export function createTint(town, opacity) {
 }
 
 export const createSurfaceUniforms = () => ({
-  noiseMap: { value: createNoise() }, night: { value: 0 }, time: { value: 0 }, lampMap: { value: null }, townBox: { value: new Vector4() },
+  noiseMap: { value: createNoise() }, night: { value: 0 }, time: { value: 0 }, lampMap: { value: null }, reachMap: { value: null }, reachPower: { value: 0 }, reachColors: { value: REACH_COLORS.map((color) => new Color(color)) }, townBox: { value: new Vector4() },
   waterBody: { value: new Color('#5d6350') }, // 街にあふれた水は、泥でにごっている
 });

@@ -37,11 +37,17 @@ export function createFlag(color, kind) {
   else top.add(new Mesh(new TorusGeometry(0.62, 0.2, 10, 24), look), new Mesh(new SphereGeometry(0.34, 14, 10), look));
   const beam = new Mesh(new CylinderGeometry(0.5, 0.5, 90, 12, 1, true).translate(0, 45, 0), new MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false, side: 2 }));
   beam.renderOrder = 4;
-  group.add(pole, top, beam);
+  const disc = new Group(); // 地図のように見るときの印
+  disc.add(new Mesh(new CylinderGeometry(0.72, 0.72, 0.1, 24), new MeshBasicMaterial({ color: '#ffffff' })), new Mesh(new CylinderGeometry(0.54, 0.54, 0.1, 24).translate(0, 0.06, 0), look));
+  disc.position.y = 0.4;
+  disc.visible = false;
+  group.add(pole, top, beam, disc);
   return {
     group,
     beam,
     spin: (time) => { top.rotation.y = time * 1.2; top.position.y = 4.6 + Math.sin(time * 2) * 0.12; },
+    // 真上近くから地図のように見るとき（size が 1 より大きい）は、大きい丸の印だけにする
+    setMapLook(size) { group.scale.setScalar(size); disc.visible = size > 1; beam.scale.y = disc.visible ? 0.001 : 1; pole.visible = top.visible = !disc.visible; },
     setDone(done) { look.color.set(done ? '#b9c2cc' : color); look.emissive.set(done ? '#000000' : color); beam.visible = !done; },
   };
 }

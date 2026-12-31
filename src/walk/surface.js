@@ -26,6 +26,9 @@ export const SURFACE_GLSL = /* glsl */`
   uniform sampler2D lampMap;
   uniform vec4 townBox;
   uniform float night;
+  uniform sampler2D reachMap;
+  uniform vec3 reachColors[2];
+  uniform float reachPower;
   float hash2(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
   float noise2(vec2 p) { return texture2D(noiseMap, p / 256.0).r; }
   float fine(vec2 p, float scale) { return noise2(p * scale); }
@@ -47,6 +50,12 @@ export const SURFACE_GLSL = /* glsl */`
   vec3 grass(vec2 p) { return mix(vec3(0.07, 0.115, 0.035), vec3(0.16, 0.2, 0.075), noise2(p * 0.8) * 0.5 + fine(p, 14.0) * 0.5); }
   // 街灯の明かり
   vec3 lampLight(vec2 place) { return vec3(1.0, 0.78, 0.52) * texture2D(lampMap, (place - townBox.xy) / townBox.zw).r * night; }
+  // 歩いて着ける範囲の色を混ぜる。reachMap は、赤が近い方、緑が遠い方まで
+  vec3 withReach(vec3 color, vec2 place) {
+    if (reachPower <= 0.0) return color;
+    vec2 within = smoothstep(0.35, 0.65, texture2D(reachMap, (place - townBox.xy) / townBox.zw).rg);
+    return mix(color, mix(reachColors[1], reachColors[0], within.r), within.g * reachPower);
+  }
 `;
 
 // 空の映る水。body は水の色（にごり）
