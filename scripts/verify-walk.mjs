@@ -372,6 +372,32 @@ try {
   check('建物から離れた広い所へ案内する', spots.some(({ kind, name }) => kind === 'open' && name === openGoal), openGoal);
   check('市が指定した避難場所ではないことが出る', (await page.locator('#goal-note').innerText()).includes('避難場所の案内ではありません'));
   await shot('shake');
+  // 近い道と、建物から離れて歩く道の見くらべ。スタンプの場所を順に回り、差がいちばん大きい所で道を選ぶ
+  await page.waitForFunction(() => globalThis.capture.routes(), null, { timeout: 15000 });
+  const apart = [];
+  for (const spot of spots.filter(({ kind }) => kind === 'stamp')) {
+    await page.evaluate(({ x, z }) => globalThis.capture.place(x + 12, z, 0), spot);
+    await page.waitForTimeout(700);
+    if (await page.locator('#card[open]').count()) await page.click('#card-close');
+    const found = await page.evaluate(() => globalThis.capture.routes());
+    if (found) apart.push({ spot, ...found, gain: found.near.wall - found.careful.wall });
+  }
+  const widest = apart.sort((p, q) => q.gain - p.gain)[0];
+  const listed = (key) => apart.map(({ spot, near, careful }) => `${spot.name} ${Math.round(near[key])}→${Math.round(careful[key])} m`).join('、');
+  check('離れて歩く道は、建物の近くを歩く長さが短い', apart.length >= 5 && widest.gain >= 20 && apart.every(({ gain, near, careful }) => gain > -10 && careful.meters < near.meters * 1.6), listed('wall'));
+  check('離れて歩く道でも、車道らしい所を歩く長さは増えない', apart.every(({ near, careful }) => careful.road <= near.road + 15), listed('road'));
+  check('離れて歩く道でも、道でない土地を歩く長さは増えない', apart.every(({ near, careful }) => careful.off <= near.off + 15), listed('off'));
+  await page.evaluate(({ x, z }) => globalThis.capture.place(x + 12, z, 0), widest.spot);
+  await page.getByRole('button', { name: '離れて歩く道' }).click();
+  await page.waitForTimeout(2500);
+  check('離れて歩く道を選ぶと、道すじが変わる', Math.abs(await page.evaluate(() => globalThis.capture.route().meters - globalThis.capture.routes().careful.meters)) < 1, (await page.locator('#routes-buttons').innerText()).replace(/\n+/g, ' '));
+  check('揺れている間は歩かない、という注意が出る', (await page.locator('#routes-note').innerText()).includes('揺れている間は歩かず'));
+  if (device === 'phone') {
+    const box = await page.locator('#bottom').boundingBox();
+    check('「揺れ」でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
+  }
+  await shot('shake-apart');
+  await page.getByRole('button', { name: '近い道' }).click();
   await go(spots.find((spot) => spot.kind === 'open'));
   await page.waitForSelector('#card[open]');
   const wide = await page.locator('#card-body').innerText();

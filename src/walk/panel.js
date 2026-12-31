@@ -23,6 +23,12 @@ const CAUTIONS = {
   water: { name: `深い水（${DEEP} m 以上）`, note: '最大の深さで見た、地図の中の数。安全、という意味ではありません。' },
   narrow: { name: '狭い道（13 m 未満）', note: '道の幅だけで見た、地図の中の数。安全、という意味ではありません。' },
 };
+// 近い道と見くらべる道。bad は、避けるものの短い名前
+const ROUTES = {
+  deep: { title: '水の浅い道', bad: '深い水', better: '深い水＝0.5 m 以上の所を歩く長さ。浅い道でも安全とは限りません。', same: 'ここからは、回り道をしても水の深さはほとんど変わりません。水が来る前に動くのが大切です。' },
+  narrow: { title: '広い道', bad: '狭い道', better: '幅 13 m 未満の狭い道は、ふさがりやすいとされています。', same: 'ここからは、狭い道を歩く長さはほとんど変わりません。' },
+  wall: { title: '離れて歩く道', bad: '建物の近く', better: '揺れている間は歩かず、頭を守ります。歩くのはそのあと。', same: '差はほとんどなし。揺れている間は歩かず、頭を守ります。' },
+};
 const GOAL_NAMES = { stamp: 'スタンプ', shelter: '避難場所', supply: '給水所', toilet: 'トイレ', open: '広い所' };
 const DRINK = 3; // L。1 人が 1 日に要る飲み水の目安
 const SUPPLIES = {
@@ -73,7 +79,7 @@ export function createPanel(walk) {
     make('div', {},
       fold('水の深さと「水の浅い道」', text('深さは、国や県が想定した最大のものを、3D都市モデルの浸水想定区域データから出しています。水が上がる速さは、見せるための演出です。「水の浅い道」は、想定で最大の深さのときに、深い所をなるべく避けた道です。浅い所でも、流れやふたの外れた穴で危ないことがあり、安全な道という意味ではありません。')),
       ...walk.water.filter(({ timing }) => timing).map(({ name, timing }) => fold(`${name}が来る時間`, text(timing.text), make('p', {}, link(timing.link)))),
-      fold('揺れ', text('オレンジの所は、建物の高さの半分より近い所です。国の外壁の診断指針（1990 年）などが、外壁の落ちる範囲を「高さの 2 分の 1」としているのをもとにしました。建物の形だけから出した目安で、その建物から物が落ちるという意味ではありません。緑の所なら安全という意味でもありません。電線やブロック塀、木は入っていません。'), make('p', {}, link({ text: '外壁の診断指針（国土交通省）', url: 'https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html' }), '、', link({ text: '緊急地震速報を見聞きしたときの行動（気象庁）', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' }))),
+      fold('揺れ', text('オレンジの所は、建物の高さの半分より近い所です。国の外壁の診断指針（1990 年）などが、外壁の落ちる範囲を「高さの 2 分の 1」としているのをもとにしました。看板や窓ガラスなどは、地震のあとに建物を調べる人の手引き（応急危険度判定マニュアル、2026 年）が、取り付けてある高さの半分を、落ちてくる範囲の目安にしています。はね返って、もっと遠くへ飛ぶこともあります。「離れて歩く道」は、建物の近くと、車道や道でない土地を避けます。歩道と車道の区別がデータに無い道では、端から 4 m より内側を車道とみなした推定です。実際には歩道を歩いてください。建物の形だけから出した目安で、その建物から物が落ちるという意味ではありません。緑の所なら安全という意味でもありません。電線やブロック塀、木は入っていません。'), make('p', {}, link({ text: '外壁の診断指針（国土交通省）', url: 'https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html' }), '、', link({ text: '応急危険度判定マニュアル（日本建築防災協会）', url: 'https://www.ishi-kjk.com/info/2026/260629_1-1.pdf' }), '、', link({ text: '緊急地震速報を見聞きしたときの行動（気象庁）', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' }))),
       fold('揺れの後', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。「広い道」は、内閣府（2013 年）の道のふさがり方の式で、狭い道ほど係数が大きいことをもとに、狭い道を避けて選んだ道すじです。広い道でも、落ちてくる窓ガラスや看板に注意してください。道の幅は 3D 都市モデルの道路の形から測った目安です。揺れの強さや、建物ごとの倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
       fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」の地図では、道をさわるとそこに立ち、避難場所などまでの道すじを見られます。色は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。避難場所は、地図のすぐ外にある所も数え、いちばん近ければ、地図の端まで案内します（外の道のりは、道路の中心線で測った目安です）。位置や、いまも開いているかを確かめられなかった避難先があり、そこなら 10 分以内かもしれない道は、色を付けていません。給水所とトイレは外を調べていないので、地図の端の近くで 10 分を超える所に、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。`))] : []),
@@ -291,27 +297,20 @@ export function createPanel(walk) {
       $('auto').disabled = !goal;
       if (goal) $('goal-arrow').style.transform = `rotate(${goal.angle}rad)`;
     },
-    // 近い道と水の浅い道の見くらべ。差が小さいときは、そう伝える
-    setRoutes(paths, chosen, isQuake) {
+    // 近い道と、caution（ROUTES のどれか）を避ける道の見くらべ。差が小さいときは、そう伝える
+    setRoutes(paths, chosen, caution) {
       $('routes').hidden = !paths;
       if (!paths) return;
-      const title = isQuake ? '広い道' : '水の浅い道';
+      const { title, bad, better, same } = ROUTES[caution], { near, careful } = paths;
       if (routeButtons.careful.title.textContent !== title) routeButtons.careful.title.textContent = title;
       for (const [mode, { button, facts }] of Object.entries(routeButtons)) {
-        const { meters, deep, narrow } = paths[mode], bad = isQuake ? narrow : deep;
+        const { meters, [caution]: length } = paths[mode];
         button.setAttribute('aria-pressed', mode === chosen);
-        const value = `${farOf(meters)}・${isQuake ? '狭い道' : '深い水'} ${bad < 5 ? 'なし' : farOf(bad)}`;
+        const value = `${farOf(meters)}・${bad} ${length < 5 ? 'なし' : farOf(length)}`;
         if (facts.textContent !== value) facts.textContent = value;
       }
-      const { near, careful } = paths;
-      if (near.goal.beyond) { set('routes-note', `近い道の${isQuake ? '狭い道' : '深い水'}は、地図の中だけの長さです。地図の外は分かりません。`); return; }
-      if (isQuake) {
-        const isShorter = near.narrow - careful.narrow >= 20;
-        set('routes-note', isShorter ? '幅 13 m 未満の狭い道は、ふさがりやすいとされています。' : 'ここからは、狭い道を歩く長さはほとんど変わりません。');
-        return;
-      }
-      const isBetter = near.deep - careful.deep >= 20 || near.deepest - careful.deepest >= 0.2;
-      set('routes-note', isBetter ? '深い水＝0.5 m 以上の所を歩く長さ。浅い道でも安全とは限りません。' : 'ここからは、回り道をしても水の深さはほとんど変わりません。水が来る前に動くのが大切です。');
+      const isBetter = near[caution] - careful[caution] >= 20 || caution === 'deep' && near.deepest - careful.deepest >= 0.2;
+      set('routes-note', near.goal.beyond ? `近い道の${bad}は、地図の中だけの長さです。地図の外は分かりません。` : isBetter ? better : same);
     },
     setNotice(value) { set('notice', value); },
     setHour(hour, kind, traffic) {

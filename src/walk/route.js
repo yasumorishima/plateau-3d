@@ -8,12 +8,13 @@ const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にい�
 const MOST = 700; // 矢印の数の上限
 const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m 以上の水を歩く長さが、平均 278 → 82 m になる（道のりは 537 → 641 m）
 const NARROW = 8; // 広い道で、狭い道を避ける強さ。13 m 未満の道を歩く長さが、平均 129 → 34 m になる（道のりは 545 → 581 m）
+const WALL = 3; // 離れて歩く道で、建物に近い所を避ける強さ。効き目は docs/how-it-works.md
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
 export function createRoute(town, onChange) {
-  const { left, top, width, height, heights, kinds, depths, widths } = town;
+  const { left, top, width, height, heights, kinds, depths, widths, nearWall, carriage } = town;
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
-  worker.postMessage({ town: { width, height, heights, kinds, depths, widths } });
+  worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, carriage } });
   const reachWaiting = []; // 頼んだ順に答えが届く
   let fields = {}, asked = 0, burden = burdenOf(town);
   worker.onmessage = ({ data }) => {
@@ -95,7 +96,6 @@ export function createRoute(town, onChange) {
 
   return {
     mesh,
-    // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
     // x, z から radius m までで、行き先まで歩いて行ける、いちばん近い道 [x, z]。無ければ null
     streetNear(x, z, radius) {
       const next = fields.near;
@@ -106,10 +106,11 @@ export function createRoute(town, onChange) {
       }
       return best < 0 ? null : [xOf(best), zOf(best)];
     },
+    // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道、{ wall: true } なら建物から離れて歩く道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
     // gates（askAround と同じ形）は、近い道だけで使う。範囲の外の水の深さや道の幅は分からないので、careful では選ばない
     setGoals(spots, hazard, gates) {
       fields = {};
-      const avoid = hazard && { ...hazard, strength: hazard.narrow ? NARROW : WET };
+      const avoid = hazard && { ...hazard, strength: hazard.wall ? WALL : hazard.narrow ? NARROW : WET };
       burden = burdenOf(town, avoid);
       mesh.count = 0;
       const goals = spots.map(({ x, z }) => town.cellAt(x, z));
