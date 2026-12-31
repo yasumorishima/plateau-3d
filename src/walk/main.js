@@ -370,7 +370,9 @@ function measurePath(found) {
 }
 // 避ける道を出すのは、避けたいもの（caution）がはっきり減り、車道らしい所や道でない土地が増えないときだけ。ほかでは近い道をそのまま使う
 // 近い道の行き先が範囲の外のときは、近い道の長さが途中までしか分からないので、比べずに出す
-const isWorthIt = (near, careful, caution) => near.goal.beyond || careful.road - near.road <= 15 && careful.off - near.off <= 15
+// 離れて歩く道（wall）は、遠回りが見合うときだけ：近い道の 1.5 倍までで、建物の近くを歩く長さが減る分の 3 倍まで
+const isTooFar = (near, careful) => careful.meters > near.meters * 1.5 || careful.meters - near.meters > (near.wall - careful.wall) * 3;
+const isWorthIt = (near, careful, caution) => near.goal.beyond || !(caution === 'wall' && isTooFar(near, careful)) && careful.road - near.road <= 15 && careful.off - near.off <= 15
   && (near[caution] - careful[caution] >= 20 || caution === 'deep' && near.deepest - careful.deepest >= 0.2 && careful.deep - near.deep <= 15);
 // 避ける道と同じくらい安全で、坂が 20 m 以上減り、遠回りが 50 m までなら、坂も避けた道（gentle）に替える。一度替えたら、少しでも坂が減る間はそのまま（歩くうちに行ったり来たりしない）
 function pickGentle(careful, gentle, caution) {
