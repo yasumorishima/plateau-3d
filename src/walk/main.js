@@ -1,6 +1,6 @@
 // 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
 import { isNarrow } from './width.js';
-import { DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createReach, REACH_MINUTES } from './reach.js';
 import { DEEP } from './field.js';
 import { createRoute } from './route.js';
@@ -228,10 +228,26 @@ function countReach() {
   const caution = quake === 'after' ? 'narrow' : waterIndex >= 0 ? 'water' : null;
   panel.setReach(caution ? [...counts, all.filter((meters, i) => meters < Infinity && clean[i] === Infinity).length] : counts, goalKind, caution, isKnown());
 }
+// 街ぜんたいの地図で、さわった所の近くの道に立ち、そこから行き先までの道すじを上から見る
+const TAP_NEAR = 40; // m。スマホの幅では 1 px が約 4 m なので、指のずれの分も含めて探す
+const ray = new Raycaster(), tapped = new Vector2(), level = new Plane(new Vector3(0, 1, 0));
+function standOn(px, py) {
+  if (view.range !== 'town' || !ready || panel.isOpen()) return;
+  ray.setFromCamera(tapped.set(px / stage.clientWidth * 2 - 1, 1 - py / stage.clientHeight * 2), camera);
+  level.constant = -at.y;
+  const hit = ray.ray.intersectPlane(level, new Vector3()), street = hit && route.streetNear(Math.round(hit.x), Math.round(hit.z), TAP_NEAR);
+  if (!street) { tapMissAt = performance.now(); return; }
+  at.set(street[0], town.heightAt(...street), street[1]);
+  height = at.y;
+  walked = 0;
+  setBird(true);
+  faceRoute();
+}
+let tapMissAt = -Infinity, townSince = -Infinity;
 function setBird(bird, range = null) {
   view.bird = bird;
   view.range = range;
-  if (range === 'town') { view.yaw = 0; turnTo = null; } // 北を上にして、街ぜんたいを収める
+  if (range === 'town') { view.yaw = 0; turnTo = null; townSince = performance.now(); } // 北を上にして、街ぜんたいを収める
   reachArea.show(null);
   reachAt = null;
   tint.show(range ? null : { shake: 'wall', after: 'land' }[quake]);
@@ -414,7 +430,7 @@ panel.connect({
   setRange(range) { setAuto(false); setBird(Boolean(range), range); faceRoute(); },
   isReady: () => ready,
 });
-const input = createInput(stage, $('stick'), { isPad: panel.isPad, onTouch: panel.setTouch });
+const input = createInput(stage, $('stick'), { isPad: panel.isPad, onTouch: panel.setTouch, onTap: standOn });
 setAuto(false);
 panel.markBird(false, null);
 setWater(-1);
@@ -600,7 +616,7 @@ function updateHud(now) {
     deepest: waterIndex >= 0 ? path?.deepest : undefined,
     angle: wrap(view.yaw - yawTo(ax, az)),
   }, goalKind);
-  panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : '');
+  panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : view.range !== 'town' ? '' : now - tapMissAt < 2500 ? '近くに、歩ける道がありません' : now - townSince < 5000 ? '道をさわると、そこに立ちます' : '');
 }
 
 // 上から見ているあいだ、行き先の名前と道のりを、旗の所か、旗のある側の画面の端に出す
@@ -691,6 +707,7 @@ if (params.has('capture')) {
   globalThis.capture = {
     spots: spots.map(({ name, kind, x, z, open }) => ({ name, kind, x, z, open })),
     exits: gateSpots.filter(isWithinHours).map(({ name, x, z, beyond }) => ({ name, x, z, beyond })),
+    townBox: { left: town.left, top: town.top, width: town.width, height: town.height },
     isLoading,
     state: () => ({ x: at.x, y: at.y, z: at.z, depth: depthNow(at.x, at.z), rise, stamps: stamped.size, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     place(x, z, yaw, pitch = view.pitch, distance = view.distance) {
