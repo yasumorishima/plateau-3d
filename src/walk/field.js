@@ -44,8 +44,14 @@ export function findCarriage({ width, height, kinds }) {
   return carriage;
 }
 
-export function burdenOf({ kinds, depths, widths, nearWall, slopes, carriage }, avoid) {
+// avoid.gentle があれば、続いた坂にも gentle 倍の重さを掛ける
+export function burdenOf(town, avoid) {
   if (!avoid) return () => 1;
+  const { kinds, depths, widths, nearWall, slopes, carriage } = town;
+  if (avoid.gentle) {
+    const { gentle, ...rest } = avoid, burden = burdenOf(town, rest);
+    return (cell) => burden(cell) * (slopes[cell] ? gentle : 1);
+  }
   if (avoid.slope) return (cell) => (slopes[cell] ? avoid.strength : 1);
   // 建物から離れるかわりに、車道や、道でない土地（敷地や線路の脇など）へ出ないようにする
   if (avoid.wall) return (cell) => (carriage[cell] ? avoid.strength * OFF_CARRIAGE : nearWall[cell] || isOffRoad(kinds[cell]) ? avoid.strength : 1);

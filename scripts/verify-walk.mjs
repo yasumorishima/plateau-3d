@@ -448,6 +448,14 @@ try {
   check('縁石を避けて案内する', onCurbs.every((times) => times === 0), `縁石にかかる回数 ${onCurbs.join('・')}`);
   // 坂：災害の想定を選んでいないとき、避けられる所（横浜公園の北）では「坂の少ない道」を選べる。選ぶと、坂を通る長さが減る
   check('災害の想定を選んでいる間は、坂の少ない道を出さない', await page.getByRole('button', { name: '坂の少ない道' }).count() === 0);
+  // 水の浅い道は、水の中を歩く長さが増えないなら、坂も少ない方になる（洪水のとき）
+  await tab('災害の想定');
+  await press('洪水');
+  await page.evaluate(() => globalThis.capture.place(-331, -398, 0));
+  await page.waitForFunction(() => globalThis.capture.routes()?.careful.plain, null, { timeout: 15000 }).catch(() => {});
+  const gentle = await page.evaluate(() => globalThis.capture.routes()?.careful);
+  check('水の浅い道は、水の中が長くならない範囲で坂を減らす', gentle?.plain && gentle.plain.slope - gentle.slope >= 20 && gentle.deep <= gentle.plain.deep + 1 && gentle.deepest <= gentle.plain.deepest + 0.05 && gentle.meters <= gentle.plain.meters + 50,
+    gentle?.plain ? `坂 ${Math.round(gentle.plain.slope)}→${Math.round(gentle.slope)} m、深い水 ${Math.round(gentle.plain.deep)}→${Math.round(gentle.deep)} m、道のり ${Math.round(gentle.plain.meters)}→${Math.round(gentle.meters)} m` : '替わらない');
   await tab('災害の想定');
   await press('なし');
   await tab('行き先');

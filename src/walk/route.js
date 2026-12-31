@@ -11,6 +11,7 @@ const WET = 3; // 水の浅い道で、水を避ける強さ。高潮で 0.5 m �
 const NARROW = 8; // 広い道で、狭い道を避ける強さ。13 m 未満の道を歩く長さが、平均 137 → 33 m になる（道のりは 592 → 662 m）
 const WALL = 3; // 離れて歩く道で、建物に近い所を避ける強さ。効き目は docs/how-it-works.md
 const SLOPE = 8; // 坂の少ない道で、続いた坂を避ける強さ。効き目は docs/how-it-works.md
+const GENTLE = 2; // 水の浅い道と広い道で、同じくらい安全なら坂を減らすための重さ。3 倍より強いと、水や狭い道を歩く長さが増えて使えなくなる
 const PULL = 60; // マス。まっすぐに直すとき、先を見る長さ
 
 export function createRoute(town, onChange) {
@@ -18,7 +19,7 @@ export function createRoute(town, onChange) {
   const worker = new Worker(new URL('./field-worker.js', import.meta.url), { type: 'module' });
   worker.postMessage({ town: { width, height, heights, kinds, depths, widths, nearWall, overWater, onDeck, steps, slopes, carriage } });
   const reachWaiting = []; // 頼んだ順に答えが届く
-  let fields = {}, asked = 0, burden = burdenOf(town), isOffRiver = false;
+  let fields = {}, asked = 0, burdens = {}, isOffRiver = false;
   worker.onmessage = ({ data }) => {
     if (data.reach) { reachWaiting.shift()?.(data.reach); return; }
     if (data.id !== asked) return;
@@ -26,7 +27,7 @@ export function createRoute(town, onChange) {
     onChange();
   };
   worker.onerror = () => { fields = {}; };
-  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : groundWeight(town, cell) * (mode === 'careful' ? burden(cell) : 1) * (isOffRiver && overWater[cell] ? RIVER : 1));
+  const weightAt = (cell, mode) => (kinds[cell] & BLOCKED ? 0 : groundWeight(town, cell) * (burdens[mode]?.(cell) ?? 1) * (isOffRiver && overWater[cell] ? RIVER : 1));
 
   const xOf = (cell) => left + cell % width + 0.5, zOf = (cell) => top + Math.floor(cell / width) + 0.5;
   // x, z にいちばん近い、歩けるマス
@@ -109,18 +110,20 @@ export function createRoute(town, onChange) {
       }
       return best < 0 ? null : [xOf(best), zOf(best)];
     },
-    // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道、{ wall: true } なら建物から離れて歩く道、{ slope: true } なら坂の少ない道も、careful として作る。前の道すじは、新しい表が届くまで消しておく
+    // 行き先を決め直す。hazard が { water: 水の種類の番号 } なら水の浅い道、{ narrow: true } なら広い道、{ wall: true } なら建物から離れて歩く道、{ slope: true } なら坂の少ない道も、careful として作る。水と狭い道では、坂も少し避ける gentle も作る。前の道すじは、新しい表が届くまで消しておく
     // gates（askAround と同じ形）は、近い道だけで使う。範囲の外の水の深さや道の幅は分からないので、careful では選ばない
     // offRiver なら、川を渡る橋をなるべく避ける
     setGoals(spots, hazard, gates, offRiver = false) {
       fields = {};
       const avoid = hazard && { ...hazard, strength: hazard.slope ? SLOPE : hazard.wall ? WALL : hazard.narrow ? NARROW : WET };
-      burden = burdenOf(town, avoid);
+      const gentle = avoid && (hazard.narrow || hazard.water >= 0) && { ...avoid, gentle: GENTLE };
+      burdens = avoid ? { careful: burdenOf(town, avoid), ...(gentle && { gentle: burdenOf(town, gentle) }) } : {};
       isOffRiver = offRiver;
       mesh.count = 0;
       const goals = spots.map(({ x, z }) => town.cellAt(x, z));
       worker.postMessage({ id: ++asked, mode: 'near', goals, gates: gateCells(gates), offRiver });
       if (avoid) worker.postMessage({ id: asked, mode: 'careful', goals, avoid, offRiver });
+      if (gentle) worker.postMessage({ id: asked, mode: 'gentle', goals, avoid: gentle, offRiver });
     },
     // spots のうちいちばん近い所まで、limit m までで歩ける所の表（マスごとの長さ m。着けない所は Infinity）
     // gates は、範囲の外の行き先から道が入ってくる所 [x, z, そこまでの長さ m] の並び
