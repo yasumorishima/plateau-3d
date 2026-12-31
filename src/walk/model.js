@@ -1,10 +1,11 @@
 // 模型から作った、建物の外側の形と歩ける床（scripts/bake-model.mjs が作る model.bin）
 import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, Vector3 } from 'three';
+import { STAIR } from './field.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { passPlace, SURFACE_GLSL } from './surface.js';
 
-// マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）
-export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8 };
+// マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）。stair は階段の上
+export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8, stair: 16 };
 export const LOOK = { wall: 0, floor: 1, ceiling: 2, tower: 3 };
 
 // ファイルの並び：left・top・幅・奥行き（1 マス 1 m）・点の数・番号の数（Int32）、点の場所（Uint16 の cm。x・高さ＋5 m・z）、番号（Uint16）、
@@ -109,8 +110,9 @@ export function layFloors(model, town) {
     town.heights[at] += rise;
     town.kinds[at] = kind === CELL.blocked ? town.kinds[at] | BLOCKED : town.kinds[at] & ~BLOCKED;
     town.ceilings[at] = kind === CELL.blocked || model.room[cell] === 255 ? 0 : model.room[cell] / 10;
+    if (model.kinds[cell] & CELL.stair) town.onDeck[at] = STAIR;
     if (kind !== CELL.deck) return;
-    town.onDeck[at] = 1;
+    town.onDeck[at] ||= 1;
     for (let k = 0; k < 3; k++) town.depths[at * 3 + k] = Math.max(0, town.depths[at * 3 + k] - rise * 25); // 床より上に来る水だけ
   });
 }

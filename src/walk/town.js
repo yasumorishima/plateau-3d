@@ -3,9 +3,7 @@ import { decodePng } from '../png.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { describeLand } from './land.js';
 import { NEAR_WALL, OVER_WATER } from './width.js';
-import { findCarriage } from './field.js';
-
-const STEP = 0.6; // m。1 マスでこれより大きい段差は越えない（bake-walk.mjs と合わせる）
+import { climbOf, findCarriage } from './field.js';
 
 const EDGE = 1.2; // m。となりのマスとの差がこれより大きければ、床の端とみなす
 
@@ -23,7 +21,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
   const kinds = new Uint8Array(count);
   const nearWall = new Uint8Array(count); // 建物の高さの半分より近い所か
   const overWater = new Uint8Array(count); // 川や海の上を渡る道か
-  const onDeck = new Uint8Array(count); // 2 階の通路や、建物の下をくぐる所か（model.js が入れる）
+  const onDeck = new Uint8Array(count); // 2 階の通路や、建物の下をくぐる所か。階段の上は STAIR（model.js が入れる）
   const ceilings = new Float32Array(count); // 頭の上の空き m。0 は天井なし
   const widths = new Uint8Array(count); // 面した道の幅の区分（width.js の番号）
   for (let i = 0; i < count; i++) {
@@ -68,7 +66,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
       const cell = cellAt(x, z);
       if (cell < 0 || kinds[cell] & BLOCKED || [KIND.water, KIND.motorway].includes(kinds[cell])) return false;
       const start = cellAt(from.x, from.z);
-      return Math.abs(heights[cell] - heights[start]) <= STEP * Math.max(1, Math.hypot(x - from.x, z - from.z));
+      return Math.abs(heights[cell] - heights[start]) <= climbOf({ onDeck }, start, cell) * Math.max(1, Math.hypot(x - from.x, z - from.z));
     },
     landAt(x, z) {
       const cell = cellAt(x, z);

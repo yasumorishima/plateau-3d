@@ -5,11 +5,13 @@
 // PLATEAU の建物は、屋根をまっすぐ下ろした塊で、下をくぐる通路や外側のスロープが無い。
 // 屋根や客席は写真の付いた PLATEAU を残し、外側だけを模型の形に替える。
 // scene.json の model：file は STL、scale は 1 mm が何 m か、turn は上から見て時計回りの角度（度）、at は [x, 高さ, z] のずれ（m）、building は替える建物の gml:id
+// stairs は作り直す階段。from（上がり口）から to（上の端）まで [x, z]、wide は幅、low と high は下と上の高さ（m）。模型の段は 1 段 0.8 m ほどと粗いので、位置・幅・高さだけを使い、段は細かくする
 import { readFile, writeFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { createFrame } from '../src/frame.js';
 import { decodePng } from '../src/png.js';
 import { BLOCKED, KIND } from '../src/walk/kinds.js';
+import { CLIMB } from '../src/walk/field.js';
 import { CELL, LOOK } from '../src/walk/model.js';
 import { createReader, DEG, get } from './readTiles.mjs';
 
@@ -53,6 +55,27 @@ function paint([a, b, c], set) {
       if (p >= 0 && q >= 0 && p + q <= 1) set(j * width + i, a[1] + p * (b[1] - a[1]) + q * (c[1] - a[1]));
     }
   }
+}
+
+// ---- 階段
+const RISER = 0.17; // m。1 段の高さの目安（本物の段数を数えたものではない）
+const stairs = (model.stairs ?? []).map((stair) => {
+  const [x, z] = stair.from, length = Math.hypot(stair.to[0] - x, stair.to[1] - z), way = [(stair.to[0] - x) / length, (stair.to[1] - z) / length];
+  // 上がり口からの長さと、真ん中の線からの横のずれ
+  const locate = (px, pz) => [(px - x) * way[0] + (pz - z) * way[1], (pz - z) * way[0] - (px - x) * way[1]];
+  return { ...stair, length, locate, spot: (along, side, y) => [x + way[0] * along - way[1] * side, y, z + way[1] * along + way[0] * side] };
+});
+const isInStair = ({ length, wide, locate }, x, z, margin = 0) => { const [along, side] = locate(x, z); return along >= -margin && along <= length + margin && Math.abs(side) <= wide / 2 + margin; };
+function buildStair({ length, wide, low, high, spot }) {
+  const steps = Math.round((high - low) / RISER), out = [], half = wide / 2;
+  const quad = (a, b, c, d) => out.push([a, b, c], [a, c, d]);
+  for (let k = 0; k < steps; k++) {
+    const near = length * k / steps, far = length * (k + 1) / steps, y = low + (high - low) * (k + 1) / steps, under = low + (high - low) * k / steps, foot = low - 0.6;
+    quad(spot(near, -half, y), spot(near, half, y), spot(far, half, y), spot(far, -half, y));
+    quad(spot(near, -half, under), spot(near, half, under), spot(near, half, y), spot(near, -half, y));
+    for (const side of [-half, half]) quad(spot(near, side, foot), spot(far, side, foot), spot(far, side, y), spot(near, side, y));
+  }
+  return out;
 }
 
 // ---- 街の地面と、替える建物の上の面
@@ -99,24 +122,28 @@ const body = new Uint8Array(count);
   for (const cell of largest) body[cell] = 1;
 }
 
-// ---- 歩ける床。まわりの地面から、段差 STEP までで上がって行ける所
-const STEP = 0.6, HEAD = 2; // m。HEAD は、頭の上に要る空き
+// ---- 歩ける床。まわりの地面から、越えられる段差（CLIMB）で上がって行ける所
+const HEAD = 2; // m。頭の上に要る空き
 const DECK_TOP = 9.6; // m。これより上は客席や屋根なので、入らない
-const floors = hits.map((list) => {
+const floors = hits.map((list, cell) => {
   const out = [];
   for (let k = 1; k < list.length; k += 2) {
     const room = (list[k + 1] ?? Infinity) - list[k];
     if (room >= HEAD && list[k] < DECK_TOP) out.push({ y: list[k], room, isReached: false });
   }
-  return out;
+  // 階段の上は、模型の段のかわりに、上がり口から上の端までまっすぐの坂として歩く
+  const x = left + cell % width + 0.5, z = top + Math.floor(cell / width) + 0.5, stair = stairs.find((one) => isInStair(one, x, z));
+  if (!stair) return out;
+  const y = stair.low + (stair.high - stair.low) * stair.locate(x, z)[0] / stair.length, above = list.find((v) => v > stair.high + 0.5);
+  return [{ y, room: (above ?? Infinity) - y, isReached: false, isStair: true }];
 });
 {
   const queue = [];
   const enter = (cell, floor) => { floor.isReached = true; queue.push([cell, floor]); };
   for (let i = 0; i < count; i++) if (hits[i].length && around(i).some((n) => !hits[n].length)) for (const floor of floors[i]) if (floor.y < BASE) enter(i, floor);
   for (let k = 0; k < queue.length; k++) {
-    const [cell, { y }] = queue[k];
-    for (const next of around(cell)) for (const floor of floors[next]) if (!floor.isReached && Math.abs(floor.y - y) <= STEP) enter(next, floor);
+    const [cell, { y, isStair }] = queue[k];
+    for (const next of around(cell)) for (const floor of floors[next]) if (!floor.isReached && Math.abs(floor.y - y) <= CLIMB[Number(!!isStair) + Number(!!floor.isStair)]) enter(next, floor);
   }
 }
 const cellKind = new Uint8Array(count), rise = new Float32Array(count), room = new Uint8Array(count).fill(255);
@@ -125,21 +152,29 @@ for (let i = 0; i < count; i++) {
   const deck = floors[i].findLast((floor) => floor.isReached);
   if (!deck) { cellKind[i] = CELL.blocked; continue; }
   // 地面の高さの床は、街の地面の高さに合わせる
-  rise[i] = deck.y > BASE ? Math.max(0, deck.y - ground[i]) : 0;
-  cellKind[i] = rise[i] ? CELL.deck : CELL.ground;
+  rise[i] = deck.y > BASE || deck.isStair ? Math.max(0, deck.y - ground[i]) : 0;
+  cellKind[i] = (rise[i] ? CELL.deck : CELL.ground) | (deck.isStair ? CELL.stair : 0);
   room[i] = Math.min(255, Math.round(deck.room * 10));
 }
 // 手すりなどで通れないマスは、となりの床の高さにそろえる（床の端で沈んで見えないように）
-for (let i = 0; i < count; i++) if (cellKind[i] === CELL.blocked) rise[i] = Math.max(0, ...around(i).filter((n) => cellKind[n] === CELL.deck).map((n) => ground[n] + rise[n] - ground[i]));
+for (let i = 0; i < count; i++) if ((cellKind[i] & 3) === CELL.blocked) rise[i] = Math.max(0, ...around(i).filter((n) => (cellKind[n] & 3) === CELL.deck).map((n) => ground[n] + rise[n] - ground[i]));
+const kindOf = (i) => cellKind[i] & 3;
+// PLATEAU の建物を抜くと何も残らない縁は、通れるようにする
+let opened = 0;
+for (let i = 0; i < count; i++) if (!body[i] && wasBlocked[i] && hits[i].length && [i, ...around(i)].some((n) => photo[n] > -Infinity)) { cellKind[i] = CELL.ground; opened++; }
 // 1 枚の表にしたあとも、床が地面からつながっているか
 {
-  const isFree = (i) => cellKind[i] === CELL.deck || cellKind[i] === CELL.ground || !body[i] && !wasBlocked[i];
+  const isFree = (i) => kindOf(i) === CELL.deck || kindOf(i) === CELL.ground || !body[i] && !wasBlocked[i];
   const seen = new Uint8Array(count), queue = [];
   for (let i = 0; i < count; i++) if ((i < width || i >= count - width || i % width === 0 || i % width === width - 1) && isFree(i)) { seen[i] = 1; queue.push(i); }
-  for (let k = 0; k < queue.length; k++) for (const next of around(queue[k])) if (!seen[next] && isFree(next) && Math.abs(ground[next] + rise[next] - ground[queue[k]] - rise[queue[k]]) <= STEP) { seen[next] = 1; queue.push(next); }
+  for (let k = 0; k < queue.length; k++) for (const next of around(queue[k])) if (!seen[next] && isFree(next) && Math.abs(ground[next] + rise[next] - ground[queue[k]] - rise[queue[k]]) <= CLIMB[[next, queue[k]].filter((i) => cellKind[i] & CELL.stair).length]) { seen[next] = 1; queue.push(next); }
   let lost = 0;
-  for (let i = 0; i < count; i++) if (body[i] && isFree(i) && !seen[i]) { cellKind[i] = CELL.blocked; lost++; }
-  console.log(`2 階の通路とスロープ ${cellKind.reduce((sum, k) => sum + (k === CELL.deck), 0)} m²、くぐれる地面 ${cellKind.reduce((sum, k, i) => sum + (k === CELL.ground && wasBlocked[i]), 0)} m²、つながらず入れない所 ${lost} m²`);
+  for (let i = 0; i < count; i++) if ((body[i] || cellKind[i]) && isFree(i) && !seen[i]) { cellKind[i] = CELL.blocked; lost++; }
+  stairs.forEach((stair) => {
+    const cells = [...cellKind.keys()].filter((i) => isInStair(stair, left + i % width + 0.5, top + Math.floor(i / width) + 0.5));
+    console.log(`階段 ${stair.from} → ${stair.to}：${Math.round((stair.high - stair.low) / RISER)} 段、${cells.length} m² のうち歩ける所 ${cells.filter((i) => cellKind[i] & CELL.stair && kindOf(i) !== CELL.blocked).length} m²`);
+  });
+  console.log(`2 階の通路とスロープ ${cellKind.reduce((sum, k) => sum + ((k & 3) === CELL.deck), 0)} m²、くぐれる地面 ${cellKind.reduce((sum, k, i) => sum + ((k & 3) === CELL.ground && wasBlocked[i]), 0)} m²、建物を抜いて空いた縁 ${opened} m²、つながらず入れない所 ${lost} m²`);
 }
 
 // ---- PLATEAU の写真を残す所：客席・屋根と、それに囲まれたグラウンド
@@ -149,7 +184,7 @@ for (let i = 0; i < count; i++) {
   if (crown[i] > 40) isTower[i] = 1; // m。照明塔（43 m）。スコアボードやウィング席は、これより低い
   if (photo[i] === -Infinity) continue;
   isBuilding[i] = 1;
-  const isOpenDeck = cellKind[i] === CELL.deck && Math.abs(ground[i] + rise[i] - crown[i]) < 0.3; // 空の見える通路
+  const isOpenDeck = kindOf(i) === CELL.deck && Math.abs(ground[i] + rise[i] - crown[i]) < 0.3; // 空の見える通路
   isPhoto[i] = !isOpenDeck && photo[i] > DECK_TOP ? 1 : 0;
 }
 const field = new Uint8Array(count);
@@ -174,7 +209,7 @@ const field = new Uint8Array(count);
 {
   const queue = [];
   for (let i = 0; i < count; i++) if (field[i]) queue.push(i);
-  for (let k = 0; k < queue.length; k++) for (const next of around(queue[k])) if (isBuilding[next] && !isPhoto[next] && !isTower[next] && cellKind[next] !== CELL.deck) { isPhoto[next] = 1; queue.push(next); }
+  for (let k = 0; k < queue.length; k++) for (const next of around(queue[k])) if (isBuilding[next] && !isPhoto[next] && !isTower[next] && kindOf(next) !== CELL.deck) { isPhoto[next] = 1; queue.push(next); }
 }
 // 縁の 2 m は模型にする（PLATEAU の外の壁は、縁の真上に立っている）。照明塔の根もとも模型のまま
 for (let i = 0; i < count; i++) if (isTower[i]) isPhoto[i] = 0;
@@ -217,7 +252,10 @@ const upOf = ([a, b, c]) => {
   const u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
   return n[1] / (Math.hypot(...n) || 1);
 };
-for (const t of triangles) if (!(upOf(t) > 0.99 && middleOf(t)[1] < BASE)) keep(t); // 模型の地面は使わない
+// 模型の粗い段は使わない
+const isOldStep = (t) => stairs.some((stair) => t.every(([x, y, z]) => isInStair(stair, x, z, 0.6) && y < stair.high - 0.2));
+for (const t of triangles) if (!isOldStep(t) && !(upOf(t) > 0.99 && middleOf(t)[1] < BASE)) keep(t); // 模型の地面は使わない
+for (const stair of stairs) kept.push(...buildStair(stair));
 const positions = [], looks = [], index = [], known = new Map();
 for (const t of kept) {
   const up = upOf(t), [x, y, z] = middleOf(t), cell = cellOf(x, z);
