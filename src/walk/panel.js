@@ -31,6 +31,8 @@ const ROUTES = {
 };
 const OSM = { text: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' }; // 模型の外形のもと
 const GOAL_NOTES = { shelter: 'あくまで参考。市の避難経路ではありません', open: 'あくまで参考。市が指定した避難場所の案内ではありません', hospital: 'あくまで参考。診療しているとは限りません' };
+// 0 が北、左回りが正のラジアンの向きを、8 方位の名前にする
+const compassOf = (way) => ['北', '北西', '西', '南西', '南', '南東', '東', '北東'][(Math.round(way / (Math.PI / 4)) + 8) % 8];
 const GOAL_NAMES = { stamp: 'スタンプ', shelter: '避難場所', supply: '給水所', toilet: 'トイレ', open: '広い所', hospital: '病院' };
 const DRINK = 3; // L。1 人が 1 日に要る飲み水の目安
 const SUPPLIES = {
@@ -360,7 +362,7 @@ export function createPanel(walk) {
         make('p', { className: 'small', textContent: '建物の形だけから選んだ場所で、市が指定した避難場所の案内ではありません。' }),
       );
     },
-    showHospital({ name, entrance }) {
+    showHospital({ name, entrance, others }) {
       open(
         make('div', { className: 'seal amber', textContent: '災害時救急病院' }),
         make('h2', { textContent: name }),
@@ -368,6 +370,7 @@ export function createPanel(walk) {
         text('旗が無ければ、診療していないかもしれません。', 'strong'),
         make('ul', { className: 'allowed' }, ...['軽いけが：「診療中」の旗がある近くの診療所', 'すり傷など：自分たちで手当て', '命にかかわるけが：災害拠点病院（この地図の中にはありません）'].map((line) => make('li', { className: 'no', textContent: line }))),
         ...(entrance ? [text(entrance)] : []),
+        ...(others.length ? [text(`ほかの災害時救急病院：${others.map((other) => `${other.name}（${compassOf(other.way)}へ、まっすぐ約 ${farOf(other.meters)}${other.isOutside ? '。地図の外' : ''}）`).join('、')}`)] : []),
         make('p', { className: 'small' }, `あくまで参考です。${walk.hospital.date}時点の`, link({ text: walk.hospital.name, url: walk.hospital.page }), 'から。いまの受け入れは、災害のときの市の案内で確かめてください。'),
       );
     },
@@ -383,11 +386,10 @@ export function createPanel(walk) {
     },
     // 範囲の外の避難先へ向かって、範囲の端まで来たとき。way は建物の方角（0 は北、左回りが正のラジアン）
     showOutside({ name, hours, meters, minutes, way }) {
-      const compass = ['北', '北西', '西', '南西', '南', '南東', '東', '北東'][(Math.round(way / (Math.PI / 4)) + 8) % 8];
       open(
         make('div', { className: 'seal green', textContent: '地図の端' }),
         make('h2', { textContent: `${name}は、この先です` }),
-        text(`ここから${compass}の方へ、道のりで約 ${farOf(meters)}。ゆっくり歩いて約 ${Math.max(1, Math.round(minutes))} 分です。`, 'strong'),
+        text(`ここから${compassOf(way)}の方へ、道のりで約 ${farOf(meters)}。ゆっくり歩いて約 ${Math.max(1, Math.round(minutes))} 分です。`, 'strong'),
         ...(hours ? [text(`受け入れの時間：${hours}`)] : []),
         text('この先は地図の外なので、歩けません。水の深さや、道の広さも分かりません。'),
         make('p', { className: 'small' }, '道のりは、道路の中心線で測った目安です。時間内でも開けない場合があります。', ...(hours ? [link({ text: '市の一覧', url: walk.tsunami_page }), 'で確かめてください。'] : [])),

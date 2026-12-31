@@ -12,7 +12,7 @@ import { createFrame } from '../src/frame.js';
 import { decodePng } from '../src/png.js';
 import { BLOCKED, KIND } from '../src/walk/kinds.js';
 import { CLIMB } from '../src/walk/field.js';
-import { CELL, LOOK } from '../src/walk/model.js';
+import { CELL, LOOK, RISER } from '../src/walk/model.js';
 import { createReader, DEG, get } from './readTiles.mjs';
 
 const id = process.argv[2];
@@ -58,7 +58,6 @@ function paint([a, b, c], set) {
 }
 
 // ---- 階段
-const RISER = 0.17; // m。1 段の高さの目安（本物の段数を数えたものではない）
 const stairs = (model.stairs ?? []).map((stair) => {
   const [x, z] = stair.from, length = Math.hypot(stair.to[0] - x, stair.to[1] - z), way = [(stair.to[0] - x) / length, (stair.to[1] - z) / length];
   // 上がり口からの長さと、真ん中の線からの横のずれ

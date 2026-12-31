@@ -496,6 +496,7 @@ try {
   await page.waitForSelector('#card[open]');
   const hospital = await page.locator('#card-body').innerText();
   check('病院の案内', ['診療中', '旗が無ければ', 'あくまで参考', '災害時救急病院一覧'].every((word) => hospital.includes(word)), await page.locator('#card-body h2').textContent());
+  check('ほかの災害時救急病院も、方角と距離で出る', /ほかの災害時救急病院：.+へ、まっすぐ約 .+地図の外/.test(hospital), hospital.split('\n').find((line) => line.startsWith('ほかの')));
   await shot('hospital');
   await page.click('#card-close');
   await tab('災害の想定');
