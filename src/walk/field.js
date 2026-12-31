@@ -8,12 +8,12 @@ export const UNREACHED = 255;
 export const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
 const BACK = [2, 3, 0, 1, 6, 7, 4, 5];
 // 1 m 進む重さ。歩道を通り、車道は短く横切り、建物のまわりの敷地や植え込みは避ける
-const WEIGHT = { [KIND.sidewalk]: 10, [KIND.street]: 12, [KIND.road]: 30, [KIND.land]: 26, [KIND.planting]: 34 };
+const WEIGHT = { [KIND.sidewalk]: 10, [KIND.street]: 12, [KIND.road]: 30, [KIND.land]: 26, [KIND.planting]: 34, [KIND.rail]: 60 };
 const BESIDE_WALL = 5;
 
 const OUTSIDE = WEIGHT[KIND.street]; // 範囲の外の道を 1 m 進む重さ。範囲の中の道すじは、平均で歩道の 1.22 倍だった
 const YARD = 60; // 建物に近い土地（建物の敷地）を 1 m 進む重さ。公園の中ほどなど、建物から離れた土地は WEIGHT のまま
-const LOTS = [KIND.land, KIND.planting];
+const LOTS = [KIND.land, KIND.planting, KIND.rail];
 // town のマスを 1 m 進む重さ。0 は通れない
 export const weightAt = ({ kinds, nearWall }, cell) => (nearWall[cell] && LOTS.includes(kinds[cell]) ? YARD : WEIGHT[kinds[cell]] ?? 0);
 export const DEEP = 0.5; // m。ひざの上。これより深い水を「深い水」とする

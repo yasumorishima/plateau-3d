@@ -72,7 +72,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map }) {
     // いる道の幅の区分。道の上でなければ 0
     widthAt(x, z) {
       const cell = cellAt(x, z);
-      return cell < 0 || [KIND.land, KIND.water, KIND.motorway].includes(kinds[cell] & ~BLOCKED) ? 0 : widths[cell];
+      return cell < 0 || [KIND.land, KIND.water, KIND.motorway, KIND.rail].includes(kinds[cell] & ~BLOCKED) ? 0 : widths[cell];
     },
     // 想定される水の深さ m。index は水の種類の番号
     depthAt(x, z, index) {
