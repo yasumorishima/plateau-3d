@@ -120,8 +120,16 @@ try {
   await press(facts[0][2]);
   await page.waitForTimeout(3000);
   const ahead = await page.evaluate(() => {
-    const [[x, z], [nx, nz]] = globalThis.capture.route().points, length = Math.hypot(nx - x, nz - z), far = Math.min(8, length);
-    return globalThis.capture.onScreen(x + (nx - x) * far / length, z + (nz - z) * far / length);
+    // 道なりに 8 m 先。角がすぐ先にあると、最初の区切りの端では横にずれる
+    const { points } = globalThis.capture.route();
+    let rest = 8, [x, z] = points[0];
+    for (const [nx, nz] of points.slice(1)) {
+      const length = Math.hypot(nx - x, nz - z), far = Math.min(rest, length);
+      if (length) [x, z] = [x + (nx - x) * far / length, z + (nz - z) * far / length];
+      rest -= far;
+      if (rest <= 0) break;
+    }
+    return globalThis.capture.onScreen(x, z);
   });
   const free = [await page.locator('#goal').evaluate((element) => element.getBoundingClientRect().bottom), await topOf('#dock')];
   check('行き先を選ぶと、道すじが前に見える', ahead && ahead.x > 0 && ahead.x < page.viewportSize().width && ahead.y > free[0] && ahead.y < (await heroAt()).y, ahead && `8 m 先の矢印 ${ahead.x.toFixed(0)}, ${ahead.y.toFixed(0)} px（枠の間 ${free.map((value) => value.toFixed(0)).join('～')}）`);
