@@ -9,6 +9,7 @@ import { FetchTilePlugin } from '../receiveTile.js';
 import { ShrinkTexturesPlugin } from '../ShrinkTexturesPlugin.js';
 import { addWindows } from '../windows.js';
 import { cutBuilding } from './model.js';
+import { castShadow } from './shadows.js';
 import { passPlace, SURFACE_GLSL } from './surface.js';
 
 // 縮めてまとめたタイルの一覧（scripts/bake-tilesets.mjs）。{ 配信 URL: 中身 } を返す
@@ -187,7 +188,7 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
           mesh.material.dispose();
           mesh.material = roadMaterial;
         }
-        mesh.castShadow = kind !== 'road';
+        if (kind !== 'road') castShadow(mesh);
         mesh.receiveShadow = true;
       });
     } });

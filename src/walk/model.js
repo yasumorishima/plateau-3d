@@ -4,6 +4,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createBowl, TURNS } from './bowl.js';
 import { INSIDE, STAIR } from './field.js';
 import { BLOCKED, KIND } from './kinds.js';
+import { castShadow } from './shadows.js';
 import { passPlace, SURFACE_GLSL } from './surface.js';
 
 // マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）。stair は階段の上、inside は球場の中（客席・グラウンド・そこへ抜ける口）
@@ -80,7 +81,7 @@ export function createModelMesh({ left, top, position, index, look }, uniforms) 
       .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\noutgoingLight = withReach(outgoingLight, vPlace.xz);\n#include <opaque_fragment>');
   };
   const mesh = new Mesh(shared, material);
-  mesh.castShadow = true;
+  castShadow(mesh);
   mesh.receiveShadow = true;
   return mesh;
 }
