@@ -3,7 +3,7 @@ import { BLOCKED, KIND } from './kinds.js';
 import { isNarrow, WIDTHS } from './width.js';
 
 // 1 マスで上り下りできる段差 m。どちらも階段の外・片方が階段・両方が階段のとき（bake-walk.mjs の STEP は、はじめの値と合わせる）
-export const CLIMB = [0.6, 0.8, 1.1];
+export const CLIMB = [0.6, 0.95, 1.15];
 export const STAIR = 2; // onDeck の値。階段の上
 export const INSIDE = 3; // 球場の中。客席の段は階段と同じように上り下りできる
 export const climbOf = ({ onDeck }, from, to) => CLIMB[(onDeck[from] >= STAIR) + (onDeck[to] >= STAIR)];

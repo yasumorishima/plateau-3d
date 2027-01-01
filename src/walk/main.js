@@ -23,7 +23,8 @@ import '../furigana.css';
 import { createCars, createFlag, createLamps } from './things.js';
 import { createBowlMesh, SEAT_PARTS, PITCH } from './bowl.js';
 import { createSight } from './sight.js';
-import { createModelMesh, layFloors, loadModel, paveUnder, RISER } from './model.js';
+import { createRails, createStair, createWalkers } from './stairs.js';
+import { createModelMesh, layFloors, loadModel, paveUnder } from './model.js';
 import { createTiles, loadTilesets } from './tiles.js';
 import { createTrees } from './trees.js';
 import { loadTown } from './town.js';
@@ -167,6 +168,8 @@ const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
 floods.forEach(({ mesh }) => scene.add(mesh));
 const bowlMesh = model?.bowl ? createBowlMesh(model.bowl, walk.model.bowl, surfaceUniforms) : null; // 球場の客席とグラウンド
 const LAND_OPACITY = { walk: 0.2, bird: 0.45 }; // 歩く高さでは、街が実物らしく見えるように薄くする
+const modelStairs = model ? (walk.model.stairs ?? []).map(createStair) : [], onStairs = createWalkers(modelStairs);
+let footRise = 0; // m。階段の上で、足もとを床の表からずらす高さ
 let sightOf = null, clear = 1; // 模型の壁にさえぎられずに見える割合
 const tint = createTint(town, LAND_OPACITY.walk);
 scene.add(tint.group);
@@ -179,6 +182,7 @@ if (model) {
   }
   sightOf = createSight(walls, (mesh, point) => !SEAT_PARTS.includes(mesh.geometry.attributes.part?.getX(point)));
   layFloors(model, town);
+  if (modelStairs.length) scene.add(createRails(modelStairs, surfaceUniforms)); // 細いので、視線の壁には入れない
 }
 
 // ---- 主人公
@@ -738,6 +742,7 @@ const SEAT_PITCH = 1.4; // ラジアン。客席でいちばん上から見下�
 const SEAT_BACKS = [1, 0.7, 0.45]; // 見えないときに試す、主人公までの距離の割合
 const TIGHT = 3; // m。球場の中や屋根の下で、後ろにこれより下がれないときは、天井と手前の壁を切り取って上から見る
 const CUT = { pitch: 1.25, back: 6, above: 0.1, size: 0.65 }; // above は頭のどれだけ上から見せるか（m）、size は主人公の大きさ
+let overStairs = 0; // m。階段で、カメラを上げる高さ
 const sightEnd = new Vector3(), feet = new Vector3();
 // 客席では、後ろの段や壁にぶつかって寄る代わりに、頭も足もともさえぎられなくなるまで上から見る。どの角度でも見えないときは null
 function freeSeat() {
@@ -814,6 +819,11 @@ function placeCamera(seconds, now) {
   const ceiling = town.roomAt(wanted.x, wanted.z);
   if (isFlying && town.isBuilding(wanted.x, wanted.z)) wanted.y = Math.max(wanted.y, flight.roofAt(wanted.x, wanted.z) + 1.5);
   if (ceiling && !view.bird && !isFlying && !target) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
+  // 階段を下りるときは、後ろの段や床に足もとが隠れない高さまで上がる
+  let least = 0;
+  if (!view.bird && !isFlying && !ceiling && town.isStair(at.x, at.z)) for (let t = 0.2; t <= 1; t += 0.1) least = Math.max(least, at.y + (town.heightAt(at.x + (wanted.x - at.x) * t, at.z + (wanted.z - at.z) * t) + 0.3 - at.y) / t - wanted.y);
+  overStairs += (Math.min(least, reach) - overStairs) * Math.min(1, seconds * 4);
+  wanted.y += overStairs;
   // 主人公との間に模型の壁があるときは、その手前まで寄る
   if (sightOf && !view.bird && !isFlying && !isCut) {
     const long = focus.distanceTo(wanted), seen = sightOf(focus, wanted), open = seen < 1 ? Math.max(seen - 0.4 / long, Math.min(seen * 0.8, 1 / long)) : 1;
@@ -925,6 +935,11 @@ renderer.setAnimationLoop((now) => {
   surfaceUniforms.time.value = clouds.uniforms.time.value = now / 1000;
   clouds.mesh.position.set(at.x, 0, at.z);
   const speed = move(seconds);
+  const beside = flight?.isFlying ? null : onStairs.besideRail(at.x, at.z);
+  if (beside) { // 真ん中の手すりは通り抜けない
+    at.x += (beside[0] - at.x) * Math.min(1, seconds * 12);
+    at.z += (beside[1] - at.z) * Math.min(1, seconds * 12);
+  }
   town.settle(at.x, at.z, flight?.isFlying || undefined); // 飛んでいる間は、上の床を地面とみる
   at.y = town.heightAt(at.x, at.z);
   const isArena = town.isArena(at.x, at.z) && !flight?.isFlying;
@@ -936,7 +951,10 @@ renderer.setAnimationLoop((now) => {
   }
   const size = view.range ? 30 : view.bird ? 9 : heroSize;
   hero.group.position.copy(at);
-  if (!view.bird && town.isStair(at.x, at.z)) hero.group.position.y += RISER; // 階段は坂として歩くので、足先が段に埋まらないように上げる
+  // 床の表は 1 m ごとなので、階段では足もとを段の角の線に合わせる
+  const foot = view.bird || flight?.isFlying ? null : onStairs.footAt(at.x, at.z);
+  footRise += ((foot ?? at.y) - at.y - footRise) * Math.min(1, seconds * 12);
+  hero.group.position.y += footRise;
   const isFlying = Boolean(flight?.isFlying);
   if (isFlying) hero.group.position.y = flight.at.y;
   hero.glow.lerp(nightGlow(hero.group.position), Math.min(1, seconds * 5));
@@ -1042,6 +1060,8 @@ if (params.has('capture')) {
     isNearWall: town.isNearWall,
     kindAt: (x, z) => town.kinds[town.cellAt(x, z)],
     stairs: walk.model?.stairs,
+    stairShapes: modelStairs,
+    footAt: () => ({ x: at.x, z: at.z, y: hero.group.position.y }), // 主人公の足もと
     canStep: town.canStep,
     heightAt: town.heightAt,
     isOnSteps: town.isOnSteps,
