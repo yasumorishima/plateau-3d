@@ -222,9 +222,37 @@ try {
       if (capture.route()?.points.slice(1).some(([px, pz]) => capture.isArena(px, pz))) through.push(turn);
     }
     capture.place(before.x, before.z, 0);
-    return { gates: gates.length, shut, steep, beside, through, tried };
+    return { gates: gates.length, shut, steep, beside, through, tried, before };
   });
   check('球場の口を通って客席に出て、グラウンドへ降りられる', arena.gates === 10 && !arena.shut.length && !arena.steep.length && arena.beside.every(Boolean), `口 ${arena.gates} か所（通れない口 ${arena.shut.length}、降りられない階段 ${arena.steep.length}）`);
+  // ウィング席など、2 階の通路の上にある客席：上まで登れて、道すじどおりに外まで下りられる。真下の通路は、いままでどおり
+  const wings = [];
+  for (const turn of [50, 75, 250, 270]) {
+    const climbed = await page.evaluate((turn) => {
+      const { capture } = globalThis, { bowl } = capture, way = turn * Math.PI / 180, at = (far) => [bowl.center[0] + Math.sin(way) * far, bowl.center[1] - Math.cos(way) * far];
+      let far = (bowl.ring[0] + bowl.ring[1]) / 2, [x, z] = at(far);
+      capture.place(x, z, 0);
+      for (; far < 120; far += 0.5) {
+        const [nx, nz] = at(far + 0.5);
+        if (!capture.canStep({ x, z }, nx, nz)) break;
+        [x, z] = [nx, nz];
+        capture.settle(x, z);
+      }
+      capture.place(x, z, Math.PI - way, 0.25, 7, true);
+      return { top: capture.state().y, under: capture.heightAt(x, z, false), isTwo: capture.hasUpper(x, z) };
+    }, turn);
+    await page.waitForFunction(() => globalThis.capture.route()?.lead > 0, null, { timeout: 15000 }).catch(() => {});
+    wings.push({ turn, ...climbed, ...await page.evaluate(() => ({ lead: globalThis.capture.route()?.lead, rise: globalThis.capture.cameraRise() })) });
+    if (turn === 75) await shot('wing');
+  }
+  check('球場の上の方の客席まで登れて、真下の通路もそのまま残る', wings.every(({ top, under, isTwo, lead }) => top > 28 && isTwo && under < 10 && lead > 0), wings.map(({ turn, top, under }) => `${turn} 度 ${top.toFixed(0)} m（真下の床 ${under.toFixed(1)} m）`).join('、'));
+  await page.click('#auto');
+  const isOut = await page.waitForFunction(() => { const { x, z } = globalThis.capture.state(); return !globalThis.capture.isArena(x, z); }, null, { timeout: 90000 }).then(() => true, () => false);
+  check('いちばん上の席でも、カメラが壁の外や下の通路へ落ちない', wings.every(({ rise }) => rise > 1.5 && rise < 9), wings.map(({ turn, rise }) => `${turn} 度 足もとの ${rise.toFixed(1)} m 上`).join('、'));
+  check('上の方の客席から、自動で歩いて球場の外の通路まで出られる', isOut, `高さ ${(await state()).y.toFixed(1)} m`);
+  if (await page.locator('#auto').getAttribute('aria-pressed') === 'true') await page.click('#auto');
+  if (device === 'phone' && !await page.locator('#tab-goal').isVisible()) await page.click('#menu'); // 歩き出すと、下の枠が閉じる
+  await page.evaluate(({ x, z }) => globalThis.capture.place(x, z, 0), arena.before);
   check('外の道すじは、球場の中を通り抜けない', !arena.through.length && arena.tried >= 8, arena.through.length ? `通り抜けた向き ${arena.through.join('・')} 度` : `${arena.tried} の向きから確かめた`);
 
   // 川の橋：歩いて渡れる。津波のときは、無理なく避けられるなら渡らない（橋を避けないと、ここからは大岡川を渡る）

@@ -7,7 +7,7 @@ import { BLOCKED, KIND } from './kinds.js';
 import { passPlace, SURFACE_GLSL } from './surface.js';
 
 // マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）。stair は階段の上、inside は球場の中（客席・グラウンド・そこへ抜ける口）
-export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8, stair: 16, inside: 32 };
+export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8, stair: 16, inside: 32, upper: 64, rim: 128 }; // upper は、2 階の通路の上にも客席の床がある所。rim は、そのうち歩けない外側の縁
 export const RISER = 0.17; // m。作り直す階段の 1 段の高さの目安（本物の段数を数えたものではない）
 export const LOOK = { wall: 0, floor: 1, ceiling: 2, tower: 3, base: 4, brick: 5, brickFloor: 6, band: 7 }; // base は低い壁、brick はれんが色の低い壁、band は上の縁の紺色の帯
 
@@ -130,6 +130,11 @@ export function layFloors(model, town) {
     town.kinds[at] = kind === CELL.blocked ? town.kinds[at] | BLOCKED : town.kinds[at] & ~BLOCKED;
     town.ceilings[at] = kind === CELL.blocked || model.room[cell] === 255 ? 0 : model.room[cell] / 10;
     if (model.kinds[cell] & CELL.stair) town.onDeck[at] = STAIR;
+    if (model.kinds[cell] & CELL.upper) {
+      town.rims[at] = model.kinds[cell] & CELL.rim;
+      const x = model.left + cell % model.width + 0.5, z = model.top + Math.floor(cell / model.width) + 0.5;
+      town.upper[at] = model.bowl.heightAt(model.bowl.turnOf(x, z), model.bowl.farOf(x, z));
+    }
     if (kind !== CELL.deck) return;
     town.onDeck[at] ||= 1;
     if (model.kinds[cell] & CELL.inside) {
