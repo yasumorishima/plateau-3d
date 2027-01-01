@@ -102,7 +102,8 @@ const fill = new DirectionalLight(); // 太陽の反対側から、影の面を�
 const sky = createSky(skyUniforms, 3000);
 scene.add(ambient, sun, sun.target, fill, sky, clouds.mesh);
 
-const camera = new PerspectiveCamera(55, stage.clientWidth / stage.clientHeight, 0.3, 4000);
+const NEAR = 0.3; // m
+const camera = new PerspectiveCamera(55, stage.clientWidth / stage.clientHeight, NEAR, 4000);
 // 振り向いたときに建物が欠けないよう、タイルは画面より広い範囲で読む
 const loadCamera = new PerspectiveCamera();
 function followCamera() {
@@ -306,9 +307,12 @@ function standOn(px, py) {
 // ---- 空を飛ぶ
 const LANDING = [120, 420]; // m。降りる道を探す広さ。近くに無ければ（海の上など）、広げて探す
 const HINT_TIME = 6000; // ms
+const TELL_TIME = 3500, WARN_TIME = 9000; // ms
 let around = null; // 範囲の外の地面。初めて飛び立つときに読む
-let flySince = -Infinity, noticeAt = { text: '', time: -Infinity };
-const tell = (text) => { noticeAt = { text, time: performance.now() }; };
+let flySince = -Infinity, noticeAt = { text: '', until: -Infinity };
+const tell = (text, isStrong = false) => { noticeAt = { text, isStrong, until: performance.now() + (isStrong ? WARN_TIME : TELL_TIME) }; };
+// 災害を選ぶと枠をしまうので、枠の中にあった大事な一言を、しばらく上に出す
+const warn = (text) => { if (text && panel.isClosed()) tell(text, true); else noticeAt.until = -Infinity; };
 function setFly(on) {
   if (!ready || on === flight.isFlying) return;
   if (!on) { land(); return; }
@@ -388,7 +392,7 @@ function setBird(bird, range = null) {
   tilesets.forEach(({ group }) => { group.visible = !range; }); // 範囲は、建物に隠れないように地図のように見せる
   spots.forEach(({ flag }) => flag.setMapLook(range ? RANGE_SCALE : 1));
   clouds.mesh.visible = sky.visible = !range; // 雲や空の丸い天井より上から見る。空の代わりに、地平線の色で塗る
-  camera.near = range ? 40 : 0.3; // 高い所からでも、水と地面の前後がちらつかないように
+  camera.near = range ? 40 : NEAR; // 高い所からでも、水と地面の前後がちらつかないように
   applyLight();
   panel.markBird(bird, range);
   refreshFlags();
@@ -588,8 +592,8 @@ function applyLight() {
 
 panel.connect({
   setHour, setAuto,
-  setWater(index) { setAuto(false); setWater(index); faceRoute(); },
-  setQuake(scene) { setAuto(false); setWater(-1, scene); faceRoute(); },
+  setWater(index) { setAuto(false); setWater(index); faceRoute(); warn(walk.water[index]?.warning); },
+  setQuake(scene) { setAuto(false); setWater(-1, scene); faceRoute(); warn(scene === 'shake' && '揺れている間は歩かず、頭を守ります。'); },
   setGoal(kind) { setAuto(false); setGoal(kind); faceRoute(); },
   setRouteMode(mode) { routeMode = mode; faceRoute(); },
   setBird(bird) { setBird(bird); faceRoute(); },
@@ -603,6 +607,7 @@ panel.markBird(false, null);
 panel.setFly(flight ? false : null);
 setWater(-1);
 setHour(hour, dayKind);
+faceRoute(); // 始めから、道すじの方を向く
 
 // ---- 毎コマ
 // 矢印の道を自動で歩く。指を離したまま、街を見て回れる
@@ -715,6 +720,41 @@ let lookTime = -Infinity;
 const focus = new Vector3(), wanted = new Vector3();
 let reach = view.distance;
 let height = at.y;
+let heroSize = 1, seat = null, cut = 0; // 街の中での主人公の大きさと、客席で見下ろす角度・距離、切り取って見る度合い（0〜1）
+const ROOMY = 5.5, HERO_LEAST = 0.3; // m。カメラがこれより近いと主人公を小さくする／いちばん小さくしたときの割合
+const SEAT_PITCH = 1.4; // ラジアン。客席でいちばん上から見下ろす角度
+const SEAT_BACKS = [1, 0.7, 0.45]; // 見えないときに試す、主人公までの距離の割合
+const TIGHT = 3; // m。球場の中や屋根の下で、後ろにこれより下がれないときは、天井と手前の壁を切り取って上から見る
+const CUT = { pitch: 1.25, back: 6, above: 0.1, size: 0.65 }; // above は頭のどれだけ上から見せるか（m）、size は主人公の大きさ
+const sightEnd = new Vector3(), feet = new Vector3();
+// 客席では、後ろの段や壁にぶつかって寄る代わりに、頭も足もともさえぎられなくなるまで上から見る。どの角度でも見えないときは null
+function freeSeat() {
+  const dx = Math.sin(view.yaw), dz = Math.cos(view.yaw);
+  // 手前の足もと（尾の下）。後ろの段の上に出す
+  const step = town.heightAt(at.x + dx * 0.6, at.z + dz * 0.6);
+  feet.set(at.x + dx * 0.6, Math.max(at.y, Math.min(step, at.y + 1)) + 0.35, at.z + dz * 0.6);
+  for (const share of SEAT_BACKS) {
+    const back = view.distance * share;
+    for (let pitch = Math.max(view.pitch, 0.1); ; pitch = Math.min(pitch + 0.1, SEAT_PITCH)) {
+      const flat = Math.cos(pitch) * back, rise = Math.sin(pitch) * back;
+      sightEnd.set(focus.x + dx * flat, focus.y + rise, focus.z + dz * flat);
+      let isFree = true;
+      for (let t = 0.2; t <= 1.01 && isFree; t += 0.1) {
+        const x = focus.x + dx * flat * t, z = focus.z + dz * flat * t, y = focus.y + rise * t, room = town.roomAt(x, z);
+        isFree = town.heightAt(x, z) + 0.6 < y && !(room && y > town.heightAt(x, z) + room - 0.3);
+      }
+      if (isFree && (!sightOf || sightOf(focus, sightEnd) === 1 && sightOf(feet, sightEnd) === 1)) return { pitch, back };
+      if (pitch >= SEAT_PITCH) break;
+    }
+  }
+  return null;
+}
+// いまの向きのまま、さえぎられずに後ろへ下がれる長さ（m）
+function roomBehind() {
+  const flat = Math.cos(view.pitch) * view.distance;
+  sightEnd.set(focus.x + Math.sin(view.yaw) * flat, focus.y + Math.sin(view.pitch) * view.distance, focus.z + Math.cos(view.yaw) * flat);
+  return sightOf ? sightOf(focus, sightEnd) * view.distance : view.distance;
+}
 function placeCamera(seconds, now) {
   const { x, y, zoom } = input.takeLook();
   if (x || y) { lookTime = now; turnTo = null; }
@@ -729,16 +769,26 @@ function placeCamera(seconds, now) {
   view.distance = MathUtils.clamp(view.distance * Math.exp(zoom * 0.001), 4, 26);
   height += (at.y + (depthNow(at.x, at.z) > 1 ? depthNow(at.x, at.z) - 0.75 : 0) - height) * Math.min(1, seconds * 8);
   if (view.range === 'town') focus.set(town.left + town.width / 2, height, town.top + town.height / 2);
-  else focus.set(at.x, height + HERO_HEIGHT * (view.bird ? 1 : 1.15), at.z);
+  else focus.set(at.x, height + HERO_HEIGHT * (view.bird ? 1 : 1.15 * heroSize), at.z);
   const isFlying = Boolean(flight?.isFlying);
   if (isFlying) { height = flight.at.y; focus.y = height + 1.3; }
-  const pitch = view.range ? 1.45 : view.bird ? 1.1 : view.pitch;
-  const back = view.range ? rangeBack : view.bird ? 260 : view.distance;
+  const isSeated = !view.bird && !isFlying && town.isArena(at.x, at.z) && !town.roomAt(at.x, at.z);
+  const lifted = isSeated ? freeSeat() : null, ease = Math.min(1, seconds * 5);
+  const isCut = !lifted && !view.bird && !isFlying && (isSeated || Boolean(town.roomAt(at.x, at.z))) && (isSeated || roomBehind() < TIGHT);
+  const target = lifted ?? (isCut ? CUT : null);
+  cut = isCut ? cut + (1 - cut) * ease : 0;
+  if (!target) seat = null;
+  else {
+    seat ??= { pitch: view.pitch, back: view.distance };
+    seat.pitch += (target.pitch - seat.pitch) * ease;
+    seat.back += (target.back - seat.back) * ease;
+  }
+  const pitch = view.range ? 1.45 : view.bird ? 1.1 : seat?.pitch ?? view.pitch;
+  const back = view.range ? rangeBack : view.bird ? 260 : seat?.back ?? view.distance;
   const dx = Math.sin(view.yaw) * Math.cos(pitch), dz = Math.cos(view.yaw) * Math.cos(pitch);
   // 後ろに建物があるときは、その手前まで寄る
   let free = back;
-  const isSeated = !view.bird && !isFlying && town.isArena(at.x, at.z) && !town.roomAt(at.x, at.z);
-  if (!view.bird && !isFlying) {
+  if (!view.bird && !isFlying && !target) {
     for (let d = 0.8; d <= back; d += 0.4) {
       // 客席へ抜ける口の壁も、建物と同じに見る
       const cx = focus.x + dx * d, cz = focus.z + dz * d;
@@ -751,16 +801,20 @@ function placeCamera(seconds, now) {
   wanted.y = Math.max(wanted.y, town.heightAt(wanted.x, wanted.z) + (town.isArena(wanted.x, wanted.z) && !town.roomAt(wanted.x, wanted.z) ? 1.5 : 0.6), town.heightAt(wanted.x, wanted.z) + depthNow(wanted.x, wanted.z) + 0.4);
   const ceiling = town.roomAt(wanted.x, wanted.z);
   if (isFlying && town.isBuilding(wanted.x, wanted.z)) wanted.y = Math.max(wanted.y, flight.roofAt(wanted.x, wanted.z) + 1.5);
-  if (ceiling && !view.bird && !isFlying) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
+  if (ceiling && !view.bird && !isFlying && !target) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
   // 主人公との間に模型の壁があるときは、その手前まで寄る
-  if (sightOf && !view.bird && !isFlying) {
+  if (sightOf && !view.bird && !isFlying && !isCut) {
     const long = focus.distanceTo(wanted), seen = sightOf(focus, wanted), open = seen < 1 ? Math.max(seen - 0.4 / long, Math.min(seen * 0.8, 1 / long)) : 1;
     clear = open < clear ? open : clear + (open - clear) * Math.min(1, seconds * 3);
     wanted.lerpVectors(focus, wanted, clear);
   } else clear = 1;
   camera.position.copy(wanted);
-  // 客席の段に沿って上がった分は、視線も上げて、グラウンドが見えるようにする
-  camera.lookAt(focus.x, focus.y + (isSeated ? Math.max(0, wanted.y - focus.y - Math.sin(pitch) * reach) * 0.75 : 0), focus.z);
+  // 後ろに下がれない所では、主人公を小さくして、画面をふさがないようにする
+  const near = view.bird || isFlying ? 1 : isCut ? CUT.size : MathUtils.clamp(wanted.distanceTo(focus) / Math.min(view.distance, ROOMY), HERO_LEAST, 1);
+  heroSize += (near - heroSize) * Math.min(1, seconds * 6);
+  camera.lookAt(focus);
+  const nearCut = isCut && cut > 0.5 ? Math.max(NEAR, wanted.distanceTo(focus) - CUT.above) : NEAR;
+  if (!view.range && Math.abs(camera.near - nearCut) > 0.01) { camera.near = nearCut; camera.updateProjectionMatrix(); }
   camera.updateMatrixWorld();
   // 読む範囲の端が、霧に溶けるようにする
   scene.fog.near = view.range ? camera.far : quality.wallRange * (view.bird ? 0.75 : isFlying ? 0.6 : 0.35);
@@ -829,7 +883,7 @@ function updateHud(now) {
     isWaterCut: isFlying && waterIndex >= 0,
     angle: wrap(view.yaw - yawTo(ax, az)),
   }, goalKind);
-  panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now - noticeAt.time < 3500 ? noticeAt.text : isFlying && flight.isTurning ? 'ここが端です。内側へ曲がります' : isFlying && now - flySince < HINT_TIME ? '左右で曲がる、上下で高さを変える' : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : view.range !== 'town' ? '' : now - tapMissAt < 2500 ? '近くに、歩ける道がありません' : now - townSince < 5000 ? '道をさわると、そこに立ちます' : '');
+  panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now < noticeAt.until ? noticeAt.text : isFlying && flight.isTurning ? 'ここが端です。内側へ曲がります' : isFlying && now - flySince < HINT_TIME ? '左右で曲がる、上下で高さを変える' : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : view.range !== 'town' ? '' : now - tapMissAt < 2500 ? '近くに、歩ける道がありません' : now - townSince < 5000 ? '道をさわると、そこに立ちます' : '', !failed && now < noticeAt.until && noticeAt.isStrong);
 }
 
 // 上から見ているあいだ、行き先の名前と道のりを、旗の所か、旗のある側の画面の端に出す
@@ -862,13 +916,13 @@ renderer.setAnimationLoop((now) => {
   town.settle(at.x, at.z, flight?.isFlying || undefined); // 飛んでいる間は、上の床を地面とみる
   at.y = town.heightAt(at.x, at.z);
   const isArena = town.isArena(at.x, at.z) && !flight?.isFlying;
-  if (isArena && !wasArena) tell('球場の中です。ふだんは自由に入れません。段や階段は、計算で作った目安です');
+  if (isArena && !wasArena) tell('球場の中。ふだんは自由に入れません');
   wasArena = isArena;
   if (waterIndex >= 0) {
     rise = Math.min(1, rise + seconds / RISE_SECONDS);
     floods[waterIndex].rise.value = MathUtils.smoothstep(rise, 0, 1);
   }
-  const size = view.range ? 30 : view.bird ? 9 : 1;
+  const size = view.range ? 30 : view.bird ? 9 : heroSize;
   hero.group.position.copy(at);
   if (!view.bird && town.isStair(at.x, at.z)) hero.group.position.y += RISER; // 階段は坂として歩くので、足先が段に埋まらないように上げる
   const isFlying = Boolean(flight?.isFlying);
@@ -919,7 +973,10 @@ function centerView() {
   camera.setViewOffset(width, tall, width / 2 - x, tall / 2 - y, width, tall);
 }
 centerView();
-new ResizeObserver(centerView).observe($('dock'));
+{
+  const watcher = new ResizeObserver(centerView);
+  for (const id of ['dock', 'goal']) watcher.observe($(id));
+}
 new ResizeObserver(() => {
   const width = Math.max(1, stage.clientWidth), tall = Math.max(1, stage.clientHeight);
   centerView();
@@ -964,7 +1021,12 @@ if (params.has('capture')) {
     isOnCurb: town.isOnCurb,
     isArena: town.isArena,
     hasUpper: town.hasUpper,
-    isSeen: () => !sightOf || sightOf(focus, camera.position) === 1, // カメラと主人公の間に、模型の壁が無いか
+    isSeen: () => cut > 0.5 || !sightOf || sightOf(focus, camera.position) === 1, // カメラと主人公の間に、模型の壁が無いか
+    // 主人公が画面のどこに、どれだけの高さで映っているか。足もとまで見えているか
+    heroBox: () => {
+      const head = onScreen(at.x, hero.group.position.y + HERO_HEIGHT * heroSize, at.z), foot = onScreen(at.x, hero.group.position.y, at.z);
+      return { top: head?.y, bottom: foot?.y, size: heroSize, pitch: seat?.pitch, back: seat?.back, isSeated: Boolean(seat), isCut: cut > 0.5, isSeen: cut > 0.5 || !sightOf || sightOf(feet.set(at.x, at.y + 0.35, at.z), camera.position) === 1 };
+    },
     cameraRise: () => camera.position.y - at.y, // カメラが足もとより何 m 上か
     settle: town.settle,
     heightAt: town.heightAt,

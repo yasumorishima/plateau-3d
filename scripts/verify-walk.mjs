@@ -42,8 +42,11 @@ try {
     await page.waitForFunction(() => !globalThis.capture.isLoading(), null, { timeout: 30_000 }).catch(() => console.log('（まだ読み込み中のまま進む）'));
     await page.waitForTimeout(500);
   };
-  const press = (name) => page.getByRole('button', { name, exact: true }).click();
-  const tab = (name) => page.getByRole('tab', { name }).click();
+  // スマホでは、選ぶたびに枠が閉じる。枠の中を使う前に開く
+  const reveal = async () => { if (device === 'phone' && !await page.locator('#bottom').isVisible()) await page.click('#menu'); };
+  const press = async (name) => { await reveal(); await page.getByRole('button', { name, exact: true }).click(); };
+  const tab = async (name) => { await reveal(); await page.getByRole('tab', { name }).click(); };
+  const sheet = async () => { await reveal(); return page.locator('#bottom').boundingBox(); };
 
   // 1. 歩き出せるまで
   const opened = Date.now();
@@ -71,8 +74,30 @@ try {
   check('ふりがなが始めから付いていて、消したり付けたりできる', shownFirst && hidden && await readingSeen());
   const plainWords = await bare();
   check('始める前の画面の漢字に、ふりがながある', !plainWords.length, plainWords.slice(0, 3).join('、'));
+  if (device === 'phone') {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 640 });
+    const button = await page.locator('#start').boundingBox(), words = await page.locator('#intro-reference').boundingBox();
+    check('小さいスマホでも、始めるボタンと注意書きがそのまま見える', button.y + button.height <= 640 && words.y >= 0 && words.y + words.height <= button.y, `ボタンの下端 ${Math.round(button.y + button.height)} px（画面 640 px）`);
+    await page.setViewportSize(size);
+  }
   await page.click('#start');
   await settle();
+  await page.waitForFunction(() => globalThis.capture.route()?.arrows > 0, null, { timeout: 15000 });
+  await page.waitForTimeout(1500);
+  const firstArrow = await page.evaluate(() => {
+    const { points } = globalThis.capture.route();
+    let rest = 8, [x, z] = points[0];
+    for (const [nx, nz] of points.slice(1)) {
+      const length = Math.hypot(nx - x, nz - z), far = Math.min(rest, length);
+      if (length) [x, z] = [x + (nx - x) * far / length, z + (nz - z) * far / length];
+      rest -= far;
+      if (rest <= 0) break;
+    }
+    return globalThis.capture.onScreen(x, z);
+  });
+  const middle = page.viewportSize().width / 2;
+  check('歩きはじめから、道すじの方を向いている', firstArrow && Math.abs(firstArrow.x - middle) < middle * 0.6, firstArrow && `8 m 先 ${firstArrow.x.toFixed(0)}, ${firstArrow.y.toFixed(0)} px`);
   await shot('start');
 
   // 2. 歩く（スマホは、いちばん下の帯に親指を置く）
@@ -121,6 +146,17 @@ try {
   await press(facts[0][2]);
   check('水を出すと、行き先が避難場所になる', await page.locator('#goal-shelter').getAttribute('aria-pressed') === 'true', await page.locator('#goal-name').textContent());
 
+  if (device === 'phone') {
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.waitForTimeout(1500);
+    const open = await topOf('#dock') - await page.locator('#goal').evaluate((element) => element.getBoundingClientRect().bottom);
+    check('小さいスマホでも、津波を選んだあとに街が見える', open >= 180, `枠の間 ${Math.round(open)} px（180 px 以上）`);
+    await shot('small');
+    await page.setViewportSize(size);
+    await page.waitForTimeout(800);
+  }
+
   // 避難先までの道すじ：矢印が出て、建物を通らず、途中まで進むと短くなる
   await page.waitForFunction(() => globalThis.capture.route()?.arrows > 0);
   const route = await page.evaluate(() => globalThis.capture.route());
@@ -128,7 +164,10 @@ try {
   check('避難先までの道すじが出る', route.meters >= straight - 1 && route.meters < straight * 4, `${route.goal} まで ${route.meters.toFixed(0)} m（まっすぐ ${straight.toFixed(0)} m）、矢印 ${route.arrows} 個、途中の水 最大 ${route.deepest.toFixed(1)} m`);
   const label = `${await page.locator('#goal-far').textContent()}・途中の最大 ${await page.locator('#way-value').textContent()}`;
   check('道のりと途中の水の深さが出る', /^\d+ m・約 \d+ 分/.test(label) && /最大 [\d.]+ m/.test(label) && await page.locator('#way').isVisible(), label);
-  check('避難経路ではないことが、道のりの下に出る', await page.locator('#goal-note').isVisible(), await page.locator('#goal-note').textContent());
+  check('避難経路ではないことが、下の帯に出る', await page.locator('#reference').isVisible() && (await page.locator('#reference').innerText()).includes('市の避難経路ではありません'));
+  const cautions = await page.evaluate(() => [...document.querySelectorAll('#hud *')].filter((element) => element.checkVisibility() && [...element.childNodes].some((node) => node.nodeType === 3 && node.data.includes('あくまで'))).length);
+  check('「あくまで参考」は、画面に 1 回だけ出る', cautions === 1, `${cautions} 回`);
+  if (device === 'phone') check('災害を選ぶと、枠が閉じて街が見える', !await page.locator('#bottom').isVisible() && await page.locator('#menu').innerText() === 'えらぶ');
   // 行き先を選ぶと、道すじの進む方を向く：いったん後ろを向けてから、選び直す
   await page.evaluate(({ x, z, ahead }) => globalThis.capture.place(x, z, Math.atan2(-(ahead[0] - x), -(ahead[1] - z)) + Math.PI), { ...rest, ahead: route.points[1] });
   await press(facts[0][2]);
@@ -172,11 +211,11 @@ try {
   await page.waitForTimeout(1500);
   const warning = await page.locator('#water-warning').innerText(), far = await page.locator('#goal-far').innerText();
   const [quick, slow] = (far.match(/約 (\d+) 分（ゆっくり (\d+) 分/) ?? []).slice(1).map(Number);
-  check('津波では、最大の波は後から来ることを出す', warning.includes('後から来ます'), warning);
+  check('津波では、最大の波は後から来ることを出す', warning.includes('後から来ます') && (device !== 'phone' || (await page.locator('#notice').innerText()).includes('後から来ます')), warning);
   check('避難先まで、ゆっくり歩く時間も出る', slow > quick, far);
   await shot('warning');
   if (device === 'phone') {
-    const box = await page.locator('#bottom').boundingBox();
+    const box = await sheet();
     check('津波でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
 
@@ -260,6 +299,23 @@ try {
     globalThis.capture.place(back.x, back.z, 0, 0.25, 7, true);
     return found;
   });
+  // 客席では、後ろに下がれない所でも、カモメが画面をふさがず、歩く丸にも重ならない
+  if (device === 'phone' && await page.locator('#bottom').isVisible()) await page.click('#menu');
+  const crowded = await page.evaluate(async (isPhone) => {
+    const { bowl, state } = globalThis.capture, back = state(), found = [], limit = isPhone ? document.getElementById('pad').getBoundingClientRect().top : innerHeight; // 歩く丸は、指で使うときだけ出る
+    for (const [turn, far] of [[75, 110], [245, 84], [41, 73.7], [280, 83.5], [130, 65], [320, 84]]) {
+      for (const aside of [0, 1.6, 3.1]) {
+        const way = turn * Math.PI / 180;
+        globalThis.capture.place(bowl.center[0] + Math.sin(way) * far, bowl.center[1] - Math.cos(way) * far, Math.PI - way + aside, 0.25, 8, true);
+        for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+        const { top, bottom, isSeen } = globalThis.capture.heroBox();
+        if (!(bottom - top < innerHeight * 0.3) || bottom > limit + 10 || !isSeen) found.push(`${turn} 度 ${far} m 向き ${aside}：${Math.round(top)}～${Math.round(bottom)} px`);
+      }
+    }
+    globalThis.capture.place(back.x, back.z, 0, 0.25, 7, true);
+    return found;
+  }, device === 'phone');
+  check('客席で、カモメが画面をふさがず、歩く丸に重ならない', crowded.length === 0, crowded.join('、') || '18 の向き');
   check('球場の壁ぎわや口の中で、カモメが壁に隠れない', behindWall.length === 0, behindWall.join('、') || '16 の向き');
   await page.waitForFunction(() => globalThis.capture.route()?.lead > 0, null, { timeout: 15000 }).catch(() => {});
   await page.click('#auto');
@@ -291,7 +347,7 @@ try {
 
   // ゆっくり歩いて着ける範囲：地図のように見え、近い避難場所が範囲に入り、道すじの長さと食い違わない
   await tab('行き先');
-  await page.click('#range-here');
+  await reveal(); await page.click('#range-here');
   await page.waitForFunction(() => document.querySelectorAll('#range-legend li').length === 3 && globalThis.capture.reachTo(globalThis.capture.state().x, globalThis.capture.state().z) < 5, null, { timeout: 15000 });
   await page.waitForTimeout(1500);
   const reach = await page.evaluate(() => {
@@ -307,7 +363,7 @@ try {
   check('範囲は、安全という意味ではないことを出す', (await page.locator('#range-box').innerText()).includes('安全、という意味ではありません'));
   await shot('range');
   if (device === 'phone') {
-    const box = await page.locator('#bottom').boundingBox();
+    const box = await sheet();
     check('範囲を見るときも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
   // 高潮の想定で、水の浅い所から：深い水を通らない範囲は全体より狭く、深い水の中へは届かない
@@ -332,14 +388,14 @@ try {
   const [badge, here] = [await page.locator('#goal-tag').boundingBox(), await page.locator('#here').boundingBox()];
   check('行き先の札が、いまいる所の印に重ならない', !badge || badge.y + badge.height <= here.y + here.height / 2 - 20 || badge.y >= here.y + here.height / 2 + 20 || badge.x + badge.width <= here.x || badge.x >= here.x + here.width, badge && `札 ${badge.y.toFixed(0)}～${(badge.y + badge.height).toFixed(0)} px、印の中心 ${(here.y + here.height / 2).toFixed(0)} px`);
   await shot('range-split');
-  await page.click('#range-here');
+  await reveal(); await page.click('#range-here');
   check('範囲を消すと、歩く画面に戻る', await page.locator('#bird').getAttribute('aria-pressed') === 'false' && await page.locator('#range-box').isHidden());
   // いまいる所の旗のカードを閉じて、もう一度範囲を出し入れしても、同じカードは開かない
   await page.waitForTimeout(500);
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
-  await page.click('#range-here');
+  await reveal(); await page.click('#range-here');
   await page.waitForTimeout(500);
-  await page.click('#range-here');
+  await reveal(); await page.click('#range-here');
   await page.waitForTimeout(700);
   check('範囲を出し入れしても、見たカードがまた開かない', !await page.locator('#card[open]').count());
   await tab('災害の想定');
@@ -353,7 +409,7 @@ try {
     const text = `${await page.locator('#range-legend').innerText()} ${await page.locator('#range-note').innerText()}`.replace(/\n/g, '、');
     return { text, shares: [...text.matchAll(/(\d+)%/g)].map(([, share]) => Number(share)) };
   };
-  await page.click('#range-town');
+  await reveal(); await page.click('#range-town');
   const byDayTown = await readTown();
   await shot('town');
   const sum = byDayTown.shares.reduce((a, b) => a + b, 0);
@@ -363,7 +419,7 @@ try {
   const reached = await page.evaluate(() => globalThis.capture.spots.filter(({ kind, name }) => kind === 'shelter' && name === globalThis.capture.route()?.goal).map(({ x, z }) => globalThis.capture.reachTo(x, z)));
   check('行き先の所では、遠さが 0 m になる', reached.length > 0 && Math.min(...reached) < 1, `${reached.map((far) => far.toFixed(1)).join('・')} m`);
   if (device === 'phone') {
-    const box = await page.locator('#bottom').boundingBox();
+    const box = await sheet();
     check('街ぜんたいでも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
   await setHour(23);
@@ -422,10 +478,10 @@ try {
   const words = ({ goal, meters, deep, deepest }) => `${goal} ${meters.toFixed(0)} m・深い水 ${deep.toFixed(0)} m・最大 ${deepest.toFixed(1)} m`;
   check('水の浅い道は、深い水を歩く長さが短い', routes?.near.deep - routes?.careful.deep >= 20, routes && `近い道 ${words(routes.near)} → 浅い道 ${words(routes.careful)}`);
   check('水の浅い道でも、車道らしい所や道でない土地を歩く長さは増えない', routes?.careful.road <= routes?.near.road + 15 && routes?.careful.off <= routes?.near.off + 15, routes && `車道らしい所 ${Math.round(routes.near.road)}→${Math.round(routes.careful.road)} m、道でない土地 ${Math.round(routes.near.off)}→${Math.round(routes.careful.off)} m`);
-  await page.getByRole('button', { name: '水の浅い道' }).click();
+  await reveal(); await page.getByRole('button', { name: '水の浅い道' }).click();
   await page.waitForTimeout(700);
   const chosen = await page.evaluate(() => [globalThis.capture.route().meters, globalThis.capture.routes().careful.meters]);
-  check('水の浅い道を選ぶと、矢印が変わる', Math.abs(chosen[0] - chosen[1]) < 1 && await page.getByRole('button', { name: '水の浅い道' }).getAttribute('aria-pressed') === 'true', await page.locator('#routes-buttons').innerText().then((text) => text.replace(/\n+/g, ' ')));
+  check('水の浅い道を選ぶと、矢印が変わる', Math.abs(chosen[0] - chosen[1]) < 1 && await page.getByRole('button', { name: '水の浅い道', includeHidden: true }).getAttribute('aria-pressed') === 'true', await page.locator('#routes-buttons').innerText().then((text) => text.replace(/\n+/g, ' ')));
   await page.click('#bird');
   await settle();
   await shot('careful');
@@ -433,7 +489,7 @@ try {
   const between = [await page.locator('#goal').evaluate((element) => element.getBoundingClientRect().bottom), (await heroAt()).y];
   check('上から見ると、遠い行き先の名前と道のりが上の側に出る', tag && tag.x >= 0 && tag.x + tag.width <= page.viewportSize().width && tag.y >= between[0] && tag.y + tag.height < between[1], `${(await page.locator('#goal-tag').innerText()).replace(/\s+/g, ' ')}（${tag?.y.toFixed(0)} px、主人公 ${between[1].toFixed(0)} px）`);
   await page.click('#bird');
-  await page.getByRole('button', { name: '近い道' }).click();
+  await reveal(); await page.getByRole('button', { name: '近い道' }).click();
 
   // 自動で歩く：何も触らずに道すじを進み、押すと止まる
   const readRoute = () => page.evaluate(() => globalThis.capture.route()?.meters);
@@ -468,7 +524,7 @@ try {
   check('飛びながら曲がれる', turned > 0.3, `${Math.round(turned * 57.3)} 度`);
   check('飛んでいて、建物の中に入らない', track.every(({ isInWall }) => !isInWall) && track.at(-1).y > 15, `高さ ${Math.round(Math.min(...track.map(({ y }) => y)))}〜${Math.round(Math.max(...track.map(({ y }) => y)))} m`);
   check('飛んでいる間も、「あくまで参考」と出典が見えている', await page.locator('#reference').isVisible() && await page.locator('#credit').isVisible());
-  check('水の想定を出して飛ぶと、範囲の外に水を出していないと伝える', (await page.locator('#goal-note').innerText()).includes('水を出しているのは地図の範囲だけ'));
+  check('水の想定を出して飛ぶと、範囲の外に水を出していないと伝える', (await page.locator('#reference').innerText()).includes('水を出しているのは地図の範囲だけ'));
   await shot('fly');
   await page.click('#auto');
   await page.waitForFunction(() => !globalThis.capture.flight().isFlying, null, { timeout: 90000 }).catch(() => {});
@@ -476,11 +532,18 @@ try {
   check('道に降りて、歩く画面に戻る', !(await flying()).isFlying && !await page.evaluate(({ x, z }) => globalThis.capture.isBuilding(x, z), landed) && await page.locator('#bird').isVisible() && (await page.locator('#fly').innerText()) === '空を飛ぶ');
   await page.waitForTimeout(700);
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
-  await page.keyboard.down('ArrowUp');
-  await page.waitForTimeout(2500);
-  await page.keyboard.up('ArrowUp');
-  const again = await state();
-  check('降りたあと、また歩ける', Math.hypot(again.x - landed.x, again.z - landed.z) > 1.5, `${Math.hypot(again.x - landed.x, again.z - landed.z).toFixed(1)} m（${landed.x.toFixed(1)}, ${landed.z.toFixed(1)} から）`);
+  // 建物の角のすぐ前に降りることもあるので、前へ進めなければ後ろへ歩く
+  let strolled = 0;
+  for (const key of ['ArrowUp', 'ArrowDown']) {
+    if (strolled > 1.5) break;
+    const from = await state();
+    await page.keyboard.down(key);
+    await page.waitForTimeout(2500);
+    await page.keyboard.up(key);
+    const to = await state();
+    strolled = Math.hypot(to.x - from.x, to.z - from.z);
+  }
+  check('降りたあと、また歩ける', strolled > 1.5, `${strolled.toFixed(1)} m（${landed.x.toFixed(1)}, ${landed.z.toFixed(1)} から）`);
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
   if (device === 'phone') await page.click('#menu');
   await press(facts[0][2]);
@@ -587,25 +650,25 @@ try {
   await tab('行き先');
   await press('トイレ');
   await page.evaluate(() => globalThis.capture.place(238, -40, 0));
-  await page.getByRole('button', { name: '坂の少ない道' }).click();
+  await reveal(); await page.getByRole('button', { name: '坂の少ない道' }).click();
   await page.waitForTimeout(1500);
   const slopes = await page.evaluate(() => ({ ...globalThis.capture.routes(), now: globalThis.capture.route().meters }));
   check('坂の少ない道を選ぶと、坂を通る長さが減る', slopes.near.slope - slopes.careful.slope >= 20 && Math.abs(slopes.now - slopes.careful.meters) < 1, `坂 ${Math.round(slopes.near.slope)}→${Math.round(slopes.careful.slope)} m（道のり ${Math.round(slopes.near.meters)}→${Math.round(slopes.careful.meters)} m）`);
   const slopesNote = await page.locator('#routes-note').innerText();
   check('坂の少ない道は、遠回りの長さと、計算した目安であることを出す', ['遠回り', '目安'].every((word) => slopesNote.includes(word)), slopesNote);
   if (device === 'phone') {
-    const box = await page.locator('#bottom').boundingBox();
+    const box = await sheet();
     check('坂の少ない道が出ても、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
   await shot('slope');
-  const flat = await page.locator('#goal-note').textContent();
-  await page.getByRole('button', { name: '近い道' }).click();
-  await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に坂'), null, { timeout: 15000 }).catch(() => {});
-  const steep = await page.locator('#goal-note').innerText();
-  check('坂を通る道でだけ、坂の長さを出す', /途中に坂 \d+ m/.test(steep) && !flat.includes('途中に坂'), steep);
+  const isFlat = await page.locator('#goal-slope').isHidden();
+  await reveal(); await page.getByRole('button', { name: '近い道' }).click();
+  await page.waitForFunction(() => !document.getElementById('goal-slope').hidden, null, { timeout: 15000 }).catch(() => {});
+  const steep = await page.locator('#goal-slope').textContent();
+  check('坂を通る道でだけ、坂の長さを出す', await page.locator('#goal-slope').isVisible() && /\d+ m/.test(steep) && isFlat, steep);
   await page.evaluate(() => globalThis.capture.place(-96.5, 137.5, 0));
-  await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に階段'), null, { timeout: 15000 }).catch(() => {});
-  check('階段を通る道では、そう出す', (await page.locator('#goal-note').innerText()).includes('途中に階段'));
+  await page.waitForFunction(() => !document.getElementById('goal-stairs').hidden, null, { timeout: 15000 }).catch(() => {});
+  check('階段を通る道では、そう出す', await page.locator('#goal-stairs').isVisible());
 
   // 揺れ：建物に近い所か、離れた広い所への道、着いたときの案内
   await tab('災害の想定');
@@ -618,7 +681,7 @@ try {
   check('建物に近い所にいると、落ちてくる物への注意が出る', /建物に近い所.*注意/s.test(await page.locator('#land').innerText()));
   const openGoal = await page.evaluate(() => globalThis.capture.route()?.goal);
   check('建物から離れた広い所へ案内する', spots.some(({ kind, name }) => kind === 'open' && name === openGoal), openGoal);
-  check('市の避難案内ではないことが出る', (await page.locator('#goal-note').innerText()).includes('市の避難案内ではありません'));
+  check('市の避難案内ではないことが出る', (await page.locator('#reference').innerText()).includes('市の避難案内ではありません'));
   await shot('shake');
   // 近い道と、建物から離れて歩く道の見くらべ。スタンプの場所を順に回り、差がいちばん大きい所で道を選ぶ
   await page.waitForFunction(() => globalThis.capture.routes(), null, { timeout: 15000 });
@@ -636,16 +699,16 @@ try {
   check('離れて歩く道でも、車道らしい所を歩く長さは増えない', apart.every(({ near, careful }) => careful.road <= near.road + 15), listed('road'));
   check('離れて歩く道でも、道でない土地を歩く長さは増えない', apart.every(({ near, careful }) => careful.off <= near.off + 15), listed('off'));
   await page.evaluate(({ x, z }) => globalThis.capture.place(x + 12, z, 0), widest.spot);
-  await page.getByRole('button', { name: '離れて歩く道' }).click();
+  await reveal(); await page.getByRole('button', { name: '離れて歩く道' }).click();
   await page.waitForTimeout(2500);
   check('離れて歩く道を選ぶと、道すじが変わる', Math.abs(await page.evaluate(() => globalThis.capture.route().meters - globalThis.capture.routes().careful.meters)) < 1, (await page.locator('#routes-buttons').innerText()).replace(/\n+/g, ' '));
   check('揺れている間は歩かない、という注意が出る', (await page.locator('#routes-note').innerText()).includes('揺れている間は歩かず'));
   if (device === 'phone') {
-    const box = await page.locator('#bottom').boundingBox();
+    const box = await sheet();
     check('「揺れ」でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
   await shot('shake-apart');
-  await page.getByRole('button', { name: '近い道' }).click();
+  await reveal(); await page.getByRole('button', { name: '近い道' }).click();
   await go(spots.find((spot) => spot.kind === 'open'));
   await page.waitForSelector('#card[open]');
   const wide = await page.locator('#card-body').textContent();
@@ -679,11 +742,11 @@ try {
   check('広い道は、狭い道を歩く長さが短い', compared.length >= 5 && best.gain >= 20 && compared.every(({ gain, near, careful }) => gain > -10 && careful.meters < near.meters * 1.6), compared.map(({ spot, near, careful }) => `${spot.name} ${Math.round(near.narrow)}→${Math.round(careful.narrow)} m（道のり ${Math.round(near.meters)}→${Math.round(careful.meters)} m）`).join('、'));
   check('広い道でも、車道らしい所や道でない土地を歩く長さは増えない', compared.every(({ near, careful }) => careful.road <= near.road + 15 && careful.off <= near.off + 15), compared.map(({ spot, near, careful }) => `${spot.name} ${Math.round(near.road)}→${Math.round(careful.road)} m`).join('、'));
   await page.evaluate(({ x, z }) => globalThis.capture.place(x + 12, z, 0), best.spot);
-  await page.getByRole('button', { name: '広い道' }).click();
+  await reveal(); await page.getByRole('button', { name: '広い道' }).click();
   await page.waitForTimeout(2500);
-  check('広い道を選ぶと、道すじが変わる', Math.abs(await page.evaluate(() => globalThis.capture.route().meters - globalThis.capture.routes().careful.meters)) < 1 && await page.getByRole('button', { name: '広い道' }).getAttribute('aria-pressed') === 'true', (await page.locator('#routes-buttons').innerText()).replace(/\n+/g, ' '));
+  check('広い道を選ぶと、道すじが変わる', Math.abs(await page.evaluate(() => globalThis.capture.route().meters - globalThis.capture.routes().careful.meters)) < 1 && await page.getByRole('button', { name: '広い道', includeHidden: true }).getAttribute('aria-pressed') === 'true', (await page.locator('#routes-buttons').innerText()).replace(/\n+/g, ' '));
   if (device === 'phone') {
-    const box = await page.locator('#bottom').boundingBox();
+    const box = await sheet();
     check('「揺れの後」でも、下の枠が高すぎない', box.height <= 230, `${Math.round(box.height)} px（上限 230）`);
   }
   check('道の幅が出る', /道の幅：/.test(await page.locator('#land').innerText()));
@@ -697,7 +760,7 @@ try {
   await press('病院');
   await page.waitForFunction(() => globalThis.capture.route(), null, { timeout: 15000 });
   const hospitals = spots.filter(({ kind }) => kind === 'hospital'), hospitalGoal = await goalName();
-  check('災害時救急病院へ案内する', hospitals.some(({ name }) => name === hospitalGoal) && (await page.locator('#goal-note').innerText()).includes('診療しているとは限りません'), hospitalGoal);
+  check('災害時救急病院へ案内する', hospitals.some(({ name }) => name === hospitalGoal) && (await page.locator('#reference').innerText()).includes('診療しているとは限りません'), hospitalGoal);
   await go(hospitals[0]);
   await page.waitForSelector('#card[open]');
   const hospital = await page.locator('#card-body').textContent();
