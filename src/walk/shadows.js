@@ -3,7 +3,7 @@ import { ShaderChunk } from 'three';
 
 const swap = (chunk, from, to) => {
   // three.js を上げて書き方が変わったら、元のまま動かす（重くなるだけで、見た目は同じ）
-  if (!ShaderChunk[chunk].includes(from)) { console.warn(`影の計算を軽くできません：${chunk}`); return; }
+  if (!ShaderChunk[chunk].includes(from)) { console.warn(`かげの計算を軽くできません：${chunk}`); return; }
   ShaderChunk[chunk] = ShaderChunk[chunk].replace(from, to);
 };
 
