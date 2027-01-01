@@ -62,6 +62,39 @@ const WALL_PHOTO = /* glsl */`
     }
   }`;
 
+// 写真の無い建物。白い箱に見えないよう、壁には建物ごとの色と窓の列を計算で付け、屋根は航空写真の色にする（実際の色や窓を表すものではない）
+const PLAIN_LOOK = /* glsl */`
+  #include <color_fragment>
+  if (vColor.a > 0.0
+    #ifdef USE_MAP
+    && vMapUv.x < -50.0
+    #endif
+  ) {
+    float mark = vColor.a, kind = fract(mark * 17.3), age = fract(mark * 131.7);
+    vec3 facing = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
+    vec3 wall = kind < 0.28 ? vec3(0.50, 0.47, 0.41) : kind < 0.52 ? vec3(0.40, 0.40, 0.39) : kind < 0.72 ? vec3(0.58, 0.56, 0.52) : kind < 0.88 ? vec3(0.40, 0.32, 0.24) : vec3(0.25, 0.17, 0.13);
+    wall *= 0.82 + 0.45 * age;
+    if (abs(facing.y) > 0.5) {
+      if (overPower > 0.0) diffuseColor.rgb = pow(texture2D(overPhoto, vPlace.xz * overPlace.xz + overPlace.yw).rgb, vec3(0.85)) * 0.95;
+      else diffuseColor.rgb = mix(vec3(0.27, 0.27, 0.265), wall, 0.25) * (0.8 + 0.4 * stain(vPlace.xz));
+    } else {
+      bool isNear = distance(vPlace, cameraPosition) < 90.0; // 遠くでは見えない細かい違いは、計算しない
+      vec2 along = normalize(vec2(-facing.z, facing.x));
+      along = normalize(floor(along * 24.0 + 0.5)); // 同じ壁の中で、窓の並びがずれないようにする
+      vec2 cell = vec2(dot(vPlace.xz, along) / mix(2.2, 3.6, age), (vPlace.y + mark * 3.0) / mix(3.0, 3.6, kind));
+      vec2 f = fract(cell), w = min(max(fwidth(cell), vec2(1e-4)), vec2(1.0));
+      float isRow = step(0.62, age); // 横に続く窓の建物
+      float pane = mix(windowBand(f.x, 0.2, 0.8, w.x), windowBand(f.x, 0.03, 0.97, w.x), isRow) * windowBand(f.y, 0.3, mix(0.78, 0.7, isRow), w.y);
+      vec3 glass = vec3(0.09, 0.105, 0.125);
+      if (isNear) {
+        glass *= 0.6 + 0.7 * hash2(floor(cell) + mark);
+        wall *= 0.92 + 0.16 * stain(vPlace.xz + vPlace.y);
+      }
+      float joint = windowBand(f.y, 0.0, 0.05, w.y);
+      diffuseColor.rgb = mix(wall * (1.0 - 0.2 * joint), glass, pane * 0.85);
+    }
+  }`;
+
 // 信号や標識のデータには、種類ごとの仮の色が付いている。実物に近い色に替える（値は横浜のデータで調べた）
 const THING_COLOR = /* glsl */`
   #include <color_fragment>
@@ -159,16 +192,18 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
         await mergeTile(scene, {
           photoColor: '#fff',
           plainColor: kind === 'building' ? '#cfc9be' : '#fff',
+          isVaried: kind === 'building',
           createMaterial(map, side) {
             const material = new MeshLambertMaterial({ map, side, vertexColors: true });
             material.onBeforeCompile = (shader) => {
               Object.assign(shader.uniforms, uniforms, { plainBox });
               passPlace(shader);
-              shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nuniform vec4 plainBox;`);
+              shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nuniform vec4 plainBox;\nuniform sampler2D overPhoto;\nuniform vec4 overPlace;\nuniform float overPower;`);
               skipPhotoOnPlain(shader, kind === 'building' ? WALL_PHOTO : '');
               if (kind === 'thing') shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', THING_COLOR);
               if (kind === 'building') {
                 addWindows(shader, nightUniforms);
+                shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', PLAIN_LOOK);
                 // 近くでは、写真の暗い所（ガラス）だけを光らせる。白い壁に四角い灯りが浮かないように
                 shader.fragmentShader = shader.fragmentShader.replace('outgoingLight += lights * upright * windowLight;', `
                   float glassy = 1.0 - smoothstep(0.03, 0.14, dot(diffuseColor.rgb, vec3(0.33)));

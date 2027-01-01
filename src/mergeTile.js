@@ -6,8 +6,9 @@ const workers = createWorkers(1, () => new Worker(new URL('./mergeWorker.js', im
 
 // 1 つのタイルは、写真つきの部品と、色だけの部品に分かれている（東京は 1 タイルに 3〜4 個）。
 // 同じ写真を使う部品と、色だけの部品を 1 つにまとめて、描画の呼び出しを減らす。
+// isVaried なら、写真の無い建物ごとに違う数を、色の 4 つ目（vColor.a）に入れる。
 // 計算は、できるだけ別のスレッド（mergeWorker.js）で行う
-export async function mergeTile(model, { photoColor, plainColor, createMaterial }) {
+export async function mergeTile(model, { photoColor, plainColor, isVaried = false, createMaterial }) {
   const parents = new Map();
   model.traverse((mesh) => {
     if (!mesh.isMesh) return;
@@ -31,7 +32,7 @@ export async function mergeTile(model, { photoColor, plainColor, createMaterial 
   }
 
   const colors = { photo: new Color(photoColor).toArray(), plain: new Color(plainColor).toArray() };
-  const groups = found.map(({ map, meshes }) => ({ hasPhoto: Boolean(map), parts: meshes.map((mesh) => describe(mesh, colors)) }));
+  const groups = found.map(({ map, meshes }) => ({ hasPhoto: Boolean(map), parts: meshes.map((mesh) => describe(mesh, colors, isVaried)) }));
   const merged = workers.ready() ? await workers.ask({ groups }, sourcesOf(groups)) : groups.map(mergeParts);
 
   found.forEach(({ parent, map, side, meshes }, i) => {
@@ -44,7 +45,7 @@ export async function mergeTile(model, { photoColor, plainColor, createMaterial 
 }
 
 // 部品を、別のスレッドに渡せる形（mergeParts.js の説明のとおり）にする
-function describe(mesh, colors) {
+function describe(mesh, colors, isVaried) {
   const { geometry, material } = mesh;
   const { position, normal, uv, color } = geometry.attributes;
   const { noNormals, gray } = geometry.userData; // 向きや色を受け取っていない部品（fetchTile.js）
@@ -61,6 +62,7 @@ function describe(mesh, colors) {
     textured: Boolean(material.map),
     tint: material.map ? colors.photo : colors.plain,
     gray,
+    varied: isVaried && !material.map,
   };
 }
 

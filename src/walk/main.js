@@ -308,7 +308,14 @@ function standOn(px, py) {
 const LANDING = [120, 420]; // m。降りる道を探す広さ。近くに無ければ（海の上など）、広げて探す
 const HINT_TIME = 6000; // ms
 const TELL_TIME = 3500, WARN_TIME = 9000; // ms
-let around = null; // 範囲の外の地面。初めて飛び立つときに読む
+let around = null, aroundMesh = null; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
+const EDGE_NEAR = 100; // m。歩いていて範囲の端がこれより近いと、外の地面も見える
+function showAround() {
+  const toEdge = Math.min(at.x - town.left, town.left + town.width - at.x, at.z - town.top, town.top + town.height - at.z);
+  const isWanted = Boolean(flight?.isFlying) || ready && !view.bird && toEdge < EDGE_NEAR;
+  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, onError: () => { failed++; } }).then((mesh) => { scene.add(mesh); aroundMesh = mesh; });
+  if (aroundMesh) aroundMesh.visible = isWanted;
+}
 let flySince = -Infinity, noticeAt = { text: '', until: -Infinity };
 const tell = (text, isStrong = false) => { noticeAt = { text, isStrong, until: performance.now() + (isStrong ? WARN_TIME : TELL_TIME) }; };
 // 災害を選ぶと枠をしまうので、枠の中にあった大事な一言を、しばらく上に出す
@@ -317,8 +324,6 @@ function setFly(on) {
   if (!ready || on === flight.isFlying) return;
   if (!on) { land(); return; }
   if (town.roomAt(at.x, at.z)) { tell('屋根の下です。ひらけた所で飛べます'); return; }
-  around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, onError: () => { failed++; } }).then((mesh) => { scene.add(mesh); return mesh; });
-  around.then((mesh) => { mesh.visible = flight.isFlying; });
   setAuto(false);
   setBird(false);
   flight.start({ x: at.x, y: hero.group.position.y, z: at.z }, heading);
@@ -362,7 +367,6 @@ function openWay(x, z, way) {
 }
 function endFlight() {
   flight.stop();
-  around.then((mesh) => { mesh.visible = false; });
   route.mesh.visible = true;
   routeAt = null;
   quality.reach = 1;
@@ -882,7 +886,7 @@ function updateHud(now) {
     minutes: meters / REAL_WALK,
     slowMinutes: goalKind === 'shelter' ? meters / SLOW_WALK : undefined,
     deepest: waterIndex >= 0 ? path?.deepest : undefined,
-    isWaterCut: isFlying && waterIndex >= 0,
+    isWaterCut: Boolean(aroundMesh?.visible) && waterIndex >= 0,
     angle: wrap(view.yaw - yawTo(ax, az)),
   }, goalKind);
   panel.setNotice(failed ? `読み込めなかったタイル：${failed}` : now < noticeAt.until ? noticeAt.text : isFlying && flight.isTurning ? 'ここが端です。内側へ曲がります' : isFlying && now - flySince < HINT_TIME ? '左右で曲がる、上下で高さを変える' : now - edgeTime < 2500 ? 'ここが端です。この先へは行けません' : view.range !== 'town' ? '' : now - tapMissAt < 2500 ? '近くに、歩ける道がありません' : now - townSince < 5000 ? '道をさわると、そこに立ちます' : '', !failed && now < noticeAt.until && noticeAt.isStrong);
@@ -950,6 +954,7 @@ renderer.setAnimationLoop((now) => {
   }
   placeCamera(seconds, now);
   followCamera();
+  showAround();
   trees.update(camera);
   ground.update(camera.position);
   bowlMesh?.update(camera.position);
@@ -989,6 +994,18 @@ new ResizeObserver(() => {
 // ?capture：外から場所や向きを決める（画面の確認用）
 if (params.has('capture')) {
   globalThis.capture = {
+    hasAround: () => Boolean(aroundMesh?.visible), // 範囲の外の地面が出ているか
+    treeCount: map.trees.length,
+    // 写真の無い建物で、色の違いの種類がいくつあるか
+    plainKinds: () => {
+      const marks = new Set();
+      tilesets[0].group.parent.traverse(({ geometry, material }) => {
+        if (!material?.vertexColors || geometry?.attributes.color?.itemSize !== 4) return;
+        const { array } = geometry.attributes.color;
+        for (let i = 3; i < array.length; i += 4) if (array[i]) marks.add(array[i]);
+      });
+      return marks.size;
+    },
     spots: spots.map(({ name, kind, x, z, open }) => ({ name, kind, x, z, open })),
     exits: gateSpots.filter(isWithinHours).map(({ name, x, z, beyond }) => ({ name, x, z, beyond })),
     townBox: { left: town.left, top: town.top, width: town.width, height: town.height },
