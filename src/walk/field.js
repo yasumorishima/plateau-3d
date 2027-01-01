@@ -149,6 +149,21 @@ export function buildReaches(town, start, limit, avoid) {
   return { all, clean: buildReach(town, [start], limit, (cell) => all[cell] > exit && isThin(cell)) };
 }
 
+// 2 階の通路の上にある客席から、床が 1 つの客席まで下りる向きの表（WAYS の番号）。道すじの表は下の床だけで作るので、上にいるときは、先にこれで下りる
+export function buildDescent({ width, height, heights, upper, rims, onDeck, ceilings }) {
+  const next = new Uint8Array(width * height).fill(UNREACHED), weights = new Uint16Array(width * height), floors = heights.slice(), starts = [];
+  upper.forEach((floor, cell) => {
+    if (rims[cell]) return;
+    if (floor) floors[cell] = floor;
+    else if (onDeck[cell] !== INSIDE || ceilings[cell]) return;
+    else starts.push([cell, 0]);
+    weights[cell] = 10;
+  });
+  if (!starts.length) return next;
+  spread({ width, height, heights: floors, onDeck: new Uint8Array(width * height).fill(INSIDE) }, { weights, heaviest: 10 }, starts, (other, _, way) => { next[other] = BACK[way]; }, () => {});
+  return next;
+}
+
 // goals はマスの番号の並び。gates（[マス, そこまでの長さ m] の並び）は、範囲の外の行き先から道が入ってくる所。返すのは、マスごとの WAYS の番号（行き先の上は 254、着けない所は UNREACHED）
 export function buildField(town, goals, avoid, gates = [], offRiver = false) {
   const next = new Uint8Array(town.width * town.height).fill(UNREACHED);

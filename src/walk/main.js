@@ -303,7 +303,7 @@ const tell = (text) => { noticeAt = { text, time: performance.now() }; };
 function setFly(on) {
   if (!ready || on === flight.isFlying) return;
   if (!on) { land(); return; }
-  if (town.ceilings[town.cellAt(at.x, at.z)]) { tell('屋根の下です。ひらけた所で飛べます'); return; }
+  if (town.roomAt(at.x, at.z)) { tell('屋根の下です。ひらけた所で飛べます'); return; }
   around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, onError: () => { failed++; } }).then((mesh) => { scene.add(mesh); return mesh; });
   around.then((mesh) => { mesh.visible = flight.isFlying; });
   setAuto(false);
@@ -324,7 +324,7 @@ function land() {
   const { x, z, heading: way } = flight.at;
   const ahead = [x - Math.sin(way) * 30, z - Math.cos(way) * 30];
   // 球場の上では、グラウンドや客席に降りる
-  const street = [ahead, [x, z]].find(([px, pz]) => town.isArena(px, pz) && !town.ceilings[town.cellAt(px, pz)])
+  const street = [ahead, [x, z]].find(([px, pz]) => town.isArena(px, pz) && !town.roomAt(px, pz) && !town.isRim(px, pz))
     ?? LANDING.map((radius) => route.streetNear(...ahead.map(Math.round), radius)).find(Boolean);
   if (!street) { tell('降りられる道を探しています。少し進んでから、もう一度押してください'); return; }
   const y = town.heightAt(...street), [sx, sz] = street;
@@ -494,7 +494,7 @@ function updateRoute() {
   path = paths[routeMode] ?? paths.near;
   if (!hasChoice || caution === 'slope' && (!paths.careful || paths.careful === paths.near)) panel.setRoutes(null); // 坂は、避けられる所でだけ選べるようにする
   else if (paths.near && paths.careful) panel.setRoutes(paths, routeMode, caution); // 作っている間は、前の値を出しておく
-  route.draw(path, { size: view.range ? 22 : view.bird ? 7 : 1.3, spacing: view.range ? 44 : view.bird ? 16 : 3.5, heightOf: (x, z) => town.heightAt(x, z) + depthNow(x, z) + 0.12 });
+  route.draw(path, { size: view.range ? 22 : view.bird ? 7 : 1.3, spacing: view.range ? 44 : view.bird ? 16 : 3.5, heightOf: (x, z, isHigh) => town.heightAt(x, z, isHigh) + depthNow(x, z) + 0.12 });
   if (isTurnWanted && path && (!hasChoice || paths[routeMode])) {
     isTurnWanted = false;
     turnTo = view.bird ? yawTo(path.goal.x, path.goal.z) : yawTo(...path.ahead);
@@ -598,7 +598,9 @@ setHour(hour, dayKind);
 // ---- 毎コマ
 // 矢印の道を自動で歩く。指を離したまま、街を見て回れる
 let isAuto = false, stuckFor = 0;
+let centre = null, closeFor = 0; // 自動で歩くとき、引っかかったら戻る所と、道すじにぴったり沿って進む残りの長さ m
 function setAuto(on) {
+  centre = null;
   isAuto = on;
   stuckFor = 0;
   panel.setAuto(on);
@@ -629,15 +631,26 @@ function moveAlong(seconds) {
   const steps = Math.ceil(total / 0.4), step = total / steps;
   let moved = 0, direction = heading;
   for (let i = 0; i < steps; i++) {
-    const [x, z] = pointAhead(path.points, LEAD), length = Math.hypot(x - at.x, z - at.z);
-    if (length < 0.2) break;
+    if (Math.hypot(path.points.at(-1)[0] - at.x, path.points.at(-1)[1] - at.z) < 0.2) break;
+    // 先の点へ向かう。段差の角で引っかかったら、いるマスの真ん中へ戻って道すじを引き直し、しばらくは道すじにぴったり沿って進む
+    if (centre && Math.hypot(centre[0] - at.x, centre[1] - at.z) < 0.05) {
+      centre = null;
+      closeFor = 3;
+      routeAt = null;
+      updateRoute();
+      if (!path) break;
+    }
+    const [x, z] = centre ?? pointAhead(path.points, closeFor > 0 ? 0.3 : LEAD), length = Math.hypot(x - at.x, z - at.z);
     const dx = (x - at.x) * Math.min(1, step / length), dz = (z - at.z) * Math.min(1, step / length);
     direction = yawTo(x, z);
     // 道すじは歩ける所だけを通るので、壁ぎわで体の幅が当たるときも、足もとが歩ければ進む
-    const next = [[dx, dz], [dx, 0], [0, dz]].find(([mx, mz]) => canStand(at.x + mx, at.z + mz)) ?? (town.canStep(at, at.x + dx, at.z + dz) ? [dx, dz] : null);
+    const next = [[dx, dz], [dx, 0], [0, dz]].find(([mx, mz]) => Math.hypot(mx, mz) > step * 0.05 && canStand(at.x + mx, at.z + mz)) ?? (town.canStep(at, at.x + dx, at.z + dz) ? [dx, dz] : null);
+    if (!next && !centre) { centre = [Math.floor(at.x) + 0.5, Math.floor(at.z) + 0.5]; continue; }
+    closeFor -= step;
     if (!next) break;
     at.x += next[0];
     at.z += next[1];
+    town.settle(at.x, at.z);
     moved += Math.hypot(...next);
   }
   stuckFor = moved < total * 0.2 ? stuckFor + seconds : 0;
@@ -675,6 +688,7 @@ function move(seconds) {
     if (!next) break;
     at.x += next[0];
     at.z += next[1];
+    town.settle(at.x, at.z);
     moved += Math.hypot(...next);
   }
   if (!moved && !town.isInside(at.x - Math.sin(direction) * 2, at.z - Math.cos(direction) * 2)) edgeTime = performance.now();
@@ -714,21 +728,24 @@ function placeCamera(seconds, now) {
   const dx = Math.sin(view.yaw) * Math.cos(pitch), dz = Math.cos(view.yaw) * Math.cos(pitch);
   // 後ろに建物があるときは、その手前まで寄る
   let free = back;
+  const isSeated = !view.bird && !isFlying && town.isArena(at.x, at.z) && !town.roomAt(at.x, at.z);
   if (!view.bird && !isFlying) {
     for (let d = 0.8; d <= back; d += 0.4) {
       // 客席へ抜ける口の壁も、建物と同じに見る
       const cx = focus.x + dx * d, cz = focus.z + dz * d;
-      if (town.isBuilding(cx, cz) || town.isArena(cx, cz) && town.heightAt(cx, cz) > focus.y + Math.sin(pitch) * d + 2.5) { free = Math.max(1.6, d - 0.7); break; }
+      if (town.isBuilding(cx, cz) || town.isArena(cx, cz) && town.heightAt(cx, cz) > focus.y + Math.sin(pitch) * d + 2.5 || isSeated && (!town.isArena(cx, cz) || town.roomAt(cx, cz))) { // 客席の外の壁の向こうや、屋根のある口の中へも出ない
+        free = Math.max(isSeated ? 0.8 : 1.6, d - 0.7); break; }
     }
   }
   reach = free < reach ? free : reach + (free - reach) * Math.min(1, seconds * 3);
-  wanted.set(focus.x + dx * reach, focus.y + Math.sin(pitch) * reach, focus.z + dz * reach);
-  wanted.y = Math.max(wanted.y, town.heightAt(wanted.x, wanted.z) + (town.isArena(wanted.x, wanted.z) && !town.ceilings[town.cellAt(wanted.x, wanted.z)] ? 1.5 : 0.6), town.heightAt(wanted.x, wanted.z) + depthNow(wanted.x, wanted.z) + 0.4);
-  const ceiling = town.ceilings[town.cellAt(wanted.x, wanted.z)] ?? 0;
+  wanted.set(focus.x + dx * reach, focus.y + Math.sin(pitch) * reach + (isSeated ? Math.max(0, back - reach) * 0.15 : 0), focus.z + dz * reach); // 客席で寄った分は、上から見る
+  wanted.y = Math.max(wanted.y, town.heightAt(wanted.x, wanted.z) + (town.isArena(wanted.x, wanted.z) && !town.roomAt(wanted.x, wanted.z) ? 1.5 : 0.6), town.heightAt(wanted.x, wanted.z) + depthNow(wanted.x, wanted.z) + 0.4);
+  const ceiling = town.roomAt(wanted.x, wanted.z);
   if (isFlying && town.isBuilding(wanted.x, wanted.z)) wanted.y = Math.max(wanted.y, flight.roofAt(wanted.x, wanted.z) + 1.5);
   if (ceiling && !view.bird && !isFlying) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
   camera.position.copy(wanted);
-  camera.lookAt(focus);
+  // 客席の段に沿って上がった分は、視線も上げて、グラウンドが見えるようにする
+  camera.lookAt(focus.x, focus.y + (isSeated ? Math.max(0, wanted.y - focus.y - Math.sin(pitch) * reach) * 0.75 : 0), focus.z);
   camera.updateMatrixWorld();
   // 読む範囲の端が、霧に溶けるようにする
   scene.fog.near = view.range ? camera.far : quality.wallRange * (view.bird ? 0.75 : isFlying ? 0.6 : 0.35);
@@ -826,6 +843,7 @@ renderer.setAnimationLoop((now) => {
   surfaceUniforms.time.value = clouds.uniforms.time.value = now / 1000;
   clouds.mesh.position.set(at.x, 0, at.z);
   const speed = move(seconds);
+  town.settle(at.x, at.z, flight?.isFlying || undefined); // 飛んでいる間は、上の床を地面とみる
   at.y = town.heightAt(at.x, at.z);
   const isArena = town.isArena(at.x, at.z) && !flight?.isFlying;
   if (isArena && !wasArena) tell('球場の中です。ふだんは自由に入れません。段や階段は、計算で作った目安です');
@@ -901,7 +919,10 @@ if (params.has('capture')) {
     putFlight(place) { flight.put(place); view.yaw = heading = flight.at.heading; },
     flight: () => flight && { ...flight.at, isFlying: flight.isFlying, isLanding: flight.isLanding, isTurning: flight.isTurning, roof: flight.roofAt(at.x, at.z), ground: town.heightAt(at.x, at.z), isInWall: town.isBuilding(at.x, at.z) && flight.roofAt(at.x, at.z) > flight.at.y },
     state: () => ({ x: at.x, y: at.y, z: at.z, depth: depthNow(at.x, at.z), rise, stamps: stamped.size, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
-    place(x, z, yaw, pitch = view.pitch, distance = view.distance) {
+    // isHigh は、床が 2 つある所で上の床に立つか
+    place(x, z, yaw, pitch = view.pitch, distance = view.distance, isHigh = false) {
+      town.settle(x, z, town.hasUpper(x, z) ? isHigh : undefined);
+      routeAt = null;
       at.set(x, town.heightAt(x, z), z);
       Object.assign(view, { yaw, pitch, distance });
       heading = yaw;
@@ -912,7 +933,7 @@ if (params.has('capture')) {
     onScreen: (x, z) => onScreen(x, town.heightAt(x, z) + depthNow(x, z), z),
     isBuilding: town.isBuilding,
     routes: () => paths.near && paths.careful && Object.fromEntries(Object.entries(paths).map(([mode, { meters, deepest, deep, narrow, wall, road, off, slope, plain, goal }]) => [mode, { meters, deepest, deep, narrow, wall, road, off, slope, plain: plain && { meters: plain.meters, deepest: plain.deepest, deep: plain.deep, slope: plain.slope }, goal: goal.name }])),
-    route: () => path && { points: path.points, meters: path.meters, goal: path.goal.name, beyond: path.goal.beyond, end: [path.goal.x, path.goal.z], deepest: path.deepest, arrows: route.mesh.count },
+    route: () => path && { points: path.points, lead: path.lead, meters: path.meters, goal: path.goal.name, beyond: path.goal.beyond, end: [path.goal.x, path.goal.z], deepest: path.deepest, arrows: route.mesh.count },
     land: town.landAt,
     reachTo: reachArea.metersTo,
     reachLimits: REACH_LIMITS,
@@ -924,6 +945,10 @@ if (params.has('capture')) {
     isOnSteps: town.isOnSteps,
     isOnCurb: town.isOnCurb,
     isArena: town.isArena,
+    hasUpper: town.hasUpper,
+    cameraRise: () => camera.position.y - at.y, // カメラが足もとより何 m 上か
+    settle: town.settle,
+    heightAt: town.heightAt,
     bowl: model?.bowl,
     glow: nightGlow, // その場所でカモメに当たる照明
     isOnDeck: (x, z) => town.onDeck[town.cellAt(x, z)] > 0,

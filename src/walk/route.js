@@ -2,7 +2,7 @@
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
 import { STEPS, CURB } from './steps.js';
-import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf, climbOf } from './field.js';
+import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf, climbOf, buildDescent, CLIMB, INSIDE } from './field.js';
 
 const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
@@ -51,7 +51,7 @@ export function createRoute(town, onChange) {
   // from から to まで、もとの道すじ（重さの合計が limit）より車道などを長く通らずに、まっすぐ行けるか
   function isStraight(from, to, limit, mode) {
     const x = from % width, z = Math.floor(from / width), dx = to % width - x, dz = Math.floor(to / width) - z;
-    const parts = Math.ceil(Math.hypot(dx, dz) * 2);
+    const parts = Math.ceil(Math.hypot(dx, dz) * (onDeck[from] === INSIDE ? 8 : 2)); // 球場の中は段差が多いので、角も細かく見る
     const stride = Math.hypot(dx, dz) / parts;
     let before = from, sum = 0;
     for (let i = 1; i <= parts; i++) {
@@ -64,10 +64,42 @@ export function createRoute(town, onChange) {
     }
     return true;
   }
-  // いまの所から行き先までの点 [x, z] の並び。着けないときは null
+  // 2 階の通路の上の客席にいるとき、床が 1 つの客席まで下りるマスの並び。ほかでは空
+  let descent = null;
+  function stepDown(x, z) {
+    let cell = town.cellAt(x, z);
+    if (!town.isUpper || !town.upper[cell]) return [];
+    descent ??= buildDescent(town);
+    const cells = [cell];
+    while (descent[cell] < 8) {
+      const [dx, dz] = WAYS[descent[cell]];
+      cells.push(cell += dz * width + dx);
+      if (!town.upper[cell]) break;
+    }
+    return cells;
+  }
+  // 客席の上だけを通って、まっすぐ下りられるか
+  function isStraightDown(from, to) {
+    const x = from % width, z = Math.floor(from / width), dx = to % width - x, dz = Math.floor(to / width) - z, parts = Math.ceil(Math.hypot(dx, dz) * 2);
+    for (let i = 1, before = from; i <= parts; i++) {
+      const cell = Math.round(z + dz * i / parts) * width + Math.round(x + dx * i / parts);
+      if (cell !== to && !town.upper[cell] || town.rims[cell] || Math.abs((town.upper[cell] || heights[cell]) - (town.upper[before] || heights[before])) > CLIMB[2]) return false;
+      before = cell;
+    }
+    return true;
+  }
+  // いまの所から行き先までの点 [x, z] の並び。着けないときは null。lead は、上の客席を下りる分の点の数
   function trace(mode, x, z) {
     const next = fields[mode];
     if (!next) return null;
+    const down = stepDown(x, z), lead = [];
+    for (let i = 0; i < down.length - 1;) {
+      let far = i + 1;
+      for (let j = i + 2; j < down.length; j++) if (isStraightDown(down[i], down[j])) far = j;
+      lead.push([xOf(down[i]), zOf(down[i])]);
+      i = far;
+    }
+    if (down.length) [x, z] = [xOf(down.at(-1)), zOf(down.at(-1))];
     let cell = startCell(next, x, z);
     if (cell < 0) return null;
     const cells = [cell];
@@ -86,7 +118,7 @@ export function createRoute(town, onChange) {
       corners.push(cells[far]);
       i = far;
     }
-    return corners.map((c) => [xOf(c), zOf(c)]);
+    return { points: [...lead, ...corners.map((c) => [xOf(c), zOf(c)])], lead: lead.length };
   }
 
   const arrow = new BufferGeometry();
@@ -133,14 +165,15 @@ export function createRoute(town, onChange) {
     },
     // x, z から limit m までに歩いて着ける所の表（buildReaches の 2 つ。マスごとの長さ m で、着けない所は Infinity）
     askReach(x, z, limit, avoid) {
-      const start = footAt(x, z);
+      const start = stepDown(x, z).at(-1) ?? footAt(x, z);
       if (start < 0) return Promise.resolve(null);
       return new Promise((resolve) => { reachWaiting.push(resolve); worker.postMessage({ reach: { start, limit, avoid } }); });
     },
-    // 道すじをたどって { points, meters, ahead } を返す。ahead は少し先の点（矢印の向きに使う）
+    // 道すじをたどって { points, lead, meters, ahead } を返す。lead は、2 階の通路の上の客席を下りる分の点の数。ahead は少し先の点（矢印の向きに使う）
     find(mode, x, z, lookAhead) {
-      const points = trace(mode, x, z);
-      if (!points) return null;
+      const traced = trace(mode, x, z);
+      if (!traced) return null;
+      const { points, lead } = traced;
       points[0] = [x, z];
       let meters = 0, ahead = points.at(-1), found = false;
       for (let i = 1; i < points.length; i++) {
@@ -152,16 +185,16 @@ export function createRoute(town, onChange) {
         }
         meters += length;
       }
-      return { points, meters, ahead };
+      return { points, lead, meters, ahead };
     },
-    // 矢印を spacing m ごとに置く。heightOf は、その場所で矢印を置く高さ
+    // 矢印を spacing m ごとに置く。heightOf(x, z, 上の床か) は、その場所で矢印を置く高さ
     draw(route, { size, spacing, heightOf }) {
       let count = 0, rest = spacing;
       for (let i = 1; route && i < route.points.length; i++) {
         const [px, pz] = route.points[i - 1], [qx, qz] = route.points[i], length = Math.hypot(qx - px, qz - pz);
         for (; rest < length && count < MOST; rest += spacing) {
           const x = px + (qx - px) * rest / length, z = pz + (qz - pz) * rest / length;
-          mesh.setMatrixAt(count++, matrix.makeRotationY(Math.atan2(-(qx - px), -(qz - pz))).scale({ x: size, y: 1, z: size }).setPosition(x, heightOf(x, z), z));
+          mesh.setMatrixAt(count++, matrix.makeRotationY(Math.atan2(-(qx - px), -(qz - pz))).scale({ x: size, y: 1, z: size }).setPosition(x, heightOf(x, z, i <= route.lead), z));
         }
         rest -= length;
       }

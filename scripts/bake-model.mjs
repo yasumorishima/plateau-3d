@@ -279,6 +279,7 @@ function bakeBowl(plan) {
   });
   const shape = createBowl({ ...plan, gates }, { rows, edge: smooth, rise: rise_ });
   const isDeckBefore = cellKind.map((k) => ((k & 3) === CELL.deck || (k & 3) === CELL.ground ? 1 : 0));
+  const above = new Map(); // 2 つめの床の高さ
   let seats = 0;
   for (let i = 0; i < count; i++) {
     const x = left + i % width + 0.5, z = top + Math.floor(i / width) + 0.5, far = shape.farOf(x, z), turn = shape.turnOf(x, z), cut = shape.cutAt(turn, far, 0.35);
@@ -286,7 +287,10 @@ function bakeBowl(plan) {
     const isField = far < shape.edgeAt(turn), y = cut ? shape.floorOf(cut, far) : isField ? FLOOR : isTower[i] ? 0 : shape.heightAt(turn, far);
     if (!y) continue;
     cellKind[i] = cellKind[i] & ~CELL.photo | CELL.cut; // 写真の客席は、作り直した形に替える
-    if (isDeckBefore[i] && !isField && !(cut && far < cut.to - 1)) continue; // 下が 2 階の通路になっている客席は、通路を歩く
+    if (isDeckBefore[i] && !isField && !(cut && far < cut.to - 1)) { // 下が 2 階の通路になっている客席は、2 つめの床にする
+      if (!cut && y - ground[i] - rise[i] > 2.5) above.set(i, y);
+      continue;
+    }
     cellKind[i] = cellKind[i] & ~3 | CELL.deck | CELL.inside;
     rise[i] = Math.max(0, y - ground[i]);
     room[i] = cut && shape.isCovered(cut, turn, far) ? Math.round(shape.HEAD * 10) : 255;
@@ -296,8 +300,20 @@ function bakeBowl(plan) {
   const climb = (a, b) => CLIMB[[a, b].filter((i) => cellKind[i] & (CELL.stair | CELL.inside)).length], seen = new Uint8Array(count), queue = [];
   for (let i = 0; i < count; i++) if (isDeckBefore[i] && !(cellKind[i] & CELL.inside)) { seen[i] = 1; queue.push(i); }
   for (let k = 0; k < queue.length; k++) for (const next of around(queue[k])) if (!seen[next] && cellKind[next] & CELL.inside && Math.abs(ground[next] + rise[next] - ground[queue[k]] - rise[queue[k]]) <= climb(next, queue[k])) { seen[next] = 1; queue.push(next); }
+  // 通路の上の席に囲まれて、下の床からは行けない席も、2 つめの床として扱う
+  for (let i = 0; i < count; i++) if (cellKind[i] & CELL.inside && !seen[i]) above.set(i, ground[i] + rise[i]);
+  // いちばん外側の 2 m は歩けない縁にする（カメラがうしろの壁の外へ出ないように）
+  const isSeat = (i) => above.has(i) || cellKind[i] & CELL.inside && seen[i];
+  const rim = [...above.keys()].filter((i) => { const x = left + i % width + 0.5, z = top + Math.floor(i / width) + 0.5, far = shape.farOf(x, z); return [1, 2].some((more) => { const c = cellOf(x + (x - center[0]) / far * more, z + (z - center[1]) / far * more); return c < 0 || !isSeat(c); }); });
+  for (const i of rim) above.delete(i);
+  // 下の方の客席から、段を上って行ける所だけを、2 つめの床にする
+  const high = (i) => above.get(i) ?? ground[i] + rise[i], reached = [...cellKind.keys()].filter((i) => cellKind[i] & CELL.inside && seen[i] && room[i] === 255);
+  for (let k = 0; k < reached.length; k++) for (const next of around(reached[k])) if (above.has(next) && !(cellKind[next] & CELL.upper) && Math.abs(high(next) - high(reached[k])) <= CLIMB[2]) { cellKind[next] |= CELL.upper; reached.push(next); }
+  for (const i of rim) cellKind[i] |= CELL.upper | CELL.rim;
+  const uppers = cellKind.filter((k) => k & CELL.upper && !(k & CELL.rim)).length;
+  console.log(`通路の上の客席 ${uppers} m²、歩けない縁 ${rim.length} m²（つながらない所 ${above.size - uppers} m²）`);
   let lost = 0, grass = 0;
-  for (let i = 0; i < count; i++) if (cellKind[i] & CELL.inside) { if (!seen[i]) { cellKind[i] = cellKind[i] & ~(3 | CELL.inside) | CELL.blocked; lost++; } else if (field[i]) grass++; }
+  for (let i = 0; i < count; i++) if (cellKind[i] & CELL.inside) { if (!seen[i] && !(cellKind[i] & CELL.upper)) { cellKind[i] = cellKind[i] & ~(3 | CELL.inside) | CELL.blocked; lost++; } else if (field[i]) grass++; }
   console.log(`球場の中：客席 ${seats} m²、グラウンド ${grass} m²、つながらず入れない所 ${lost} m²`);
   for (const gate of gates) console.log(`口 ${gate.turn} 度：${ring[1]} → ${gate.to.toFixed(1)} m（壁は ${gate.wall.toFixed(1)} m まで）、高さ ${shape.heightAt(gate.turn, (ring[0] + ring[1]) / 2).toFixed(1)} → ${gate.high.toFixed(1)} m`);
   return { shape, rows, edge: smooth, rise: rise_, gates };
