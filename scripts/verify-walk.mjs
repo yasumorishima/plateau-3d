@@ -186,6 +186,33 @@ try {
   }));
   check('球場の階段を、下から上まで上れる', stairs.length === 7 && stairs.every(({ stuck, top, high }) => stuck === null && Math.abs(top - high) < 1.2), stairs.map(({ stuck, top }) => (stuck === null ? `${top.toFixed(1)} m` : `${stuck} m で止まる`)).join('、'));
 
+  // 球場の中：2 階の通路からどの口を通っても客席に出られ、階段でグラウンドへ降りられる。外の道すじは、中を通り抜けない
+  const arena = await page.evaluate(async () => {
+    const { capture } = globalThis, { bowl } = capture, before = capture.state();
+    const at = (turn, far) => { const way = turn * Math.PI / 180; return { x: bowl.center[0] + Math.sin(way) * far, z: bowl.center[1] - Math.cos(way) * far }; };
+    const walk = (spots) => spots.every(({ x, z }, i) => !i || capture.canStep(spots[i - 1], x, z));
+    const line = (turn, from, to) => Array.from({ length: Math.ceil(Math.abs(to - from) / 0.25) + 1 }, (_, i, all) => at(turn, from + (to - from) * i / (Math.ceil(Math.abs(to - from) / 0.25))));
+    const ring = (bowl.ring[0] + bowl.ring[1]) / 2, gates = bowl.cuts.filter((cut) => !cut.isStair), stairs = bowl.cuts.filter((cut) => cut.isStair);
+    const shut = gates.filter((gate) => !walk(line(gate.turn, gate.to + 0.5, ring))).map(({ turn }) => turn);
+    const steep = stairs.filter((stair) => !walk(line(stair.turn, ring, 30))).map(({ turn }) => turn);
+    const beside = stairs.map((stair) => { const near = gates.reduce((a, b) => (Math.abs(b.turn - stair.turn) < Math.abs(a.turn - stair.turn) ? b : a)), step = Math.sign(near.turn - stair.turn) / 8; return walk(Array.from({ length: Math.round((near.turn - stair.turn) / step) + 1 }, (_, i) => at(stair.turn + step * i, ring))); });
+    const through = [];
+    let tried = 0;
+    for (let turn = 0; turn < 360; turn += 20) {
+      const { x, z } = at(turn, 118);
+      // 旗に着くと案内のカードが開くので、旗の近くには立たない
+      if (capture.isBuilding(x, z) || [...capture.spots, ...capture.exits].some((spot) => Math.hypot(spot.x - x, spot.z - z) < 30)) continue;
+      tried++;
+      capture.place(x, z, 0);
+      await new Promise((resolve) => { setTimeout(resolve, 250); });
+      if (capture.route()?.points.slice(1).some(([px, pz]) => capture.isArena(px, pz))) through.push(turn);
+    }
+    capture.place(before.x, before.z, 0);
+    return { gates: gates.length, shut, steep, beside, through, tried };
+  });
+  check('球場の口を通って客席に出て、グラウンドへ降りられる', arena.gates === 10 && !arena.shut.length && !arena.steep.length && arena.beside.every(Boolean), `口 ${arena.gates} か所（通れない口 ${arena.shut.length}、降りられない階段 ${arena.steep.length}）`);
+  check('外の道すじは、球場の中を通り抜けない', !arena.through.length && arena.tried >= 8, arena.through.length ? `通り抜けた向き ${arena.through.join('・')} 度` : `${arena.tried} の向きから確かめた`);
+
   // 川の橋：歩いて渡れる。津波のときは、無理なく避けられるなら渡らない（橋を避けないと、ここからは大岡川を渡る）
   const bridges = await page.evaluate(() => [[-539, -160], [-526, -192], [-475, -245], [-439, -309], [-425, -386]].filter(([x, z]) => globalThis.capture.isOverWater(x, z) && [2, 3, 4].includes(globalThis.capture.kindAt(x, z))).length);
   check('川の橋が、歩ける道になっている', bridges === 5, `${bridges} 本（5 本）`);

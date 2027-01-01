@@ -1,24 +1,32 @@
 // 模型から作った、建物の外側の形と歩ける床（scripts/bake-model.mjs が作る model.bin）
 import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial, Vector3 } from 'three';
-import { STAIR } from './field.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createBowl, TURNS } from './bowl.js';
+import { INSIDE, STAIR } from './field.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { passPlace, SURFACE_GLSL } from './surface.js';
 
-// マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）。stair は階段の上
-export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8, stair: 16 };
+// マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）。stair は階段の上、inside は球場の中（客席・グラウンド・そこへ抜ける口）
+export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8, stair: 16, inside: 32 };
 export const RISER = 0.17; // m。作り直す階段の 1 段の高さの目安（本物の段数を数えたものではない）
 export const LOOK = { wall: 0, floor: 1, ceiling: 2, tower: 3, base: 4, brick: 5, brickFloor: 6, band: 7 }; // base は低い壁、brick はれんが色の低い壁、band は上の縁の紺色の帯
 
-// ファイルの並び：left・top・幅・奥行き（1 マス 1 m）・点の数・番号の数（Int32）、点の場所（Uint16 の cm。x・高さ＋5 m・z）、番号（Uint16）、
-// 地面からの床の高さ（Uint16 の cm）、点の質感（LOOK）、マスの種類（CELL）、頭の上の空き（10 cm ごと。255 は天井なし）
-export async function loadModel(url) {
+// ファイルの並び：left・top・幅・奥行き（1 マス 1 m）・点の数・番号の数・客席の段の数・口の数（Int32）、点の場所（Uint16 の cm。x・高さ＋5 m・z）、番号（Uint16）、
+// 地面からの床の高さ（Uint16 の cm）、あれば球場の中（Uint16 の cm。向きごとのグラウンドの端、向きと段ごとの客席の高さ、口ごとの [通路に出る所, その高さ, 壁と天井の終わる所]）、点の質感（LOOK）、マスの種類（CELL）、頭の上の空き（10 cm ごと。255 は天井なし）
+export async function loadModel(url, plan) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   const buffer = await new Response(res.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
   let offset = 0;
   const read = (Type, length) => { const part = new Type(buffer, offset, length); offset += part.byteLength; return part; };
-  const [left, top, width, height, points, corners] = read(Int32Array, 6), cells = width * height;
-  const model = { left, top, width, height, position: read(Uint16Array, points * 3), index: read(Uint16Array, corners), rise: read(Uint16Array, cells), look: read(Uint8Array, points), kinds: read(Uint8Array, cells), room: read(Uint8Array, cells) };
+  const [left, top, width, height, points, corners, rows, gates] = read(Int32Array, 8), cells = width * height;
+  // 1 マス 1 m の表とは別に、向きと段ごとの高さを持つ
+  function readBowl() {
+    const meters = (length) => Float32Array.from(read(Uint16Array, length), (v) => v / 100);
+    const edge = meters(TURNS), rise = meters(TURNS * rows), ends = meters(gates * 3);
+    return createBowl({ ...plan, gates: plan.gates.map((turn, i) => ({ turn, to: ends[i * 3], high: ends[i * 3 + 1], wall: ends[i * 3 + 2] })) }, { rows, edge, rise });
+  }
+  const model = { left, top, width, height, position: read(Uint16Array, points * 3), index: read(Uint16Array, corners), rise: read(Uint16Array, cells), bowl: rows ? readBowl() : null, look: read(Uint8Array, points), kinds: read(Uint8Array, cells), room: read(Uint8Array, cells) };
   model.cellAt = (x, z) => {
     const column = Math.floor(x - left), row = Math.floor(z - top);
     return column < 0 || row < 0 || column >= width || row >= height ? -1 : row * width + column;
@@ -47,6 +55,7 @@ export function createModelMesh({ left, top, position, index, look }, uniforms) 
   geometry.setAttribute('position', new BufferAttribute(places, 3));
   geometry.setAttribute('look', new BufferAttribute(looks, 1));
   geometry.computeVertexNormals();
+  const shared = mergeVertices(geometry, 1e-3); // 向きまで同じ点は 1 つにして、点の計算を減らす
   const material = new MeshLambertMaterial({ side: 2 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -64,10 +73,18 @@ export function createModelMesh({ left, top, position, index, look }, uniforms) 
           : vLook < 3.5 ? vec3(0.94, 0.95, 0.95) * worn : vLook < 4.5 ? vec3(0.92, 0.91, 0.89) * worn : vLook < 5.5 ? vec3(0.36, 0.19, 0.12) * worn : vLook < 6.5 ? paving(vPlace.xz) * vec3(0.9, 0.5, 0.35) : vec3(0.018, 0.045, 0.19) * worn * (0.92 + 0.16 * step(0.5, fract(side.x * 0.8)));`)
       .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\noutgoingLight = withReach(outgoingLight, vPlace.xz);\n#include <opaque_fragment>');
   };
-  const mesh = new Mesh(geometry, material);
+  const mesh = new Mesh(shared, material);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+// 客席の上に立つ壁（スコアボードや屋根の席）か。作り直した客席の中でも、これは残す
+function isAboveSeats({ bowl }, places, corners) {
+  if (!bowl) return false;
+  const [a, b, c] = corners.map((i) => places.subarray(i * 3, i * 3 + 3)), x = (a[0] + b[0] + c[0]) / 3, z = (a[2] + b[2] + c[2]) / 3;
+  const turn = bowl.turnOf(x, z), far = bowl.farOf(x, z), seats = bowl.heightAt(turn, far), flat = Math.abs((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])); // 上から見た広さの 2 倍
+  return seats > 0 && far > bowl.edgeAt(turn) - 3 && flat < 0.5 && Math.max(a[1], b[1], c[1]) > seats + (far > bowl.edgeAt(turn) + 3 ? 3 : 6); // 端の近くは、グラウンドの壁を残さないよう、ずっと高いものだけ
 }
 
 // 読んだタイルから、模型に替える所（cut）の面を抜く。toLocal は、タイルの座標から画面の座標への変換
@@ -83,7 +100,7 @@ export function cutBuilding(model, scene, toLocal) {
     for (let i = 0; i < count; i += 3) {
       const [a, b, c] = [i, i + 1, i + 2].map((k) => order?.[k] ?? k);
       const cell = model.cellAt((places[a * 3] + places[b * 3] + places[c * 3]) / 3, (places[a * 3 + 2] + places[b * 3 + 2] + places[c * 3 + 2]) / 3);
-      if (cell < 0 || !(model.kinds[cell] & CELL.cut)) kept.push(a, b, c);
+      if (cell < 0 || !(model.kinds[cell] & CELL.cut) || isAboveSeats(model, places, [a, b, c])) kept.push(a, b, c);
     }
     if (kept.length < count) mesh.geometry.setIndex(new BufferAttribute(new Uint32Array(kept), 1));
   });
@@ -115,6 +132,10 @@ export function layFloors(model, town) {
     if (model.kinds[cell] & CELL.stair) town.onDeck[at] = STAIR;
     if (kind !== CELL.deck) return;
     town.onDeck[at] ||= 1;
+    if (model.kinds[cell] & CELL.inside) {
+      town.onDeck[at] = INSIDE;
+      town.kinds[at] = KIND.land;
+    }
     for (let k = 0; k < 3; k++) town.depths[at * 3 + k] = Math.max(0, town.depths[at * 3 + k] - rise * 25); // 床より上に来る水だけ
   });
 }

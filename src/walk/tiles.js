@@ -29,16 +29,17 @@ const WALL_PHOTO = /* glsl */`
   bool isPlain = plainBox.z > plainBox.x && length((vPlace.xz - (plainBox.xy + plainBox.zw) * 0.5) / (plainBox.zw - plainBox.xy)) < 0.57; // 四角に内側から接する楕円より、少し広く。球場など、窓の並ぶ建物ではない所
   if (isPlain) diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), pow(diffuseColor.rgb, vec3(0.88)), diffuseColor.r < max(diffuseColor.g, diffuseColor.b) ? 1.7 : 1.1), 0.0); // 客席と芝の色を、白っぽくしない
   else diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.74));
-  {
-    vec3 dx = dFdx(vPlace), dy = dFdy(vPlace);
+  float near = 1.0 - smoothstep(35.0, 110.0, distance(vPlace, cameraPosition));
+  vec3 dx = dFdx(vPlace), dy = dFdy(vPlace);
+  vec2 slideX = dFdx(vMapUv), slideY = dFdy(vMapUv);
+  if (near > 0.0) { // 遠い壁には、窓も細かいざらつきも見えない
     float meters = max(length(dx) + length(dy), 1e-5);
-    float pixels = (length(dFdx(vMapUv) * vec2(textureSize(map, 0))) + length(dFdy(vMapUv) * vec2(textureSize(map, 0)))) / meters;
+    float pixels = (length(slideX * vec2(textureSize(map, 0))) + length(slideY * vec2(textureSize(map, 0)))) / meters;
     vec3 face = normalize(cross(dx, dy));
     float coarse = (1.0 - smoothstep(14.0, 20.0, pixels)) * (1.0 - smoothstep(0.25, 0.4, abs(face.y)));
     if (isPlain) coarse = 0.0;
-    float near = 1.0 - smoothstep(35.0, 110.0, distance(vPlace, cameraPosition));
     vec2 grain = vec2(vPlace.x + vPlace.z, vPlace.y);
-    diffuseColor.rgb *= 0.92 + 0.16 * fine(grain, 16.0);
+    diffuseColor.rgb *= 1.0 + 0.16 * (fine(grain, 16.0) - 0.5) * near;
     if (coarse * near > 0.0) {
       vec3 flat_ = pow(textureLod(map, vMapUv, max(log2(pixels * 4.0), 0.0)).rgb, vec3(0.74)); // まわり数 m の平均の色
       flat_ = mix(flat_, vec3(dot(flat_, vec3(0.33))) + 0.04, 0.35) + 0.05;

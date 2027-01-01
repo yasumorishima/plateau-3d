@@ -5,6 +5,7 @@
 // PLATEAU の建物は、屋根をまっすぐ下ろした塊で、下をくぐる通路や外側のスロープが無い。
 // 屋根や客席は写真の付いた PLATEAU を残し、外側だけを模型の形に替える。
 // scene.json の model：file は STL、scale は 1 mm が何 m か、turn は上から見て時計回りの角度（度）、at は [x, 高さ, z] のずれ（m）、building は替える建物の gml:id
+// bowl は球場の中（客席・グラウンド）。center は客席の弧の中心、first はいちばん内側の段の始まり（中心からの m）、ring は横の通路、gates は客席から 2 階の通路へ抜ける口の向き（北から時計回りの度）、stairs は客席からグラウンドへ降りる階段の向きと長さ、home は本塁、axis は本塁から二塁への向き
 // stairs は作り直す階段。from（上がり口）から to（上の端）まで [x, z]、wide は幅、low と high は下と上の高さ（m）。模型の段は 1 段 0.8 m ほどと粗いので、位置・幅・高さだけを使い、段は細かくする
 import { readFile, writeFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
@@ -12,6 +13,7 @@ import { createFrame } from '../src/frame.js';
 import { decodePng } from '../src/png.js';
 import { BLOCKED, KIND } from '../src/walk/kinds.js';
 import { CLIMB } from '../src/walk/field.js';
+import { createBowl, FLOOR, PITCH, TURNS } from '../src/walk/bowl.js';
 import { CELL, LOOK, RISER } from '../src/walk/model.js';
 import { createReader, DEG, get } from './readTiles.mjs';
 
@@ -43,16 +45,18 @@ const [left, top] = [bounds[0][0], bounds[1][0]], width = bounds[0][1] - left, h
 const around = (cell) => [cell % width && cell - 1, cell % width < width - 1 && cell + 1, cell - width, cell + width].filter((n) => n !== false && n >= 0 && n < count);
 
 // 上から見て、マスの中心が三角形に入るごとに set(マスの番号, 高さ) を呼ぶ。中心は、辺にちょうど乗らないよう少しずらす
-function paint([a, b, c], set) {
+function paint([a, b, c], set, fine = 1) {
+  if (fine > 1) [a, b, c] = [a, b, c].map(([x, y, z]) => [(x - left) * fine + left, y, (z - top) * fine + top]);
+  const columns = width * fine;
   const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
   if (Math.abs(area) < 1e-7) return;
   const range = (axis, from, size) => [Math.max(0, Math.floor(Math.min(a[axis], b[axis], c[axis]) - from - 0.5)), Math.min(size - 1, Math.ceil(Math.max(a[axis], b[axis], c[axis]) - from - 0.5))];
-  const [i0, i1] = range(0, left, width), [j0, j1] = range(2, top, height);
+  const [i0, i1] = range(0, left, columns), [j0, j1] = range(2, top, height * fine);
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const x = left + i + 0.5013 - a[0], z = top + j + 0.5017 - a[2];
       const p = (x * (c[2] - a[2]) - (c[0] - a[0]) * z) / area, q = ((b[0] - a[0]) * z - x * (b[2] - a[2])) / area;
-      if (p >= 0 && q >= 0 && p + q <= 1) set(j * width + i, a[1] + p * (b[1] - a[1]) + q * (c[1] - a[1]));
+      if (p >= 0 && q >= 0 && p + q <= 1) set(j * columns + i, a[1] + p * (b[1] - a[1]) + q * (c[1] - a[1]));
     }
   }
 }
@@ -91,11 +95,14 @@ const ground = new Float32Array(count), wasBlocked = new Uint8Array(count);
 const photo = new Float32Array(count).fill(-Infinity); // 建物の、いちばん高い面
 const eachTriangle = createReader({ walk, frame: createFrame(walk), datasetOf: (dataset) => catalog.datasets.find((d) => d.id === dataset) });
 let found = 0;
+const FINE = 4; // 球場の中の端を細かく読むための、1 m あたりのマスの数
+const shell = new Float32Array(count * FINE * FINE).fill(-Infinity);
 for (const dataset of walk.footprints) {
   await eachTriangle(dataset, (a, b, c, table, batch) => {
     if ((table['gml:id']?.[batch] ?? table.attributes?.[batch]?.['gml:id']) !== model.building) return;
     found++;
     paint([a, b, c].map((p) => p.toArray()), (cell, y) => { photo[cell] = Math.max(photo[cell], y); });
+    paint([a, b, c].map((p) => p.toArray()), (cell, y) => { shell[cell] = Math.max(shell[cell], y); }, FINE);
   });
 }
 if (!found) throw new Error(`建物が見つかりません：${model.building}`);
@@ -222,6 +229,95 @@ for (let i = 0; i < count; i++) {
   else if (isBuilding[i] || around(i).some((n) => isBuilding[n])) cellKind[i] |= CELL.cut;
 }
 
+// ---- 球場の中：客席の面の高さを向きと段ごとに読み、歩ける床にする
+const bowl = walk.model.bowl && bakeBowl(walk.model.bowl);
+function bakeBowl(plan) {
+  const { center, first, ring } = plan, FAR = 116, rows = Math.ceil((FAR - first) / PITCH), step = Math.PI * 2 / TURNS;
+  const edge = new Float32Array(TURNS), rise_ = new Float32Array(TURNS * rows);
+  const place = (i, far) => [center[0] + Math.sin(i * step) * far, center[1] - Math.cos(i * step) * far];
+  const readShell = (x, z) => { const i = Math.floor((x - left) * FINE), j = Math.floor((z - top) * FINE); return i < 0 || j < 0 || i >= width * FINE || j >= height * FINE ? -Infinity : shell[j * width * FINE + i]; };
+  const middle = (list) => { const sorted = list.filter((v) => v > 0).sort((a, b) => a - b); return sorted.length > list.length / 2 ? sorted[sorted.length >> 1] : 0; };
+  const raw = new Float32Array(TURNS * rows);
+  for (let i = 0; i < TURNS; i++) {
+    let far = 30;
+    while (far < 100 && readShell(...place(i, far)) === -Infinity) far += 0.1;
+    edge[i] = far;
+    for (let k = 0, last = 0; k < rows; k++) {
+      const q = first + (k + 0.5) * PITCH, [x, z] = place(i, q), y = readShell(x, z), cell = cellOf(x, z);
+      if (q < far) continue;
+      if (cell < 0 || !isPhoto[cell] || last && Math.abs(y - last) > 2) { if (last && !(cell >= 0 && isTower[cell])) break; continue; }
+      raw[i * rows + k] = last = y;
+    }
+  }
+  // となりの向きとならして、面の継ぎ目の段をなくす。通路（ring）は平らにする
+  const at = (i, k) => raw[(i + TURNS) % TURNS * rows + k];
+  const ringRows = [...Array(rows).keys()].filter((k) => first + (k + 0.5) * PITCH > ring[0] && first + (k + 0.5) * PITCH < ring[1]);
+  for (let i = 0; i < TURNS; i++) {
+    for (let k = 0; k < rows; k++) rise_[i * rows + k] = at(i, k) ? middle([-2, -1, 0, 1, 2].map((d) => at(i + d, k))) || at(i, k) : 0;
+    const flat = ringRows.map((k) => rise_[i * rows + k]).filter(Boolean);
+    for (const k of ringRows) if (rise_[i * rows + k]) rise_[i * rows + k] = flat.reduce((a, b) => a + b) / flat.length;
+    for (let k = 1; k < rows; k++) if (rise_[i * rows + k] && rise_[i * rows + k - 1]) rise_[i * rows + k] = Math.max(rise_[i * rows + k], rise_[i * rows + k - 1]);
+  }
+  // グラウンドの端より内側も、いちばん前の段の高さで埋める（となりの向きと端の位置が違っても、つながるように）
+  for (let i = 0; i < TURNS; i++) {
+    const front = rise_.subarray(i * rows, (i + 1) * rows).findIndex(Boolean);
+    for (let k = 0; k < front; k++) rise_[i * rows + k] = rise_[i * rows + front];
+  }
+  const smooth = edge.map((v, i) => (edge[(i + TURNS - 1) % TURNS] + v * 2 + edge[(i + 1) % TURNS]) / 4);
+  // 口が、2 階の通路に出る所
+  const gates = plan.gates.map((turn) => {
+    const way = turn * DEG;
+    for (let far = ring[1] + 2; far < 112; far += 0.25) {
+      const cell = cellOf(center[0] + Math.sin(way) * far, center[1] - Math.cos(way) * far);
+      if (cell < 0 || kindOf(cell) !== CELL.deck) continue;
+      const high = ground[cell] + rise[cell], isSolid = (q) => { const c = cellOf(center[0] + Math.sin(way) * q, center[1] - Math.cos(way) * q); return hits[c].filter((y) => y < high + 1).length % 2 === 1; };
+      let wall = far + 0.5; // 客席の裏の壁が終わる所
+      while (wall > ring[1] + 4 && !isSolid(wall)) wall -= 0.1;
+      return { turn, to: far + 0.5, high, wall: wall > ring[1] + 4 ? wall + 0.1 : far + 0.5 };
+    }
+    throw new Error(`口が通路に着きません：${turn} 度`);
+  });
+  const shape = createBowl({ ...plan, gates }, { rows, edge: smooth, rise: rise_ });
+  const isDeckBefore = cellKind.map((k) => ((k & 3) === CELL.deck || (k & 3) === CELL.ground ? 1 : 0));
+  let seats = 0;
+  for (let i = 0; i < count; i++) {
+    const x = left + i % width + 0.5, z = top + Math.floor(i / width) + 0.5, far = shape.farOf(x, z), turn = shape.turnOf(x, z), cut = shape.cutAt(turn, far, 0.35);
+    if (far > FAR) continue;
+    const isField = far < shape.edgeAt(turn), y = cut ? shape.floorOf(cut, far) : isField ? FLOOR : isTower[i] ? 0 : shape.heightAt(turn, far);
+    if (!y) continue;
+    cellKind[i] = cellKind[i] & ~CELL.photo | CELL.cut; // 写真の客席は、作り直した形に替える
+    if (isDeckBefore[i] && !isField && !(cut && far < cut.to - 1)) continue; // 下が 2 階の通路になっている客席は、通路を歩く
+    cellKind[i] = cellKind[i] & ~3 | CELL.deck | CELL.inside;
+    rise[i] = Math.max(0, y - ground[i]);
+    room[i] = cut && shape.isCovered(cut, turn, far) ? Math.round(shape.HEAD * 10) : 255;
+    seats += !isField && !cut;
+  }
+  // 外の通路から、口・客席・階段を通って、グラウンドまで歩けるか
+  const climb = (a, b) => CLIMB[[a, b].filter((i) => cellKind[i] & (CELL.stair | CELL.inside)).length], seen = new Uint8Array(count), queue = [];
+  for (let i = 0; i < count; i++) if (isDeckBefore[i] && !(cellKind[i] & CELL.inside)) { seen[i] = 1; queue.push(i); }
+  for (let k = 0; k < queue.length; k++) for (const next of around(queue[k])) if (!seen[next] && cellKind[next] & CELL.inside && Math.abs(ground[next] + rise[next] - ground[queue[k]] - rise[queue[k]]) <= climb(next, queue[k])) { seen[next] = 1; queue.push(next); }
+  let lost = 0, grass = 0;
+  for (let i = 0; i < count; i++) if (cellKind[i] & CELL.inside) { if (!seen[i]) { cellKind[i] = cellKind[i] & ~(3 | CELL.inside) | CELL.blocked; lost++; } else if (field[i]) grass++; }
+  console.log(`球場の中：客席 ${seats} m²、グラウンド ${grass} m²、つながらず入れない所 ${lost} m²`);
+  for (const gate of gates) console.log(`口 ${gate.turn} 度：${ring[1]} → ${gate.to.toFixed(1)} m（壁は ${gate.wall.toFixed(1)} m まで）、高さ ${shape.heightAt(gate.turn, (ring[0] + ring[1]) / 2).toFixed(1)} → ${gate.high.toFixed(1)} m`);
+  return { shape, rows, edge: smooth, rise: rise_, gates };
+}
+// 口の中にかかる模型の面は使わない
+function isInGate([x, y, z]) {
+  if (!bowl) return false;
+  const far = bowl.shape.farOf(x, z), cut = bowl.shape.cutAt(bowl.shape.turnOf(x, z), far, 0.1);
+  return Boolean(cut) && !cut.isStair && y > bowl.shape.floorOf(cut, far) - 0.3 && y < bowl.shape.floorOf(cut, far) + bowl.shape.HEAD;
+}
+
+// 三角形のどこかが口の中にかかるか
+function touchesGate([a, b, c]) {
+  if (!bowl) return false;
+  const N = Math.min(24, Math.ceil(Math.max(Math.hypot(...a.map((v, k) => v - b[k])), Math.hypot(...b.map((v, k) => v - c[k])), Math.hypot(...c.map((v, k) => v - a[k]))) / 0.5));
+  let inside = 0, all = 0;
+  for (let i = 0; i <= N; i++) for (let j = 0; i + j <= N; j++) { all++; inside += isInGate(a.map((v, k) => (v * i + b[k] * j + c[k] * (N - i - j)) / N)); }
+  return inside > 0 && inside < all;
+}
+
 // ---- 使う三角形
 const beside = field.slice(); // グラウンドと、そのまわり 4 m。フェンスは写真の付いた PLATEAU だけにする
 for (let round = 0; round < 4; round++) {
@@ -233,7 +329,7 @@ function isUsed([x, y, z]) {
   const cell = cellOf(x, z);
   if (cell < 0 || y < BASE - 0.3 && !body[cell]) return false;
   if (!body[cell] && !around(cell).some((n) => body[n])) return false;
-  if (beside[cell]) return false;
+  if (beside[cell] || isInGate([x, y, z])) return false;
   return !(isPhoto[cell] && y > photo[cell] - NEAR);
 }
 const kept = [];
@@ -241,7 +337,8 @@ function keep(t, depth = 0) {
   const middle = middleOf(t), uses = [middle, ...t.map((p) => p.map((v, axis) => v * 0.85 + middle[axis] * 0.15))].map(isUsed);
   const lengths = t.map((p, k) => Math.hypot(...p.map((v, axis) => v - t[(k + 1) % 3][axis])));
   const longest = lengths.indexOf(Math.max(...lengths));
-  if (depth < 12 && lengths[longest] > 1 && uses.some((used) => used !== uses[0])) { // 使う所と使わない所にまたがる三角形は、割って決める
+  const isGate = touchesGate(t);
+  if (depth < 16 && lengths[longest] > (isGate ? 0.3 : 1) && (isGate || uses.some((used) => used !== uses[0]))) { // 使う所と使わない所にまたがる三角形は、割って決める
     const a = t[longest], b = t[(longest + 1) % 3], c = t[(longest + 2) % 3], m = a.map((v, axis) => (v + b[axis]) / 2);
     keep([a, m, c], depth + 1);
     keep([m, b, c], depth + 1);
@@ -317,8 +414,9 @@ for (const t of kept.flatMap(splitWall).flatMap(splitBand)) {
   }
 }
 if (looks.length > 65535) throw new Error(`点が多すぎます：${looks.length}`);
-const head = new Int32Array([left, top, width, height, looks.length, index.length]);
-const parts = [head, new Uint16Array(positions), new Uint16Array(index), Uint16Array.from(rise, (v) => Math.round(v * 100)), new Uint8Array(looks), cellKind, room];
+const head = new Int32Array([left, top, width, height, looks.length, index.length, bowl?.rows ?? 0, bowl?.gates.length ?? 0]);
+const parts = [head, new Uint16Array(positions), new Uint16Array(index), Uint16Array.from(rise, (v) => Math.round(v * 100)),
+  ...(bowl ? [Uint16Array.from(bowl.edge, (v) => Math.round(v * 100)), Uint16Array.from(bowl.rise, (v) => Math.round(v * 100)), Uint16Array.from(bowl.gates.flatMap(({ to, high, wall }) => [to, high, wall]), (v) => Math.round(v * 100))] : []), new Uint8Array(looks), cellKind, room];
 const file = deflateSync(Buffer.concat(parts.map((part) => Buffer.from(part.buffer, part.byteOffset, part.byteLength))), { level: 9 });
 await writeFile(new URL('model.bin', folder), file);
 console.log(`模型の三角形 ${triangles.length} 枚のうち ${index.length / 3} 枚、点 ${looks.length} 個、${width}×${height} m、${(file.length / 1024).toFixed(0)} KB`);

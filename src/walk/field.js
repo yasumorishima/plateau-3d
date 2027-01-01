@@ -5,7 +5,8 @@ import { isNarrow, WIDTHS } from './width.js';
 // 1 マスで上り下りできる段差 m。どちらも階段の外・片方が階段・両方が階段のとき（bake-walk.mjs の STEP は、はじめの値と合わせる）
 export const CLIMB = [0.6, 0.8, 1.1];
 export const STAIR = 2; // onDeck の値。階段の上
-export const climbOf = ({ onDeck }, from, to) => CLIMB[(onDeck[from] === STAIR) + (onDeck[to] === STAIR)];
+export const INSIDE = 3; // 球場の中。客席の段は階段と同じように上り下りできる
+export const climbOf = ({ onDeck }, from, to) => CLIMB[(onDeck[from] >= STAIR) + (onDeck[to] >= STAIR)];
 export const UNREACHED = 255;
 // 8 つの向き [列, 行]。0〜3 が縦横、4〜7 が斜め
 export const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
@@ -17,10 +18,11 @@ const BESIDE_WALL = 5;
 const OUTSIDE = WEIGHT[KIND.street]; // 範囲の外の道を 1 m 進む重さ。範囲の中の道すじは、平均で歩道の 1.22 倍だった
 const YARD = 60; // 建物に近い土地（建物の敷地）を 1 m 進む重さ。公園の中ほどなど、建物から離れた土地は WEIGHT のまま
 // 2 階の通路や建物の下（onDeck）も同じ重さ。催しのときに入れないことがあるので、近道には使わない
+const INDOORS = 600; // 球場の中を 1 m 進む重さ。ふだんは入れないので、外から外へ通り抜ける道には使わない。中にいるときは、外へ出る道を案内する
 const LOTS = [KIND.land, KIND.planting, KIND.rail];
 // town のマスを 1 m 進む重さ。0 は通れない
 const ON_STEPS = [1, 8, 2, 8]; // 段差の無い所・階段の上・そのまわり・縁石（steps.js）に掛ける重さ。まわりも階段と同じ重さにすると、脇を回っても得にならず階段を通る。効き目は docs/how-it-works.md
-export const weightAt = ({ kinds, nearWall, onDeck, steps }, cell) => (onDeck[cell] || nearWall[cell] && LOTS.includes(kinds[cell]) ? YARD : WEIGHT[kinds[cell]] ?? 0) * ON_STEPS[steps[cell]];
+export const weightAt = ({ kinds, nearWall, onDeck, steps }, cell) => (onDeck[cell] === INSIDE ? INDOORS : onDeck[cell] || nearWall[cell] && LOTS.includes(kinds[cell]) ? YARD : WEIGHT[kinds[cell]] ?? 0) * ON_STEPS[steps[cell]];
 export const DEEP = 0.5; // m。ひざの上。これより深い水を「深い水」とする
 const DEEPEST = 3; // m。これより深い水は、同じ重さにする
 // 避けたいものがある所の重さの倍率を、マスの番号から答える関数。avoid は { water: 水の種類の番号, strength }（深い水）か { narrow: true, strength }（狭い道）か { wall: true, strength }（建物に近い所。strength 倍）。無ければ 1 倍
