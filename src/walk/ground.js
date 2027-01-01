@@ -392,6 +392,7 @@ export function createTint(town, opacity) {
 }
 
 export const createSurfaceUniforms = () => ({
+  overPhoto: { value: null }, overPlace: { value: new Vector4() }, overPower: { value: 0 }, // 屋根に使う航空写真と、その置き方。読めたら overPower を 1 にする（outside.js）
   noiseMap: { value: createNoise() }, night: { value: 0 }, time: { value: 0 }, lampMap: { value: null }, reachMap: { value: null }, reachPower: { value: 0 }, reachColors: { value: REACH_COLORS.map((color) => new Color(color)) }, townBox: { value: new Vector4() },
   waterBody: { value: new Color('#5d6350') }, // 街にあふれた水は、泥でにごっている
 });

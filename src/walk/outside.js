@@ -89,6 +89,10 @@ export async function createOutside(town, { bounds, toLocal, uniforms, onError }
         if (isSea > 0.0) outgoingLight = mix(outgoingLight, waterLook(vPlace, 9.0, reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.01))).rgb, isSea);
         #include <opaque_fragment>`);
   };
+  // 写真の無い建物の屋根にも、同じ航空写真を使う（tiles.js）
+  uniforms.overPhoto.value = photo.map;
+  uniforms.overPlace.value.copy(photo.matrix);
+  uniforms.overPower.value = 1;
   const mesh = new Mesh(geometry, material);
   mesh.renderOrder = 1;
   return splitMesh(mesh, { left: town.left - MARGIN, top: town.top - MARGIN, width: town.width + MARGIN * 2 }, { size: 500 });

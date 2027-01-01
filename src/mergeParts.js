@@ -8,6 +8,7 @@ export const NO_PHOTO = -100;
 // - count：点の数、index：三角形の点の番号の配列（無ければ、点の順のまま）
 // - matrix・normalMatrix：部品の置き方（three.js の Matrix4・Matrix3 の中身）
 // - textured：写真を使う部品か、tint：掛ける色 [r, g, b]、gray：全部の点が同じ灰色なら、その明るさ
+// - varied：建物ごとに違う数（0 より大きく 1 まで）を、色の 4 つ目に入れるか
 export function mergeParts({ hasPhoto, parts }) {
   let vertices = 0, indices = 0;
   for (const { count, index } of parts) {
@@ -26,7 +27,7 @@ export function mergeParts({ hasPhoto, parts }) {
     // データによって並べ方や数の形式が違うので、配列をそのまま写さず 1 点ずつ読む
     const at = reader(part.position), colorAt = part.color && reader(part.color), uvAt = textured && reader(part.uv);
     const facing = part.normal ? reader(part.normal) : reader(faceNormals(at, count, part.index));
-    const tone = part.gray ?? 1;
+    const tone = part.gray ?? 1, marks = part.varied && markBuildings(at, count, part.index);
     for (let k = 0; k < count; k++) {
       const x = at(k, 0), y = at(k, 1), z = at(k, 2);
       const p = (v + k) * 3, n = (v + k) * 4;
@@ -42,6 +43,7 @@ export function mergeParts({ hasPhoto, parts }) {
       color[n] = tint[0] * (colorAt ? colorAt(k, 0) : tone) * 65535;
       color[n + 1] = tint[1] * (colorAt ? colorAt(k, 1) : tone) * 65535;
       color[n + 2] = tint[2] * (colorAt ? colorAt(k, 2) : tone) * 65535;
+      if (marks) color[n + 3] = marks[k];
       if (uv) {
         uv[(v + k) * 2] = uvAt ? uvAt(k, 0) : NO_PHOTO;
         uv[(v + k) * 2 + 1] = uvAt ? uvAt(k, 1) : NO_PHOTO;
@@ -67,6 +69,36 @@ export function mergeParts({ hasPhoto, parts }) {
 
 export const buffersOf = (merged) => merged.flatMap(({ position, normal, color, uv, index }) => (
   [position, normal, color, uv, index].filter(Boolean).map(({ buffer }) => buffer)));
+
+// 点ごとに、つながった三角形のまとまり（おおよそ建物 1 つ）で同じになる数 1〜65535 を返す
+const GRID = 0.05, HALF = 2 ** 16; // m。これより近い点は同じ点とみる／1 つの向きのマスの数の半分
+function markBuildings(at, count, index) {
+  const parent = new Uint32Array(count), corners = new Map(), marks = new Uint16Array(count);
+  const rootOf = (k) => { while (parent[k] !== k) k = parent[k] = parent[parent[k]]; return k; };
+  const origin = [0, 1, 2].map((c) => (count ? at(0, c) : 0));
+  for (let k = 0; k < count; k++) {
+    let key = 0;
+    for (let c = 0; c < 3; c++) key = key * HALF * 2 + Math.min(Math.max(Math.round((at(k, c) - origin[c]) / GRID) + HALF, 0), HALF * 2 - 1);
+    const first = corners.get(key);
+    parent[k] = first ?? k;
+    if (first === undefined) corners.set(key, k);
+  }
+  const total = index ? index.length : count, cornerAt = (i) => (index ? index[i] : i);
+  for (let i = 0; i < total; i += 3) {
+    const root = rootOf(cornerAt(i));
+    parent[rootOf(cornerAt(i + 1))] = root;
+    parent[rootOf(cornerAt(i + 2))] = root;
+  }
+  // 読む順が変わっても同じ色になるよう、まとまりのいちばん端の点の場所から決める
+  const edge = new Map();
+  for (let k = 0; k < count; k++) {
+    const root = rootOf(k), reach = at(k, 0) + at(k, 1) * 1.37 + at(k, 2) * 0.71;
+    if (!(edge.get(root) >= reach)) edge.set(root, reach);
+  }
+  for (const [root, reach] of edge) edge.set(root, 1 + (Math.imul(Math.round(reach * 4), 0x9e3779b1) >>> 16) % 65535);
+  for (let k = 0; k < count; k++) marks[k] = edge.get(rootOf(k));
+  return marks;
+}
 
 // k 番目の点の、c 番目の数字を読む関数を返す。整数で入っている数字は 0〜1（符号つきなら -1〜1）に直す
 function reader({ array, stride, offset, normalized }) {
