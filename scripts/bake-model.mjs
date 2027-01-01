@@ -309,6 +309,11 @@ function bakeBowl(plan) {
   // 下の方の客席から、段を上って行ける所だけを、2 つめの床にする
   const high = (i) => above.get(i) ?? ground[i] + rise[i], reached = [...cellKind.keys()].filter((i) => cellKind[i] & CELL.inside && seen[i] && room[i] === 255);
   for (let k = 0; k < reached.length; k++) for (const next of around(reached[k])) if (above.has(next) && !(cellKind[next] & CELL.upper) && Math.abs(high(next) - high(reached[k])) <= CLIMB[2]) { cellKind[next] |= CELL.upper; reached.push(next); }
+  // 照明塔などの根もとから 2 m も、同じ理由で縁にする
+  for (let i = 0; i < count; i++) {
+    const x = left + i % width + 0.5, z = top + Math.floor(i / width) + 0.5, far = shape.farOf(x, z), turn = shape.turnOf(x, z);
+    if (cellKind[i] & CELL.inside && seen[i] && far > shape.edgeAt(turn) + 3 && !shape.cutAt(turn, far, 0.35) && [1, 2].some((more) => !shape.heightAt(turn, far + more))) rim.push(i);
+  }
   for (const i of rim) cellKind[i] |= CELL.upper | CELL.rim;
   const uppers = cellKind.filter((k) => k & CELL.upper && !(k & CELL.rim)).length;
   console.log(`通路の上の客席 ${uppers} m²、歩けない縁 ${rim.length} m²（つながらない所 ${above.size - uppers} m²）`);

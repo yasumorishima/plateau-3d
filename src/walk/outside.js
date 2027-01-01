@@ -2,7 +2,7 @@
 // 歩いている間は見えないので、初めて飛び立つときに読む。標高（10 m メッシュ）と航空写真は地理院タイル
 import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial } from 'three';
 import { decodePng } from '../png.js';
-import { createPhoto } from './ground.js';
+import { createPhoto, splitMesh } from './ground.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { passPlace, SURFACE_GLSL, WATER_GLSL } from './surface.js';
 
@@ -91,5 +91,5 @@ export async function createOutside(town, { bounds, toLocal, uniforms, onError }
   };
   const mesh = new Mesh(geometry, material);
   mesh.renderOrder = 1;
-  return mesh;
+  return splitMesh(mesh, { left: town.left - MARGIN, top: town.top - MARGIN, width: town.width + MARGIN * 2 }, { size: 500 });
 }

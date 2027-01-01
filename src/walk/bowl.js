@@ -10,6 +10,7 @@ const HEAD = 2.2, SLAB = 0.25; // m。口の中の、頭の上の空きと、上
 const RISER = 0.17;
 const RAD = Math.PI / 180, STEP = 360 / TURNS;
 const PART = { tread: 0, riser: 1, seat: 2, back: 3, fence: 4, wall: 5, step: 6 };
+export const SEAT_PARTS = [PART.seat, PART.back];
 
 // bowl は scene.json の model.bowl。edge は向きごとのグラウンドの端（中心からの m）、rise は [向き×段] の高さ m（0 は客席なし）
 export function createBowl({ center, first, ring, gates, stairs }, { rows, edge, rise }) {
@@ -157,6 +158,7 @@ export function createBowlMesh(bowl, { home, axis }, uniforms) {
   group.add(createFieldMesh(bowl, { home, axis }, uniforms));
   return {
     group,
+    stands: sectors.map(({ near }) => near), // 近くで見る形
     update({ x, y, z }) {
       for (const { near, far } of sectors) {
         const { center: middle, radius } = near.geometry.boundingSphere, isNear = Math.hypot(middle.x - x, middle.y - y, middle.z - z) < NEAR + radius * 0.5;
@@ -184,7 +186,8 @@ function createStandMaterial(uniforms, { center, first }) {
         float far = length(off), turn = degrees(atan(off.x, -off.y));
         float aisle = abs(fract(turn / 6.0) - 0.5) * 6.0 * 0.01745 * far; // 縦の通路（6 度ごと）の真ん中からの m
         vec2 side = vec2(vPlace.x + vPlace.z, vPlace.y);
-        vec3 concreteLook = concrete(vPlace.xz) * 1.02;
+        bool isFar = distance(vPlace, cameraPosition) > 70.0; // 遠くでは、細かいむらは見えない。計算を省く
+        vec3 concreteLook = (isFar ? farConcrete(vPlace.xz) : concrete(vPlace.xz)) * 1.02;
         vec3 seatLook = vec3(0.014, 0.062, 0.215);
         float rowAt = BOWL_FIRST + BOWL_PITCH * floor((far - BOWL_FIRST) / BOWL_PITCH), block = 6.0 * 0.0174533 * rowAt; // 段の内側の端と、縦の通路の間の長さ m
         if (vPart < 0.5) { // 段の上
