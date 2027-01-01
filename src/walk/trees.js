@@ -32,9 +32,10 @@ function leafTexture() {
   return map;
 }
 
-// 遠くの木は、大きめの葉のかたまりを少なく付ける。近くの木との入れかえは MOVE m 動くごと
-const NEAR = 70, MOVE = 8; // m
-const FAR_SHARE = 0.32; // 葉の枚数の割合
+// 遠くの木ほど、大きめの葉のかたまりを少なく付ける。入れかえは、カメラが MOVE m 動くごと
+// far はここまで（m）、share は葉の枚数の割合、wide は葉のかたまりの大きさ
+const TIERS = [{ far: 70, share: 1, wide: 1 }, { far: 200, share: 0.32, wide: 1.6 }, { far: Infinity, share: 0.16, wide: 2.2 }];
+const MOVE = 8; // m
 
 // 半径 1 の丸い樹冠。wide は葉のかたまりの大きさ。葉の絵を貼った板を、球の外側に寄せて散らす
 function crown(count, seed, wide = 1) {
@@ -87,6 +88,7 @@ export function createTrees(trees, town, { leaves, uniforms }) {
   const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map, alphaTest: 0.5 });
   const barkMaterial = new MeshLambertMaterial({ color: '#4a4038' });
   barkMaterial.onBeforeCompile = fadeNear;
+  const farTrunk = new CylinderGeometry(0.7, 1, 1, 5, 1, true).translate(0, 0.5, 0); // 枝は葉に隠れる
   const trunk = mergeGeometries([
     new CylinderGeometry(0.7, 1, 1, 8).translate(0, 0.5, 0),
     ...[0, 2.1, 4.2].map((angle) => new CylinderGeometry(0.25, 0.5, 0.5, 6).translate(0, 0.25, 0).rotateZ(0.09).translate(0, 0.9, 0).rotateY(angle)),
@@ -94,36 +96,39 @@ export function createTrees(trees, town, { leaves, uniforms }) {
   const KINDS = 3; // 葉の付き方の違う形
   const matrix = new Matrix4(), turn = new Quaternion(), place = new Vector3(), size = new Vector3();
   const next = random(31);
-  const trunks = new InstancedMesh(trunk, barkMaterial, trees.length);
-  const crownsOf = (count, wide) => Array.from({ length: KINDS }, (_, k) => new InstancedMesh(crown(count, 100 + k * 17, wide), leafMaterial, Math.ceil(trees.length / KINDS)));
-  const crowns = crownsOf(leaves, 1), farCrowns = crownsOf(Math.round(leaves * FAR_SHARE), 1.6), known = [];
-  [...crowns, ...farCrowns].forEach((mesh) => { mesh.customDepthMaterial = depthMaterial; mesh.count = 0; mesh.frustumCulled = false; });
-  trees.forEach(([x, z, tall], i) => {
+  const tiers = TIERS.map(({ far, share, wide }, t) => ({
+    far,
+    trunks: new InstancedMesh(t ? farTrunk : trunk, barkMaterial, trees.length),
+    crowns: Array.from({ length: KINDS }, (_, k) => new InstancedMesh(crown(Math.round(leaves * share), 100 + k * 17, wide), leafMaterial, Math.ceil(trees.length / KINDS))),
+  }));
+  const meshes = tiers.flatMap(({ trunks, crowns }) => [trunks, ...crowns]), known = [];
+  trees.forEach(([x, z, tall]) => {
     const height = Math.max(tall, 2.5), ground = town.heightAt(x, z) - 0.1;
     const wide = Math.min(height * 0.27, 3.4) * (0.9 + next() * 0.2);
     turn.setFromAxisAngle(UP, next() * 6.28);
-    trunks.setMatrixAt(i, matrix.compose(place.set(x, ground, z), turn, size.set(0.1 + height * 0.012, height * 0.5, 0.1 + height * 0.012)));
+    const trunkMatrix = new Matrix4().compose(place.set(x, ground, z), turn, size.set(0.1 + height * 0.012, height * 0.5, 0.1 + height * 0.012));
     matrix.compose(place.set(x, ground + height * 0.66, z), turn, size.set(wide, height * 0.36, wide));
-    known.push({ x, z, y: ground + height * 0.66, matrix: matrix.clone(), color: new Color(0.88 + next() * 0.2, 0.92 + next() * 0.12, 0.85 + next() * 0.2) });
+    known.push({ x, z, y: ground + height * 0.66, matrix: matrix.clone(), trunkMatrix, color: new Color(0.88 + next() * 0.2, 0.92 + next() * 0.12, 0.85 + next() * 0.2) });
   });
-  for (const mesh of [trunks, ...crowns, ...farCrowns]) {
-    mesh.castShadow = true;
-    mesh.receiveShadow = mesh === trunks;
+  for (const mesh of meshes) {
+    const isTrunk = mesh.material === barkMaterial;
+    if (!isTrunk) mesh.customDepthMaterial = depthMaterial;
+    Object.assign(mesh, { count: 0, frustumCulled: false, castShadow: true, receiveShadow: isTrunk });
     group.add(mesh);
   }
-  trunks.computeBoundingSphere();
   let last = null;
-  // カメラに近い木だけを細かい葉にする
+  // カメラに近い木だけを細かい形にする
   function update({ x, y, z }) {
     if (last && Math.hypot(x - last.x, y - last.y, z - last.z) < MOVE) return;
     last = { x, y, z };
-    [...crowns, ...farCrowns].forEach((mesh) => { mesh.count = 0; });
+    meshes.forEach((mesh) => { mesh.count = 0; });
     known.forEach((tree, i) => {
-      const mesh = (Math.hypot(tree.x - x, tree.y - y, tree.z - z) < NEAR ? crowns : farCrowns)[i % KINDS];
+      const distance = Math.hypot(tree.x - x, tree.y - y, tree.z - z), { trunks, crowns } = tiers.find(({ far }) => distance < far), mesh = crowns[i % KINDS];
+      trunks.setMatrixAt(trunks.count++, tree.trunkMatrix);
       mesh.setMatrixAt(mesh.count, tree.matrix);
       mesh.setColorAt(mesh.count++, tree.color);
     });
-    [...crowns, ...farCrowns].forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; });
+    meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; });
   }
   return { group, update };
 }

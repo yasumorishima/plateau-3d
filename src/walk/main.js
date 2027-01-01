@@ -18,6 +18,7 @@ import { createHero, HERO_HEIGHT } from './hero.js';
 import { createInput } from './input.js';
 import { createPanel, depthWords } from './panel.js';
 import { createCars, createFlag, createLamps } from './things.js';
+import { createBowlMesh } from './bowl.js';
 import { createModelMesh, layFloors, loadModel, paveUnder, RISER } from './model.js';
 import { createTiles, loadTilesets } from './tiles.js';
 import { createTrees } from './trees.js';
@@ -111,7 +112,7 @@ const nightUniforms = createNightUniforms();
 let failed = 0;
 let shadowsDirty = true;
 const cannotLoad = (error) => { panel.fail('街のデータを読み込めませんでした。通信を確かめて、開き直してください。'); throw error; };
-const model = models[`${folder}/model.bin`] && await loadModel(models[`${folder}/model.bin`]).catch(cannotLoad);
+const model = models[`${folder}/model.bin`] && await loadModel(models[`${folder}/model.bin`], walk.model.bowl).catch(cannotLoad);
 const list = lists[`${folder}/tilesets.bin`];
 const tilesets = createTiles({
   walk,
@@ -151,11 +152,13 @@ const trees = createTrees(map.trees, town, { leaves: quality.leaves, uniforms: s
 scene.add(ground.mesh, createCenterLines(town, map.roads), lamps.mesh, cars.group, trees.group);
 const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
 floods.forEach(({ mesh }) => scene.add(mesh));
+const bowlMesh = model?.bowl ? createBowlMesh(model.bowl, walk.model.bowl, surfaceUniforms) : null; // 球場の客席とグラウンド
 const LAND_OPACITY = { walk: 0.2, bird: 0.45 }; // 歩く高さでは、街が実物らしく見えるように薄くする
 const tint = createTint(town, LAND_OPACITY.walk);
 scene.add(tint.group);
 if (model) {
   scene.add(createModelMesh(model, surfaceUniforms));
+  if (model.bowl) scene.add(bowlMesh.group);
   layFloors(model, town);
 }
 
@@ -301,7 +304,10 @@ function setFly(on) {
 function land() {
   if (flight.isLanding) return;
   const { x, z, heading: way } = flight.at;
-  const street = LANDING.map((radius) => route.streetNear(Math.round(x - Math.sin(way) * 30), Math.round(z - Math.cos(way) * 30), radius)).find(Boolean);
+  const ahead = [x - Math.sin(way) * 30, z - Math.cos(way) * 30];
+  // 球場の上では、グラウンドや客席に降りる
+  const street = [ahead, [x, z]].find(([px, pz]) => town.isArena(px, pz) && !town.ceilings[town.cellAt(px, pz)])
+    ?? LANDING.map((radius) => route.streetNear(...ahead.map(Math.round), radius)).find(Boolean);
   if (!street) { tell('降りられる道を探しています。少し進んでから、もう一度押してください'); return; }
   const y = town.heightAt(...street), [sx, sz] = street;
   flight.land({ x: sx, y, z: sz, way: openWay(sx, sz, Math.atan2(x - sx, z - sz)) });
@@ -692,12 +698,14 @@ function placeCamera(seconds, now) {
   let free = back;
   if (!view.bird && !isFlying) {
     for (let d = 0.8; d <= back; d += 0.4) {
-      if (town.isBuilding(focus.x + dx * d, focus.z + dz * d)) { free = Math.max(1.6, d - 0.7); break; }
+      // 客席へ抜ける口の壁も、建物と同じに見る
+      const cx = focus.x + dx * d, cz = focus.z + dz * d;
+      if (town.isBuilding(cx, cz) || town.isArena(cx, cz) && town.heightAt(cx, cz) > focus.y + Math.sin(pitch) * d + 2.5) { free = Math.max(1.6, d - 0.7); break; }
     }
   }
   reach = free < reach ? free : reach + (free - reach) * Math.min(1, seconds * 3);
   wanted.set(focus.x + dx * reach, focus.y + Math.sin(pitch) * reach, focus.z + dz * reach);
-  wanted.y = Math.max(wanted.y, town.heightAt(wanted.x, wanted.z) + 0.6, town.heightAt(wanted.x, wanted.z) + depthNow(wanted.x, wanted.z) + 0.4);
+  wanted.y = Math.max(wanted.y, town.heightAt(wanted.x, wanted.z) + (town.isArena(wanted.x, wanted.z) && !town.ceilings[town.cellAt(wanted.x, wanted.z)] ? 1.5 : 0.6), town.heightAt(wanted.x, wanted.z) + depthNow(wanted.x, wanted.z) + 0.4);
   const ceiling = town.ceilings[town.cellAt(wanted.x, wanted.z)] ?? 0;
   if (isFlying && town.isBuilding(wanted.x, wanted.z)) wanted.y = Math.max(wanted.y, flight.roofAt(wanted.x, wanted.z) + 1.5);
   if (ceiling && !view.bird && !isFlying) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
@@ -793,7 +801,7 @@ function updateTag() {
 const measure = params.has('measure') ? createMeasure($('measure')) : null;
 $('measure').hidden = !measure;
 const fitResolution = createResolution(renderer);
-let last = performance.now();
+let last = performance.now(), wasArena = false;
 renderer.setAnimationLoop((now) => {
   const seconds = MathUtils.clamp((now - last) / 1000, 0.001, 0.25);
   last = now;
@@ -801,6 +809,9 @@ renderer.setAnimationLoop((now) => {
   clouds.mesh.position.set(at.x, 0, at.z);
   const speed = move(seconds);
   at.y = town.heightAt(at.x, at.z);
+  const isArena = town.isArena(at.x, at.z) && !flight?.isFlying;
+  if (isArena && !wasArena) tell('球場の中です。ふだんは自由に入れません。段や階段は、計算で作った目安です');
+  wasArena = isArena;
   if (waterIndex >= 0) {
     rise = Math.min(1, rise + seconds / RISE_SECONDS);
     floods[waterIndex].rise.value = MathUtils.smoothstep(rise, 0, 1);
@@ -830,6 +841,7 @@ renderer.setAnimationLoop((now) => {
   placeCamera(seconds, now);
   followCamera();
   trees.update(camera.position);
+  bowlMesh?.update(camera.position);
   if (!view.range) tilesets.forEach((tiles) => tiles.update());
   updateShadows(now);
   updateHud(now);
@@ -892,6 +904,8 @@ if (params.has('capture')) {
     heightAt: town.heightAt,
     isOnSteps: town.isOnSteps,
     isOnCurb: town.isOnCurb,
+    isArena: town.isArena,
+    bowl: model?.bowl,
     isOnDeck: (x, z) => town.onDeck[town.cellAt(x, z)] > 0,
     isOverWater: (x, z) => town.overWater[town.cellAt(x, z)] > 0,
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),

@@ -30,7 +30,7 @@ export async function loadRoofs(url, town) {
 export function createFlight(town, roofAt) {
   let phase = null; // null（歩いている）・'up'（飛び立つ）・'fly'・'down'（降りる）
   let x = 0, y = 0, z = 0, heading = 0, speed = 0, rise = 0, bank = 0, landing = null, isTurning = false;
-  const solidAt = (px, pz) => (town.isBuilding(px, pz) ? roofAt(px, pz) : -Infinity);
+  const solidAt = (px, pz) => (town.isBuilding(px, pz) ? roofAt(px, pz) : town.isArena(px, pz) ? town.heightAt(px, pz) : -Infinity);
   const middle = [town.left + town.width / 2, town.top + town.height / 2];
   const isNearEdge = (px, pz) => px < town.left + EDGE || pz < town.top + EDGE || px > town.left + town.width - EDGE || pz > town.top + town.height - EDGE;
 

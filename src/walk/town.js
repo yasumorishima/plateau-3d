@@ -4,7 +4,7 @@ import { BLOCKED, KIND } from './kinds.js';
 import { describeLand } from './land.js';
 import { NEAR_WALL, OVER_WATER } from './width.js';
 import { createSteps, createSlopes, STEPS, CURB } from './steps.js';
-import { climbOf, findCarriage, STAIR } from './field.js';
+import { climbOf, findCarriage, INSIDE, STAIR } from './field.js';
 
 const EDGE = 1.2; // m。となりのマスとの差がこれより大きければ、床の端とみなす
 
@@ -67,6 +67,7 @@ export async function loadTown({ groundUrl, waterUrl, landUrl, map, stairs, curb
     isOnSteps(x, z) { const cell = cellAt(x, z); return cell >= 0 && steps[cell] === STEPS; }, // 街の階段の上か
     isOnCurb(x, z) { const cell = cellAt(x, z); return cell >= 0 && steps[cell] === CURB; }, // 5 cm 以上の縁石の所か
     isStair: (x, z) => onDeck[cellAt(x, z)] === STAIR,
+    isArena: (x, z) => onDeck[cellAt(x, z)] === INSIDE, // 球場の中か
     isInside: (x, z) => cellAt(x, z) >= 0,
     // from から to へ踏み出せるか
     canStep(from, x, z) {
