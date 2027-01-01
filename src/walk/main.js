@@ -1,5 +1,5 @@
 // 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
-import './shadows.js';
+import { SHADOW_LAYER } from './shadows.js';
 import { isNarrow } from './width.js';
 import { Color, DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createReach, REACH_MINUTES } from './reach.js';
@@ -94,6 +94,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.setScalar(quality.shadowSize);
 sun.shadow.normalBias = 0.12;
 Object.assign(sun.shadow.camera, { left: -SHADOW_RANGE, right: SHADOW_RANGE, top: SHADOW_RANGE, bottom: -SHADOW_RANGE, near: 10, far: 900 });
+sun.shadow.camera.layers.enable(SHADOW_LAYER);
 const skyUniforms = createSkyUniforms();
 const surfaceUniforms = { ...skyUniforms, ...createSurfaceUniforms() };
 const clouds = createClouds(2900, surfaceUniforms.noiseMap);
@@ -783,6 +784,7 @@ function updateShadows(now) {
   if (!shadowsDirty || now - shadowTime < SHADOW_INTERVAL) return;
   sun.target.position.copy(at);
   sun.position.copy(skyUniforms.sunDirection.value).multiplyScalar(450).add(at);
+  trees.castAround(at.x, at.z, SHADOW_RANGE * 1.5);
   renderer.shadowMap.needsUpdate = true;
   shadowsDirty = false;
   shadowTime = now;
@@ -874,6 +876,7 @@ renderer.setAnimationLoop((now) => {
   hero.glow.lerp(nightGlow(hero.group.position), Math.min(1, seconds * 5));
   hero.group.rotation.y = heading;
   hero.group.scale.setScalar(size);
+  hero.setShade(skyUniforms.sunDirection.value, 1 - surfaceUniforms.night.value);
   hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000, flight: isFlying ? flight.pose(now / 1000) : undefined });
   cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1, blocksView);
   spots.forEach(({ flag }) => flag.spin(now / 1000));

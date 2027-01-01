@@ -1,6 +1,7 @@
 // 街路樹。位置と高さは PLATEAU のデータ、葉の付き方は計算で付ける（木の種類を表すものではない）
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Quaternion, RGBADepthPacking, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { castShadow, SHADOW_LAYER } from './shadows.js';
 
 const UP = new Vector3(0, 1, 0);
 function random(seed) {
@@ -69,6 +70,24 @@ function crown(count, seed, wide = 1) {
   return geometry;
 }
 
+// 影にだけ使う樹冠。葉の絵は 1 点ずつ抜けた所を調べるので、影の表に描くと重い。代わりに、小さな六角の板をたくさん散らす
+const SHADE_LEAVES = 130, SHADE_SIZE = 0.24;
+function shade(seed) {
+  const next = random(seed), position = [], index = [], at = new Vector3(), turn = new Quaternion(), corner = new Vector3();
+  for (let i = 0; i < SHADE_LEAVES; i++) {
+    do at.set(next() * 2 - 1, next() * 2 - 1, next() * 2 - 1); while (at.lengthSq() > 1 || at.lengthSq() < 0.08);
+    at.multiplyScalar(0.62 + 0.45 * at.length());
+    turn.set(next() - 0.5, next() - 0.5, next() - 0.5, next() - 0.5).normalize();
+    const size = SHADE_SIZE * (0.75 + next() * 0.6);
+    for (let k = 0; k < 6; k++) position.push(...corner.set(Math.cos(k * Math.PI / 3) * size, Math.sin(k * Math.PI / 3) * size * 0.75, 0).applyQuaternion(turn).add(at));
+    for (let k = 1; k < 5; k++) index.push(i * 6, i * 6 + k, i * 6 + k + 1);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setIndex(index);
+  return geometry;
+}
+
 // カメラのすぐ手前の木は、カモメと道が隠れないように、近いほど点々と透かす（4.5 m から透け始め、2.5 m で消える）
 const FADE = `#include <clipping_planes_fragment>
 if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= smoothstep(2.5, 4.5, length(vViewPosition))) discard;`;
@@ -85,7 +104,6 @@ export function createTrees(trees, town, { leaves, uniforms }) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
   };
-  const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map, alphaTest: 0.5 });
   const barkMaterial = new MeshLambertMaterial({ color: '#4a4038' });
   barkMaterial.onBeforeCompile = fadeNear;
   const farTrunk = new CylinderGeometry(0.7, 1, 1, 5, 1, true).translate(0, 0.5, 0); // 枝は葉に隠れる
@@ -112,9 +130,29 @@ export function createTrees(trees, town, { leaves, uniforms }) {
   });
   for (const mesh of meshes) {
     const isTrunk = mesh.material === barkMaterial;
-    if (!isTrunk) mesh.customDepthMaterial = depthMaterial;
-    Object.assign(mesh, { count: 0, frustumCulled: false, castShadow: true, receiveShadow: isTrunk });
+    Object.assign(mesh, { count: 0, frustumCulled: false, receiveShadow: isTrunk });
     group.add(mesh);
+  }
+  const shadeMaterial = new MeshLambertMaterial({ side: 2 });
+  const shades = [farTrunk, ...Array.from({ length: KINDS }, (_, k) => shade(200 + k * 17))].map((geometry) => {
+    const mesh = new InstancedMesh(geometry, shadeMaterial, trees.length);
+    Object.assign(mesh, { count: 0, frustumCulled: false });
+    mesh.layers.set(SHADOW_LAYER);
+    castShadow(mesh);
+    group.add(mesh);
+    return mesh;
+  });
+  // 影の範囲（x, z のまわり range m）に影を落とす木だけを、影の形で並べる
+  function castAround(x, z, range) {
+    const [trunks, ...crowns] = shades;
+    shades.forEach((mesh) => { mesh.count = 0; });
+    known.forEach((tree, i) => {
+      if (Math.hypot(tree.x - x, tree.z - z) > range) return;
+      trunks.setMatrixAt(trunks.count++, tree.trunkMatrix);
+      const mesh = crowns[i % KINDS];
+      mesh.setMatrixAt(mesh.count++, tree.matrix);
+    });
+    shades.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
   }
   let last = null;
   // カメラに近い木だけを細かい形にする
@@ -130,5 +168,5 @@ export function createTrees(trees, town, { leaves, uniforms }) {
     });
     meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; });
   }
-  return { group, update };
+  return { group, update, castAround };
 }

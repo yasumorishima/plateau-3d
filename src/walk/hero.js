@@ -1,5 +1,5 @@
 // 主人公：カモメ（ウミネコに似せた形）。水の深さと見くらべられるよう、背の高さはおとなと同じ 1.65 m にしてある
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, SphereGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, Group, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, ShadowMaterial, SphereGeometry, Vector3 } from 'three';
 
 export const HERO_HEIGHT = 1.65;
 const FLOAT_DEPTH = 0.8; // m。これより深いと浮いて泳ぐ
@@ -102,7 +102,6 @@ export function createHero() {
   group.add(body);
   const put = (geometry, material, parent = body) => {
     const mesh = new Mesh(geometry, material);
-    mesh.castShadow = true;
     parent.add(mesh);
     return mesh;
   };
@@ -186,6 +185,26 @@ export function createHero() {
   shadow.scale.z = 1.5;
   shadow.renderOrder = 2;
   group.add(shadow);
+  // 太陽と反対の側へ伸びる影。街の影の表は少し進むごとにしか描き直さないので、いっしょに動く影は別に描く。建物の影の中には出さない
+  const soft = new CircleGeometry(1, 24), long = new ShadowMaterial({ depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  long.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFar;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFar = length(position.xy);');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFar;').replace('( 1.0 - getShadowMask() )', 'getShadowMask() * (1.0 - smoothstep(0.55, 1.0, vFar))');
+  };
+  const streak = new Mesh(soft, long), streakTurn = new Group();
+  streak.receiveShadow = true;
+  streak.renderOrder = 2;
+  streak.rotation.x = -Math.PI / 2;
+  streakTurn.add(streak);
+  group.add(streakTurn);
+  // sun は太陽の向き、power は影の濃さ（0〜1）
+  function setShade(sun, power) {
+    const length = MathUtils.clamp(HERO_HEIGHT * 0.95 * Math.hypot(sun.x, sun.z) / Math.max(sun.y, 0.05), 0.3, 4);
+    streakTurn.rotation.y = Math.atan2(-sun.x, -sun.z) - group.rotation.y;
+    streak.position.set(0, 0.04, length * 0.5);
+    streak.scale.set(0.3, length * 0.5 + 0.25, 1);
+    long.opacity = 0.4 * power;
+  }
 
   const glow = { value: new Color(0, 0, 0) };
   const coats = new Set();
@@ -196,6 +215,7 @@ export function createHero() {
   return {
     group,
     glow: glow.value,
+    setShade,
     // depth は、いまの水の深さ m。speed は進む速さ m/秒。flight は、飛んでいるときの { pitch, bank, effort }（上向き・左への傾き・羽ばたきの強さ 0〜1）
     update(seconds, { speed, depth, time, flight }) {
       const floating = depth > FLOAT_DEPTH;
@@ -221,7 +241,7 @@ export function createHero() {
         lift = 0;
         body.position.y = -0.06 * swing * high;
         body.rotation.set(ease(body.rotation.x, flight?.pitch ?? 0, 5), 0, ease(body.rotation.z, flight?.bank ?? 0, 6));
-        shadow.visible = false;
+        shadow.visible = streak.visible = false;
         return;
       }
       legs.forEach((leg) => { leg.position.y = 0.68; });
@@ -235,7 +255,7 @@ export function createHero() {
       body.position.y = lift + (floating ? Math.sin(time * 1.8) * 0.04 : Math.abs(Math.sin(phase)) * pace * 0.05);
       body.rotation.z = (floating ? Math.sin(time * 1.3) * 0.04 : Math.sin(phase) * pace * 0.05);
       body.rotation.x = -pace * (floating ? 0 : 0.08);
-      shadow.visible = depth < 0.05;
+      shadow.visible = streak.visible = depth < 0.05;
     },
   };
 }

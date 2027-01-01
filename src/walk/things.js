@@ -1,6 +1,7 @@
 // 街灯の灯り・スタンプの旗・車。同じ形をまとめて描く
 import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { castShadow } from './shadows.js';
 
 const UP = new Vector3(0, 1, 0);
 const matrix = new Matrix4(), turn = new Quaternion(), place = new Vector3(), size = new Vector3();
@@ -8,7 +9,8 @@ const matrix = new Matrix4(), turn = new Quaternion(), place = new Vector3(), si
 function instances(geometry, material, count, set) {
   const mesh = new InstancedMesh(geometry, material, count);
   for (let i = 0; i < count; i++) set(mesh, i);
-  mesh.castShadow = mesh.receiveShadow = true;
+  castShadow(mesh);
+  mesh.receiveShadow = true;
   mesh.computeBoundingSphere();
   return mesh;
 }
