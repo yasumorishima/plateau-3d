@@ -97,7 +97,7 @@ Object.assign(sun.shadow.camera, { left: -SHADOW_RANGE, right: SHADOW_RANGE, top
 sun.shadow.camera.layers.enable(SHADOW_LAYER);
 const skyUniforms = createSkyUniforms();
 const surfaceUniforms = { ...skyUniforms, ...createSurfaceUniforms() };
-const clouds = createClouds(2900, surfaceUniforms.noiseMap);
+const clouds = createClouds(2900);
 const fill = new DirectionalLight(); // 太陽の反対側から、影の面を起こす
 const sky = createSky(skyUniforms, 3000);
 scene.add(ambient, sun, sun.target, fill, sky, clouds.mesh);
@@ -894,7 +894,8 @@ renderer.setAnimationLoop((now) => {
   }
   placeCamera(seconds, now);
   followCamera();
-  trees.update(camera.position);
+  trees.update(camera);
+  ground.update(camera.position);
   bowlMesh?.update(camera.position);
   if (!view.range) tilesets.forEach((tiles) => tiles.update());
   updateShadows(now);

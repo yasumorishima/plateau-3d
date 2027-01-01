@@ -37,6 +37,9 @@ function leafTexture() {
 // far はここまで（m）、share は葉の枚数の割合、wide は葉のかたまりの大きさ
 const TIERS = [{ far: 70, share: 1, wide: 1 }, { far: 200, share: 0.32, wide: 1.6 }, { far: Infinity, share: 0.16, wide: 2.2 }];
 const MOVE = 8; // m
+const TURN = 0.14; // これだけ（ラジアン）向きを変えたら、画面に入る木を選び直す
+const NEAR = 25; // m。これより近い木は、向きによらず並べる
+const REACH = 12; // m。木の真ん中から先や根もとまで
 
 // 半径 1 の丸い樹冠。wide は葉のかたまりの大きさ。葉の絵を貼った板を、球の外側に寄せて散らす
 function crown(count, seed, wide = 1) {
@@ -155,13 +158,20 @@ export function createTrees(trees, town, { leaves, uniforms }) {
     shades.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
   }
   let last = null;
-  // カメラに近い木だけを細かい形にする
-  function update({ x, y, z }) {
-    if (last && Math.hypot(x - last.x, y - last.y, z - last.z) < MOVE) return;
-    last = { x, y, z };
+  const forward = new Vector3();
+  // カメラに近い木だけを細かい形にし、画面に入らない木は並べない。少し向きを変えただけなら並べ直さずに済むよう、広めに取る
+  function update(camera) {
+    const { x, y, z } = camera.position;
+    camera.getWorldDirection(forward);
+    if (last && Math.hypot(x - last.x, y - last.y, z - last.z) < MOVE && forward.dot(last.forward) > Math.cos(TURN)) return;
+    last = { x, y, z, forward: forward.clone() };
+    // 画面の四隅までの角度。画面の中心がずれていても（setViewOffset）入るように、1.5 倍の広さで見る
+    const tall = Math.tan(camera.fov * Math.PI / 360), edge = Math.cos(Math.min(Math.atan(Math.hypot(tall, tall * camera.aspect) * 1.5) + TURN, Math.PI / 2));
     meshes.forEach((mesh) => { mesh.count = 0; });
     known.forEach((tree, i) => {
-      const distance = Math.hypot(tree.x - x, tree.y - y, tree.z - z), { trunks, crowns } = tiers.find(({ far }) => distance < far), mesh = crowns[i % KINDS];
+      const dx = tree.x - x, dy = tree.y - y, dz = tree.z - z, distance = Math.hypot(dx, dy, dz);
+      if (distance > NEAR && dx * forward.x + dy * forward.y + dz * forward.z < distance * edge - REACH) return;
+      const { trunks, crowns } = tiers.find(({ far }) => distance < far), mesh = crowns[i % KINDS];
       trunks.setMatrixAt(trunks.count++, tree.trunkMatrix);
       mesh.setMatrixAt(mesh.count, tree.matrix);
       mesh.setColorAt(mesh.count++, tree.color);
