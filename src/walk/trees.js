@@ -91,6 +91,97 @@ function shade(seed) {
   return geometry;
 }
 
+// 離れた木の絵。2 本分を横に並べる。上ほど明るい
+function crownTexture() {
+  const SIZE = 128, next = random(23), canvas = document.createElement('canvas');
+  canvas.width = SIZE * 2;
+  canvas.height = SIZE;
+  const context = canvas.getContext('2d');
+  for (let k = 0; k < 2; k++) {
+    for (let i = 0; i < 620; i++) {
+      const angle = next() * Math.PI * 2, far = Math.sqrt(next()) * 0.43 * (0.86 + 0.14 * Math.sin(angle * 5 + k * 2)), x = Math.cos(angle) * far, y = Math.sin(angle) * far;
+      const shade = (0.42 + 0.5 * (i / 620)) * (0.82 - y * 0.75) * (0.85 + next() * 0.3);
+      context.fillStyle = `rgb(${125 * shade},${146 * shade},${70 * shade})`;
+      context.beginPath();
+      context.ellipse((k + 0.5 + x) * SIZE, (0.5 + y) * SIZE, 5 + next() * 3, 3 + next() * 2, next() * 3.14, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  return map;
+}
+
+// 範囲の外の木。多いので、カメラから CLOSE m より遠い木は、いつもこちらを向く 1 枚の板に絵を貼る。近い木だけを立体にする。影は落とさない
+// 板は CELL 四方ごとにまとめ、画面に入らない所と霧の向こうは描かない。list は [x, z, 高さ, 地面の高さ] の並び
+const CELL = 500, CLOSE = 100, CLOSE_MOST = 400, CLOSE_LEAVES = 26; // m／m／本／1 本の葉のかたまりの数
+export function createFarTrees(list) {
+  const cells = new Map(), group = new Group(), next = random(57), centre = { value: new Vector3(Infinity, 0, 0) };
+  const matrix = new Matrix4(), turn = new Quaternion(), place = new Vector3(), size = new Vector3(), color = new Color(), still = new Quaternion();
+  const trees = list.map(([x, z, tall, ground]) => ({ x, y: ground + tall * 0.5, z, tall: tall * 0.5, wide: tall * 0.42 * (0.85 + next() * 0.3), spin: next() * 6.28, color: [0.72 + next() * 0.2, 0.78 + next() * 0.14, 0.72 + next() * 0.2] }));
+  const put = (mesh, i, { x, y, z, tall, wide, spin, color: [r, g, b] }, isBoard) => {
+    mesh.setMatrixAt(i, matrix.compose(place.set(x, y, z), isBoard ? still : turn.setFromAxisAngle(UP, spin), size.set(wide, tall, wide)));
+    mesh.setColorAt(i, color.setRGB(r, g, b));
+  };
+
+  const board = new BufferGeometry();
+  board.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  board.setAttribute('normal', new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+  board.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
+  board.setIndex([0, 1, 2, 0, 2, 3]);
+  const flat = new MeshLambertMaterial({ map: crownTexture(), alphaTest: 0.4 });
+  flat.onBeforeCompile = (shader) => {
+    shader.uniforms.centre = centre;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 centre;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv.x = (vMapUv.x + step(0.5, fract(instanceMatrix[3].x * 0.37))) * 0.5;')
+      .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz + vec3(0.0, 0.0, 0.7));')
+      .replace('#include <project_vertex>', /* glsl */`
+        vec4 mvPosition = viewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+        // 立体で描いている近い木は、板を消す
+        mvPosition.xy += position.xy * vec2(instanceMatrix[0].x, instanceMatrix[1].y) * 1.12 * step(${CLOSE.toFixed(1)}, distance(instanceMatrix[3].xyz, centre));
+        gl_Position = projectionMatrix * mvPosition;`);
+  };
+  for (const tree of trees) {
+    const key = `${Math.floor(tree.x / CELL)}/${Math.floor(tree.z / CELL)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(tree);
+  }
+  for (const members of cells.values()) {
+    const mesh = new InstancedMesh(board, flat, members.length);
+    members.forEach((tree, i) => put(mesh, i, tree, true));
+    mesh.renderOrder = 0.5; // 建物の後、地面の前に描き、隠れる所を省く
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+  const boards = [...group.children];
+
+  const leafy = new MeshLambertMaterial({ map: leafTexture(), alphaTest: 0.45, side: 2, vertexColors: true });
+  leafy.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
+  };
+  const close = new InstancedMesh(crown(CLOSE_LEAVES, 300, 2), leafy, CLOSE_MOST);
+  close.frustumCulled = false;
+  close.count = 0;
+  group.add(close);
+
+  return {
+    group,
+    // camera から far m より遠いまとまりは、霧に隠れるので描かない
+    update({ position }, far) {
+      for (const mesh of boards) mesh.visible = position.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius < far;
+      if (centre.value.distanceTo(position) < MOVE) return;
+      centre.value.copy(position);
+      let count = 0;
+      for (const tree of trees) if (Math.hypot(tree.x - position.x, tree.y - position.y, tree.z - position.z) < CLOSE && count < CLOSE_MOST) put(close, count++, tree, false);
+      close.count = count;
+      close.visible = count > 0;
+      close.instanceMatrix.needsUpdate = true;
+      if (close.instanceColor) close.instanceColor.needsUpdate = true;
+    },
+  };
+}
+
 // カメラのすぐ手前の木は、カモメと道が隠れないように、近いほど点々と透かす（4.5 m から透け始め、2.5 m で消える）
 const FADE = `#include <clipping_planes_fragment>
 if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= smoothstep(2.5, 4.5, length(vViewPosition))) discard;`;

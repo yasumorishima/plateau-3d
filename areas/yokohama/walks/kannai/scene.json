@@ -12,6 +12,7 @@
   "roads": { "fine": "14100_tran_lod3", "coarse": "14100_tran_lod1" },
   "trees": "14100_veg_SolitaryVegetationObject_lod3",
   "planted": "minatomirai",
+  "far_trees": ["minatomirai", "yamashita"],
   "furniture": "14100_frn_lod3",
   "water": [
     { "id": "tsunami", "name": "津波", "dataset": "14100_tnm_14_1", "shelter": "skhb05",

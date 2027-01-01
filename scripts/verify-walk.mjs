@@ -529,6 +529,7 @@ try {
   check('飛んでいる間も、「あくまで参考」と出典が見えている', await page.locator('#reference').isVisible() && await page.locator('#credit').isVisible());
   check('水の想定を出して飛ぶと、範囲の外に水を出していないと伝える', (await page.locator('#reference').innerText()).includes('水を出しているのは地図の範囲だけ'));
   check('飛ぶと、範囲の外の地面が出て、写真の無い建物にも 1 つずつ色が付く', await page.evaluate(() => globalThis.capture.hasAround() && globalThis.capture.plainKinds() > 30), `${await page.evaluate(() => globalThis.capture.plainKinds())} 種類`);
+  check('範囲の外にも木が並ぶ', await page.evaluate(() => globalThis.capture.farTreeCount()) > 1000, `${await page.evaluate(() => globalThis.capture.farTreeCount())} 本`);
   await shot('fly');
   await page.click('#auto');
   await page.waitForFunction(() => !globalThis.capture.flight().isFlying, null, { timeout: 90000 }).catch(() => {});

@@ -31,6 +31,7 @@ import { loadTown } from './town.js';
 const readings = import.meta.glob('../../areas/*/readings.json', { eager: true, import: 'default' }); // 地名や施設の名前の読み
 const scenes = import.meta.glob('../../areas/*/walks/*/scene.json', { eager: true, import: 'default' });
 const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'default' });
+const farTrees = import.meta.glob('../../areas/*/walks/*/far-trees.bin', { eager: true, query: '?url', import: 'default' }); // 範囲の外の木
 const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import: 'default' }); // 範囲のすぐ外の避難先
 const toiletLists = import.meta.glob('../../areas/*/walks/*/toilets.json', { import: 'default' }); // 市の一覧に無い、公園のトイレ（OpenStreetMap）
 const slopeLists = import.meta.glob('../../areas/*/walks/*/slopes.json', { import: 'default' }); // 続いた坂
@@ -308,13 +309,14 @@ function standOn(px, py) {
 const LANDING = [120, 420]; // m。降りる道を探す広さ。近くに無ければ（海の上など）、広げて探す
 const HINT_TIME = 6000; // ms
 const TELL_TIME = 3500, WARN_TIME = 9000; // ms
-let around = null, aroundMesh = null; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
+let around = null, aroundMesh = null, updateAround = null, farTreeCount = 0; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
 const EDGE_NEAR = 100; // m。歩いていて範囲の端がこれより近いと、外の地面も見える
 function showAround() {
   const toEdge = Math.min(at.x - town.left, town.left + town.width - at.x, at.z - town.top, town.top + town.height - at.z);
   const isWanted = Boolean(flight?.isFlying) || ready && !view.bird && toEdge < EDGE_NEAR;
-  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, onError: () => { failed++; } }).then((mesh) => { scene.add(mesh); aroundMesh = mesh; });
+  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], onError: () => { failed++; } }).then(({ group, trees, update }) => { scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; });
   if (aroundMesh) aroundMesh.visible = isWanted;
+  if (isWanted) updateAround?.(camera, scene.fog.far);
 }
 let flySince = -Infinity, noticeAt = { text: '', until: -Infinity };
 const tell = (text, isStrong = false) => { noticeAt = { text, isStrong, until: performance.now() + (isStrong ? WARN_TIME : TELL_TIME) }; };
@@ -996,6 +998,7 @@ if (params.has('capture')) {
   globalThis.capture = {
     hasAround: () => Boolean(aroundMesh?.visible), // 範囲の外の地面が出ているか
     treeCount: map.trees.length,
+    farTreeCount: () => farTreeCount,
     // 写真の無い建物で、色の違いの種類がいくつあるか
     plainKinds: () => {
       const marks = new Set();
