@@ -52,6 +52,8 @@ export const SURFACE_GLSL = /* glsl */`
   vec3 concrete(vec2 p) { return vec3(0.42, 0.41, 0.39) * (0.86 + 0.24 * stain(p) + 0.1 * (fine(p, 24.0) - 0.5)); }
   vec3 farConcrete(vec2 p) { return vec3(0.42, 0.41, 0.39) * (0.98 + 0.144 * (noise2(p * 0.11) - 0.5)); }
   vec3 grass(vec2 p) { return mix(vec3(0.07, 0.115, 0.035), vec3(0.16, 0.2, 0.075), noise2(p * 0.8) * 0.5 + fine(p, 14.0) * 0.5); }
+  // 範囲の外の航空写真（色の変換をせずに読んだ値）を、明るさにする。範囲の中と同じ pow(色, 0.85) * 0.95 の近似。ずれは 255 段階で 0.4 以内（ごく暗い所は 4 まで）
+  vec3 farPhoto(vec3 raw) { return raw * (0.1081 + raw * (0.7699 + raw * 0.0754)); }
   // 街灯の明かり
   vec3 lampLight(vec2 place) { return night <= 0.0 ? vec3(0.0) : vec3(1.0, 0.78, 0.52) * texture2D(lampMap, (place - townBox.xy) / townBox.zw).r * night; }
   // 歩いて着ける範囲の色を混ぜる。reachMap は、赤が近い方、緑が範囲の全部、青が注意の要る所

@@ -29,7 +29,7 @@ const dracoLoader = new DRACOLoader();
 const WALL_PHOTO = /* glsl */`
   bool isPlain = plainBox.z > plainBox.x && length((vPlace.xz - (plainBox.xy + plainBox.zw) * 0.5) / (plainBox.zw - plainBox.xy)) < 0.57; // 四角に内側から接する楕円より、少し広く。球場など、窓の並ぶ建物ではない所
   if (isPlain) diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), pow(diffuseColor.rgb, vec3(0.88)), diffuseColor.r < max(diffuseColor.g, diffuseColor.b) ? 1.7 : 1.1), 0.0); // 客席と芝の色を、白っぽくしない
-  else diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.74));
+  else { vec3 root = sqrt(diffuseColor.rgb); diffuseColor.rgb = root * sqrt(root); } // 0.75 乗。pow より軽い
   float near = 1.0 - smoothstep(30.0, 75.0, distance(vPlace, cameraPosition));
   vec3 dx = dFdx(vPlace), dy = dFdy(vPlace);
   vec2 slideX = dFdx(vMapUv), slideY = dFdy(vMapUv);
@@ -70,29 +70,40 @@ const PLAIN_LOOK = /* glsl */`
     && vMapUv.x < -50.0
     #endif
   ) {
-    float mark = vColor.a, kind = fract(mark * 17.3), age = fract(mark * 131.7);
-    vec3 facing = normalize(cross(dFdx(vPlace), dFdy(vPlace)));
-    vec3 wall = kind < 0.28 ? vec3(0.50, 0.47, 0.41) : kind < 0.52 ? vec3(0.40, 0.40, 0.39) : kind < 0.72 ? vec3(0.58, 0.56, 0.52) : kind < 0.88 ? vec3(0.40, 0.32, 0.24) : vec3(0.25, 0.17, 0.13);
-    wall *= 0.82 + 0.45 * age;
-    if (abs(facing.y) > 0.5) {
-      if (overPower > 0.0) diffuseColor.rgb = pow(texture2D(overPhoto, vPlace.xz * overPlace.xz + overPlace.yw).rgb, vec3(0.85)) * 0.95;
+    vec3 wall = vWall.rgb;
+    float age = vWall.a;
+    if (vCell.z > 0.5) {
+      if (overPower > 0.0) diffuseColor.rgb = farPhoto(texture2D(overPhoto, vPlace.xz * overPlace.xz + overPlace.yw).rgb);
       else diffuseColor.rgb = mix(vec3(0.27, 0.27, 0.265), wall, 0.25) * (0.8 + 0.4 * stain(vPlace.xz));
     } else {
       bool isNear = distance(vPlace, cameraPosition) < 90.0; // 遠くでは見えない細かい違いは、計算しない
-      vec2 along = normalize(vec2(-facing.z, facing.x));
-      along = normalize(floor(along * 24.0 + 0.5)); // 同じ壁の中で、窓の並びがずれないようにする
-      vec2 cell = vec2(dot(vPlace.xz, along) / mix(2.2, 3.6, age), (vPlace.y + mark * 3.0) / mix(3.0, 3.6, kind));
+      vec2 cell = vCell.xy;
       vec2 f = fract(cell), w = min(max(fwidth(cell), vec2(1e-4)), vec2(1.0));
       float isRow = step(0.62, age); // 横に続く窓の建物
       float pane = mix(windowBand(f.x, 0.2, 0.8, w.x), windowBand(f.x, 0.03, 0.97, w.x), isRow) * windowBand(f.y, 0.3, mix(0.78, 0.7, isRow), w.y);
       vec3 glass = vec3(0.09, 0.105, 0.125);
       if (isNear) {
-        glass *= 0.6 + 0.7 * hash2(floor(cell) + mark);
+        glass *= 0.6 + 0.7 * hash2(floor(cell) + vColor.a);
         wall *= 0.92 + 0.16 * stain(vPlace.xz + vPlace.y);
       }
       float joint = windowBand(f.y, 0.0, 0.05, w.y);
       diffuseColor.rgb = mix(wall * (1.0 - 0.2 * joint), glass, pane * 0.85);
     }
+  }`;
+
+// 壁の色と窓の番号は、点ごとに先に求めておく（画素ごとに求めると重い）。vWall は色と新しさ、vCell は窓の番号と、屋根なら 1
+const PLAIN_VERTEX = /* glsl */`
+  #include <project_vertex>
+  vCell = vec3(0.0);
+  vWall = vec4(0.0);
+  if (vColor.a > 0.0) {
+    float mark = vColor.a, kind = fract(mark * 17.3), age = fract(mark * 131.7);
+    vec3 facing = normalize(mat3(modelMatrix) * normal), at = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    vec3 wall = kind < 0.28 ? vec3(0.50, 0.47, 0.41) : kind < 0.52 ? vec3(0.40, 0.40, 0.39) : kind < 0.72 ? vec3(0.58, 0.56, 0.52) : kind < 0.88 ? vec3(0.40, 0.32, 0.24) : vec3(0.25, 0.17, 0.13);
+    vWall = vec4(wall * (0.82 + 0.45 * age), age);
+    vec2 along = normalize(vec2(-facing.z, facing.x) + vec2(1e-5, 0.0));
+    along = normalize(floor(along * 24.0 + 0.5)); // 同じ壁の中で、窓の並びがずれないようにする
+    vCell = vec3(dot(at.xz, along) / mix(2.2, 3.6, age), (at.y + mark * 3.0) / mix(3.0, 3.6, kind), step(0.5, abs(facing.y)));
   }`;
 
 // 信号や標識のデータには、種類ごとの仮の色が付いている。実物に近い色に替える（値は横浜のデータで調べた）
@@ -203,7 +214,14 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
               if (kind === 'thing') shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', THING_COLOR);
               if (kind === 'building') {
                 addWindows(shader, nightUniforms);
-                shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', PLAIN_LOOK);
+                shader.vertexShader = shader.vertexShader
+                  .replace('#include <common>', '#include <common>\nvarying vec4 vWall;\nvarying vec3 vCell;')
+                  .replace('#include <project_vertex>', PLAIN_VERTEX);
+                shader.fragmentShader = shader.fragmentShader
+                  .replace('#include <common>', '#include <common>\nvarying vec4 vWall;\nvarying vec3 vCell;')
+                  .replace('#include <color_fragment>', PLAIN_LOOK);
+                // addWindows の位置は vPlace と同じなので、2 つは渡さない
+                for (const stage of ['vertexShader', 'fragmentShader']) shader[stage] = shader[stage].replace('varying vec3 vWallPosition;', '').replaceAll('vWallPosition', 'vPlace');
                 // 近くでは、写真の暗い所（ガラス）だけを光らせる。白い壁に四角い灯りが浮かないように
                 shader.fragmentShader = shader.fragmentShader.replace('outgoingLight += lights * upright * windowLight;', `
                   float glassy = 1.0 - smoothstep(0.03, 0.14, dot(diffuseColor.rgb, vec3(0.33)));
@@ -213,6 +231,7 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
             };
             const key = `walk/${kind}/${Boolean(map)}`;
             material.customProgramCacheKey = () => key;
+            material.userData.kind = kind === 'building' ? -2 : -1; // 描く順番（main.js の setOpaqueSort）
             return material;
           },
         });

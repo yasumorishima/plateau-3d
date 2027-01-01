@@ -114,7 +114,7 @@ function crownTexture() {
 
 // 範囲の外の木。多いので、カメラから CLOSE m より遠い木は、いつもこちらを向く 1 枚の板に絵を貼る。近い木だけを立体にする。影は落とさない
 // 板は CELL 四方ごとにまとめ、画面に入らない所と霧の向こうは描かない。list は [x, z, 高さ, 地面の高さ] の並び
-const CELL = 500, CLOSE = 100, CLOSE_MOST = 400, CLOSE_LEAVES = 26; // m／m／本／1 本の葉のかたまりの数
+const CELL = 250, CLOSE = 100, CLOSE_MOST = 400, CLOSE_LEAVES = 26, THIN = 700; // m／m／本／1 本の葉のかたまりの数／m。これより遠い木は、かすんで見えるので半分だけ描く
 export function createFarTrees(list) {
   const cells = new Map(), group = new Group(), next = random(57), centre = { value: new Vector3(Infinity, 0, 0) };
   const matrix = new Matrix4(), turn = new Quaternion(), place = new Vector3(), size = new Vector3(), color = new Color(), still = new Quaternion();
@@ -148,8 +148,13 @@ export function createFarTrees(list) {
     cells.get(key).push(tree);
   }
   for (const members of cells.values()) {
+    for (let i = members.length - 1; i > 0; i--) { // 一部だけ描いても、まんべんなく残るように混ぜる
+      const k = Math.floor(next() * (i + 1));
+      [members[i], members[k]] = [members[k], members[i]];
+    }
     const mesh = new InstancedMesh(board, flat, members.length);
     members.forEach((tree, i) => put(mesh, i, tree, true));
+    mesh.userData.all = members.length;
     mesh.renderOrder = 0.5; // 建物の後、地面の前に描き、隠れる所を省く
     mesh.computeBoundingSphere();
     group.add(mesh);
@@ -169,7 +174,11 @@ export function createFarTrees(list) {
     group,
     // camera から far m より遠いまとまりは、霧に隠れるので描かない
     update({ position }, far) {
-      for (const mesh of boards) mesh.visible = position.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius < far;
+      for (const mesh of boards) {
+        const away = position.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius;
+        mesh.visible = away < far;
+        mesh.count = away > THIN ? Math.ceil(mesh.userData.all / 2) : mesh.userData.all;
+      }
       if (centre.value.distanceTo(position) < MOVE) return;
       centre.value.copy(position);
       let count = 0;
