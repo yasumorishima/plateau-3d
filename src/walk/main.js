@@ -1,6 +1,6 @@
 // 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
 import { isNarrow } from './width.js';
-import { DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Color, DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createReach, REACH_MINUTES } from './reach.js';
 import { DEEP, isOffRoad } from './field.js';
 import { createRoute } from './route.js';
@@ -20,7 +20,7 @@ import { createPanel, depthWords } from './panel.js';
 import { startFurigana } from '../furigana.js';
 import '../furigana.css';
 import { createCars, createFlag, createLamps } from './things.js';
-import { createBowlMesh } from './bowl.js';
+import { createBowlMesh, PITCH } from './bowl.js';
 import { createModelMesh, layFloors, loadModel, paveUnder, RISER } from './model.js';
 import { createTiles, loadTilesets } from './tiles.js';
 import { createTrees } from './trees.js';
@@ -171,6 +171,20 @@ const hero = createHero();
 const roofs = images[`${folder}/roofs.png`] && await loadRoofs(images[`${folder}/roofs.png`], town).catch(cannotLoad);
 const flight = roofs ? createFlight(town, roofs) : null; // 屋根の表が無い場所では、飛べない
 scene.add(hero.group);
+// カモメに当たる夜の照明。街灯は足もとから 9 m の高さまで、球場は客席の上の 50 m まで
+const LAMP = new Color(1.0, 0.78, 0.52), FLOODLIGHT = new Color(0.95, 1.0, 1.05);
+function nightGlow({ x, y, z }) {
+  const { data, width, height } = surfaceUniforms.lampMap.value.image, above = Math.max(0, y - town.heightAt(x, z));
+  const column = Math.floor(x - town.left), row = Math.floor(z - town.top);
+  const lamp = column >= 0 && row >= 0 && column < width && row < height ? data[row * width + column] / 255 * Math.max(0, 1 - above / 9) : 0;
+  const bowl = model?.bowl;
+  let stadium = 0;
+  if (bowl) {
+    const turn = bowl.turnOf(x, z), far = bowl.farOf(x, z), edge = bowl.first + bowl.rows * PITCH, cut = bowl.cutAt(turn, far);
+    if (!cut || !bowl.isCovered(cut, turn, far)) stadium = (1 - MathUtils.smoothstep(far, edge, edge + 20)) * (1 - MathUtils.smoothstep(above, 50, 80));
+  }
+  return LAMP.clone().multiplyScalar(lamp * 0.7).add(FLOODLIGHT.clone().multiplyScalar(stadium * 0.55)).multiplyScalar(surfaceUniforms.night.value);
+}
 const at = new Vector3(), aim = new Vector3();
 {
   const start = frame.toLocal(...walk.start.at, 0), toward = frame.toLocal(...walk.start.toward, 0);
@@ -825,6 +839,7 @@ renderer.setAnimationLoop((now) => {
   if (!view.bird && town.isStair(at.x, at.z)) hero.group.position.y += RISER; // 階段は坂として歩くので、足先が段に埋まらないように上げる
   const isFlying = Boolean(flight?.isFlying);
   if (isFlying) hero.group.position.y = flight.at.y;
+  hero.glow.lerp(nightGlow(hero.group.position), Math.min(1, seconds * 5));
   hero.group.rotation.y = heading;
   hero.group.scale.setScalar(size);
   hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000, flight: isFlying ? flight.pose(now / 1000) : undefined });
@@ -910,6 +925,7 @@ if (params.has('capture')) {
     isOnCurb: town.isOnCurb,
     isArena: town.isArena,
     bowl: model?.bowl,
+    glow: nightGlow, // その場所でカモメに当たる照明
     isOnDeck: (x, z) => town.onDeck[town.cellAt(x, z)] > 0,
     isOverWater: (x, z) => town.overWater[town.cellAt(x, z)] > 0,
     facts: (x, z) => walk.water.map(({ name, short }, i) => [name, town.depthAt(x, z, i), short ?? name]),
