@@ -6,7 +6,7 @@
 // 屋根や客席は写真の付いた PLATEAU を残し、外側だけを模型の形に替える。
 // scene.json の model：file は STL、scale は 1 mm が何 m か、turn は上から見て時計回りの角度（度）、at は [x, 高さ, z] のずれ（m）、building は替える建物の gml:id
 // bowl は球場の中（客席・グラウンド）。center は客席の弧の中心、first はいちばん内側の段の始まり（中心からの m）、ring は横の通路、gates は客席から 2 階の通路へ抜ける口の向き（北から時計回りの度）、stairs は客席からグラウンドへ降りる階段の向きと長さ、home は本塁、axis は本塁から二塁への向き
-// stairs は作り直す階段。from（上がり口）から to（上の端）まで [x, z]、wide は幅、low と high は下と上の高さ（m）。模型の段は 1 段 0.8 m ほどと粗いので、位置・幅・高さだけを使い、段は細かくする
+// stairs は作り直す階段。from（上がり口）から to（上の端）まで [x, z]、wide は幅、low と high は下と上の高さ（m）。模型の段は 1 段 0.8 m ほどと粗いので、位置・幅・高さだけを使い、段と踊り場は src/walk/stairs.js の決まりで並べる
 import { readFile, writeFile } from 'node:fs/promises';
 import { deflateSync } from 'node:zlib';
 import { createFrame } from '../src/frame.js';
@@ -14,7 +14,8 @@ import { decodePng } from '../src/png.js';
 import { BLOCKED, KIND } from '../src/walk/kinds.js';
 import { CLIMB } from '../src/walk/field.js';
 import { createBowl, FLOOR, PITCH, TURNS } from '../src/walk/bowl.js';
-import { CELL, LOOK, RISER } from '../src/walk/model.js';
+import { CELL, LOOK } from '../src/walk/model.js';
+import { createStair, isInStair } from '../src/walk/stairs.js';
 import { createReader, DEG, get } from './readTiles.mjs';
 
 const id = process.argv[2];
@@ -62,20 +63,15 @@ function paint([a, b, c], set, fine = 1) {
 }
 
 // ---- 階段
-const stairs = (model.stairs ?? []).map((stair) => {
-  const [x, z] = stair.from, length = Math.hypot(stair.to[0] - x, stair.to[1] - z), way = [(stair.to[0] - x) / length, (stair.to[1] - z) / length];
-  // 上がり口からの長さと、真ん中の線からの横のずれ
-  const locate = (px, pz) => [(px - x) * way[0] + (pz - z) * way[1], (pz - z) * way[0] - (px - x) * way[1]];
-  return { ...stair, length, locate, spot: (along, side, y) => [x + way[0] * along - way[1] * side, y, z + way[1] * along + way[0] * side] };
-});
-const isInStair = ({ length, wide, locate }, x, z, margin = 0) => { const [along, side] = locate(x, z); return along >= -margin && along <= length + margin && Math.abs(side) <= wide / 2 + margin; };
-function buildStair({ length, wide, low, high, spot }) {
-  const steps = Math.round((high - low) / RISER), out = [], half = wide / 2;
+const stairs = (model.stairs ?? []).map(createStair);
+const NOSING = 0.05; // m。段の角の滑り止めの幅
+const isNosing = ({ locate, treads }, t) => t.every(([x, y, z]) => { const [along] = locate(x, z); return treads.some((one) => Math.abs(one.y - y) < 0.01 && along > one.near - 0.01 && along < one.near + NOSING + 0.01); });
+function buildStair({ wide, low, riser, treads, spot }) {
+  const out = [], half = wide / 2, foot = low - 0.6;
   const quad = (a, b, c, d) => out.push([a, b, c], [a, c, d]);
-  for (let k = 0; k < steps; k++) {
-    const near = length * k / steps, far = length * (k + 1) / steps, y = low + (high - low) * (k + 1) / steps, under = low + (high - low) * k / steps, foot = low - 0.6;
-    quad(spot(near, -half, y), spot(near, half, y), spot(far, half, y), spot(far, -half, y));
-    quad(spot(near, -half, under), spot(near, half, under), spot(near, half, y), spot(near, -half, y));
+  for (const { near, far, y } of treads) {
+    for (const [a, b] of [[near, near + NOSING], [near + NOSING, far]]) quad(spot(a, -half, y), spot(a, half, y), spot(b, half, y), spot(b, -half, y));
+    quad(spot(near, -half, y - riser), spot(near, half, y - riser), spot(near, half, y), spot(near, -half, y));
     for (const side of [-half, half]) quad(spot(near, side, foot), spot(far, side, foot), spot(far, side, y), spot(near, side, y));
   }
   return out;
@@ -126,6 +122,8 @@ const body = new Uint8Array(count);
     if (queue.length > largest.length) largest = queue;
   }
   for (const cell of largest) body[cell] = 1;
+  // 階段の上がり口は、模型の段が低くて形に入らない。地面のまま残すと、次の段との差が大きくなる
+  for (let i = 0; i < count; i++) if (stairs.some((stair) => isInStair(stair, left + i % width + 0.5, top + Math.floor(i / width) + 0.5))) body[i] = 1;
 }
 
 // ---- 歩ける床。まわりの地面から、越えられる段差（CLIMB）で上がって行ける所
@@ -137,10 +135,10 @@ const floors = hits.map((list, cell) => {
     const room = (list[k + 1] ?? Infinity) - list[k];
     if (room >= HEAD && list[k] < DECK_TOP) out.push({ y: list[k], room, isReached: false });
   }
-  // 階段の上は、模型の段のかわりに、上がり口から上の端までまっすぐの坂として歩く
+  // 階段の上は、模型の段のかわりに、踊り場だけ平らな坂として歩く。上がり口では地面と同じ高さから始める
   const x = left + cell % width + 0.5, z = top + Math.floor(cell / width) + 0.5, stair = stairs.find((one) => isInStair(one, x, z));
   if (!stair) return out;
-  const y = stair.low + (stair.high - stair.low) * stair.locate(x, z)[0] / stair.length, above = list.find((v) => v > stair.high + 0.5);
+  const [along] = stair.locate(x, z), y = stair.noseAt(along) - stair.riser * (1 - along / stair.length), above = list.find((v) => v > stair.high + 0.5);
   return [{ y, room: (above ?? Infinity) - y, isReached: false, isStair: true }];
 });
 {
@@ -178,7 +176,7 @@ for (let i = 0; i < count; i++) if (!body[i] && wasBlocked[i] && hits[i].length 
   for (let i = 0; i < count; i++) if ((body[i] || cellKind[i]) && isFree(i) && !seen[i]) { cellKind[i] = CELL.blocked; lost++; }
   stairs.forEach((stair) => {
     const cells = [...cellKind.keys()].filter((i) => isInStair(stair, left + i % width + 0.5, top + Math.floor(i / width) + 0.5));
-    console.log(`階段 ${stair.from} → ${stair.to}：${Math.round((stair.high - stair.low) / RISER)} 段、${cells.length} m² のうち歩ける所 ${cells.filter((i) => cellKind[i] & CELL.stair && kindOf(i) !== CELL.blocked).length} m²`);
+    console.log(`階段 ${stair.from} → ${stair.to}：${stair.steps} 段（奥行き ${(stair.tread * 100).toFixed(0)} cm）、踊り場 ${stair.landings}、${cells.length} m² のうち歩ける所 ${cells.filter((i) => cellKind[i] & CELL.stair && kindOf(i) !== CELL.blocked).length} m²`);
   });
   console.log(`2 階の通路とスロープ ${cellKind.reduce((sum, k) => sum + ((k & 3) === CELL.deck), 0)} m²、くぐれる地面 ${cellKind.reduce((sum, k, i) => sum + ((k & 3) === CELL.ground && wasBlocked[i]), 0)} m²、建物を抜いて空いた縁 ${opened} m²、つながらず入れない所 ${lost} m²`);
 }
@@ -426,7 +424,9 @@ for (const t of kept.flatMap(splitWall).flatMap(splitBand)) {
   let look = y > (photo[cell] === -Infinity ? 14 : photo[cell] + 0.5) && isTower[cell] ? LOOK.tower : up > 0.5 && cell >= 0 && Math.abs(y - ground[cell] - rise[cell]) < 0.5 ? LOOK.floor : up < -0.5 ? LOOK.ceiling : LOOK.wall;
   if (look === LOOK.wall && y < lowTop && Math.max(...t.map((p) => p[1])) <= lowTop + 0.01) look = isBrick(x, z) ? LOOK.brick : LOOK.base;
   if (look === LOOK.floor && isWithin(x, z, floorFrom, floorTo)) look = LOOK.brickFloor;
-  const band = look !== LOOK.floor && Math.abs(up) < 0.95 ? bandAt(x, z) : null;
+  const stair = up > 0.9 && stairs.find((one) => isInStair(one, x, z));
+  if (stair && isNosing(stair, t)) look = LOOK.nosing;
+  const band = look !== LOOK.floor && look !== LOOK.nosing && Math.abs(up) < 0.95 ? bandAt(x, z) : null;
   if (band && y > band.low - 0.02 && y < band.top + 0.8) look = LOOK.band;
   for (const p of t) {
     const spot = [p[0] - left, p[1] + 5, p[2] - top].map((v) => Math.max(0, Math.round(v * 100))), key = `${spot}/${look}`;

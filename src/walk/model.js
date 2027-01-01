@@ -9,8 +9,7 @@ import { passPlace, SURFACE_GLSL } from './surface.js';
 
 // マスの種類（下の 2 ビット）と、PLATEAU の建物の扱い（photo は残す所、cut は消す所）。stair は階段の上、inside は球場の中（客席・グラウンド・そこへ抜ける口）
 export const CELL = { none: 0, ground: 1, deck: 2, blocked: 3, photo: 4, cut: 8, stair: 16, inside: 32, upper: 64, rim: 128 }; // upper は、2 階の通路の上にも客席の床がある所。rim は、そのうち歩けない外側の縁
-export const RISER = 0.17; // m。作り直す階段の 1 段の高さの目安（本物の段数を数えたものではない）
-export const LOOK = { wall: 0, floor: 1, ceiling: 2, tower: 3, base: 4, brick: 5, brickFloor: 6, band: 7 }; // base は低い壁、brick はれんが色の低い壁、band は上の縁の紺色の帯
+export const LOOK = { wall: 0, floor: 1, ceiling: 2, tower: 3, base: 4, brick: 5, brickFloor: 6, band: 7, nosing: 8 }; // base は低い壁、brick はれんが色の低い壁、band は上の縁の紺色の帯、nosing は階段の段の角の滑り止め
 
 // ファイルの並び：left・top・幅・奥行き（1 マス 1 m）・点の数・番号の数・客席の段の数・口の数（Int32）、点の場所（Uint16 の cm。x・高さ＋5 m・z）、番号（Uint16）、
 // 地面からの床の高さ（Uint16 の cm）、あれば球場の中（Uint16 の cm。向きごとのグラウンドの端、向きと段ごとの客席の高さ、口ごとの [通路に出る所, その高さ, 壁と天井の終わる所]）、点の質感（LOOK）、マスの種類（CELL）、頭の上の空き（10 cm ごと。255 は天井なし）
@@ -76,7 +75,7 @@ export function createModelMesh({ left, top, position, index, look }, uniforms) 
         else {
           float worn = isFar ? 0.9 + 0.1 * (noise2(side * 0.11) - 0.5) : 0.9 + 0.16 * (stain(side) - 0.5) + 0.06 * (fine(side, 18.0) - 0.5);
           diffuseColor.rgb = worn * (vLook < 0.5 ? vec3(0.96, 0.95, 0.93) : vLook < 2.5 ? vec3(0.72, 0.72, 0.71) : vLook < 3.5 ? vec3(0.94, 0.95, 0.95)
-            : vLook < 4.5 ? vec3(0.92, 0.91, 0.89) : vLook < 5.5 ? vec3(0.36, 0.19, 0.12) : vec3(0.018, 0.045, 0.19) * (0.92 + 0.16 * step(0.5, fract(side.x * 0.8))));
+            : vLook < 4.5 ? vec3(0.92, 0.91, 0.89) : vLook < 5.5 ? vec3(0.36, 0.19, 0.12) : vLook > 7.5 ? vec3(0.52, 0.51, 0.47) : vec3(0.018, 0.045, 0.19) * (0.92 + 0.16 * step(0.5, fract(side.x * 0.8))));
         }`)
       .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\noutgoingLight = withReach(outgoingLight, vPlace.xz);\n#include <opaque_fragment>');
   };

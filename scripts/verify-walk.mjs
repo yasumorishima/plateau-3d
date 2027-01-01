@@ -239,6 +239,23 @@ try {
   }));
   check('球場の階段を、下から上まで上れる', stairs.length === 7 && stairs.every(({ stuck, top, high }) => stuck === null && Math.abs(top - high) < 1.2), stairs.map(({ stuck, top }) => (stuck === null ? `${top.toFixed(1)} m` : `${stuck} m で止まる`)).join('、'));
 
+  // 階段の決まり（高さ 3 m 以内ごとの踊り場など。長さの足りない 1 本は踊り場が 1 つ）と、途中に立ったときの足もと。真ん中の手すりに体が重ならない
+  const shapes = await page.evaluate(() => globalThis.capture.stairShapes.map(({ low, high, riser, tread, landings, hasMiddle }) => ({ flight: (high - low) / (landings + 1), riser, tread, hasMiddle })));
+  check('球場の階段に、踊り場と手すりがある', shapes.length === 7 && shapes.filter(({ flight }) => flight <= 3).length === 6 && shapes.every(({ riser, tread, flight }) => riser <= 0.1801 && tread >= 0.21 && flight < 4) && shapes.filter(({ hasMiddle }) => hasMiddle).length === 4, shapes.map(({ flight }) => `${flight.toFixed(1)} m`).join('・'));
+  const footings = [];
+  for (let i = 0; i < shapes.length; i++) {
+    await page.evaluate((i) => { const { spot, length } = globalThis.capture.stairShapes[i], [x, , z] = spot(length * 0.45, 0.1, 0); globalThis.capture.place(x, z, 0); }, i);
+    await page.waitForTimeout(1200);
+    footings.push(await page.evaluate((i) => { const { locate, noseAt } = globalThis.capture.stairShapes[i], { x, y, z } = globalThis.capture.footAt(), [along, side] = locate(x, z); return { gap: y - noseAt(along), side: Math.abs(side) }; }, i));
+  }
+  const besides = await page.evaluate(() => globalThis.capture.stairShapes.flatMap(({ length, spot }, i) => [-0.8, 0.8].filter((side) => {
+    const at = (along) => { const [x, , z] = spot(along, side, 0); return { x, z }; };
+    for (let along = -1; along < length + 1.5; along += 0.25) { const to = at(along + 0.25); if (!globalThis.capture.canStep(at(along), to.x, to.z)) return true; }
+    return false;
+  }).map((side) => `${i + 1} 本目の ${side} m`)));
+  check('階段の左右の端も、下から上まで上れる', !besides.length, besides.join('・') || '7 本');
+  check('階段で足もとが段に合い、真ん中の手すりをよける', footings.every(({ gap, side }, i) => Math.abs(gap) < 0.05 && (!shapes[i].hasMiddle || side > 0.35)), footings.map(({ gap, side }) => `${(gap * 100).toFixed(0)} cm・横 ${side.toFixed(2)} m`).join('、'));
+
   // 球場の中：2 階の通路からどの口を通っても客席に出られ、階段でグラウンドへ降りられる。外の道すじは、中を通り抜けない
   const arena = await page.evaluate(async () => {
     const { capture } = globalThis, { bowl } = capture, before = capture.state();
