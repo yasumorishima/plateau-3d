@@ -658,7 +658,9 @@ function moveAlong(seconds) {
     const dx = (x - at.x) * Math.min(1, step / length), dz = (z - at.z) * Math.min(1, step / length);
     direction = yawTo(x, z);
     // 道すじは歩ける所だけを通るので、壁ぎわで体の幅が当たるときも、足もとが歩ければ進む
-    const next = [[dx, dz], [dx, 0], [0, dz]].find(([mx, mz]) => Math.hypot(mx, mz) > step * 0.05 && canStand(at.x + mx, at.z + mz)) ?? (town.canStep(at, at.x + dx, at.z + dz) ? [dx, dz] : null);
+    // 足もとが段差で進めないときは、横へすべらない。階段の折り返しですべると、来た方へ戻って行ったり来たりする
+    const isOpen = town.canStep(at, at.x + dx, at.z + dz);
+    const next = isOpen || centre ? [[dx, dz], [dx, 0], [0, dz]].find(([mx, mz]) => Math.hypot(mx, mz) > step * 0.05 && canStand(at.x + mx, at.z + mz)) ?? (isOpen ? [dx, dz] : null) : null;
     if (!next && !centre) { centre = [Math.floor(at.x) + 0.5, Math.floor(at.z) + 0.5]; continue; }
     closeFor -= step;
     if (!next) break;
