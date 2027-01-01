@@ -23,6 +23,8 @@ import { createRoam } from './roam.js';
 import { createSky, createSkyUniforms } from './sky.js';
 import { createWaterUniforms } from './water.js';
 import { HiddenTilesPlugin, tileKey } from './hiddenTiles.js';
+import { createReader, startFurigana } from './furigana.js';
+import './furigana.css';
 import { addWindows, createNightUniforms, setFloodlit } from './windows.js';
 
 const treeFiles = import.meta.glob('../areas/*/trees/*.bin', { eager: true, query: '?url', import: 'default' });
@@ -31,6 +33,7 @@ const scenes = import.meta.glob('../areas/*/scenes/*.json', { eager: true, impor
 const catalogs = import.meta.glob('../areas/*/datasets_*.json', { eager: true, import: 'default' });
 const hiddenTiles = import.meta.glob('../areas/*/hidden/*.json', { eager: true, import: 'default' });
 const walks = import.meta.glob('../areas/*/walks/*/scene.json'); // 街を歩く画面（walk.html）がある場所
+const readings = import.meta.glob('../areas/*/readings.json', { eager: true, import: 'default' }); // 地名の読み
 const DEFAULT_AREA = 'yokohama/minatomirai'; // <街>/<場所>
 
 const params = new URLSearchParams(location.search);
@@ -48,6 +51,8 @@ if (walkPath) {
   $('walk').hidden = false;
 }
 
+startFurigana(document.body, document.querySelectorAll('.furigana'), ...Object.values(readings));
+
 const initialLook = Object.hasOwn(LOOKS, params.get('look') ?? '') ? params.get('look') : DEFAULT_LOOK;
 let lookId = initialLook;
 
@@ -57,7 +62,9 @@ document.querySelectorAll('.name').forEach((element) => { element.textContent = 
 document.querySelectorAll('.where').forEach((element) => {
   element.append(...describe(area).map((text) => Object.assign(document.createElement('span'), { textContent: text })));
 });
+const read = createReader(...Object.values(readings));
 const places = createPlaces({
+  readingOf: (text) => read(text).map(([part, reading]) => reading ?? part).join(''),
   places: Object.fromEntries(Object.entries(scenes).map(([path, value]) => [path.match(/areas\/(.+)\/scenes\/(.+)\.json$/).slice(1).join('/'), value])),
   currentId: areaId,
   // ほかの場所へ移っても、時間帯はそのまま引き継ぐ

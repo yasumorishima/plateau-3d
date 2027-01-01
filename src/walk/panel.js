@@ -20,7 +20,7 @@ const farOf = (meters) => (meters < 1000 ? `${Math.max(10, Math.round(meters / 1
 const DAYS = { weekday: '平日', weekend: '土日祝' };
 // 歩いて着ける範囲で、色を分けて見せるもの
 const CAUTIONS = {
-  water: { name: `深い水（${DEEP} m 以上）`, note: '最大の深さで見た、地図の中の数。安全、という意味ではありません。' },
+  water: { name: `深い水（${DEEP} m 以上）`, note: '最大の深さの、地図の中の数。安全、という意味ではありません。' },
   narrow: { name: '狭い道（13 m 未満）', note: '道の幅だけで見た、地図の中の数。安全、という意味ではありません。' },
 };
 // 近い道と見くらべる道。bad は、避けるものの短い名前
@@ -110,9 +110,9 @@ export function createPanel(walk, hasOsm) {
   const quakes = {
     shake: {
       legend: [{ name: '建物に近い（高さの半分より内側）', color: WALL_COLORS.near }, { name: '離れている', color: WALL_COLORS.away }],
-      note: ['看板やガラスの落下に注意。丈夫なビルのそばなら中へ。', link({ text: '気象庁の案内', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' })],
+      note: ['ガラスなどの落下に注意。丈夫なビルなら中へ。', link({ text: '気象庁の案内', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' })],
     },
-    after: { legend: LAND_LEVELS.slice(1), note: ['一般的な傾向で、調べた結果ではありません。', link(walk.land.official)] },
+    after: { legend: LAND_LEVELS.slice(1), note: ['一般的な傾向で、調べた結果ではない。', link(walk.land.official)] },
   };
   $('waters').append(...hazardButtons.map(({ button }) => button));
   const routeButtons = Object.fromEntries([['near', '近い道'], ['careful', '']].map(([mode, name]) => {

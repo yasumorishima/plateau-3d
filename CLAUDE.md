@@ -14,7 +14,7 @@ PLATEAU の 3D 都市モデルで街並みを 3D で描くプロジェクトで�
 
 | 場所 | 入れるもの |
 | --- | --- |
-| `areas/<街>/` | その街だけのもの。`README.md`（出典・分かっていること）、`datasets_<年度>.json`（配信 URL の一覧）、`scenes/<場所>.json`（視点・使うデータ・原点）、`trees/<場所>.bin`（計算で置いた木の位置。`scripts/plant-trees.mjs` で作る）、`hidden/<場所>.json`（決まった視点と飛行の道すじから見えないタイルの一覧。`scripts/find-hidden.mjs` で作る）、`walks/<場所>/`（街を歩く画面の設定 `scene.json` と、手で作った避難施設の表と、`scripts/bake-walk.mjs`・`scripts/bake-traffic.mjs`・`scripts/bake-outside.mjs` で作る表：地面の高さと種類・想定の水の深さ・道の幅・土地の成り立ち・建物に近い所・道・避難場所・トイレ・広い所・木・交通量・範囲のすぐ外の避難先。`model.bin` は、3D プリント用の模型から `scripts/bake-model.mjs` で作る、建物の外側の形と歩ける床、球場の中の客席の高さ。`tilesets.bin` は、`scripts/bake-tilesets.mjs` で縮めた、PLATEAU のタイルの一覧。`steps.json` は、`scripts/bake-steps.mjs` で OpenStreetMap から作る街の階段。`toilets.json` は、`scripts/bake-toilets.mjs` で OpenStreetMap から位置を取る公園のトイレ。`curbs.json` は、`scripts/bake-curbs.mjs` で PLATEAU の細かい道路から作る縁石の所。`slopes.json` は、`scripts/bake-slopes.mjs` で標高と地面の高さの表から作る、続いた坂の所。`roofs.png` は、`scripts/bake-walk.mjs` で作る 4 m ごとの屋根の高さ）、`far/<場所>.bin`（遠くの建物に使う、小さく縮めた写真。`scripts/make-far-photos.mjs` で作る） |
+| `areas/<街>/` | その街だけのもの。`README.md`（出典・分かっていること）、`readings.json`（地名や施設の名前のふりがな）、`datasets_<年度>.json`（配信 URL の一覧）、`scenes/<場所>.json`（視点・使うデータ・原点）、`trees/<場所>.bin`（計算で置いた木の位置。`scripts/plant-trees.mjs` で作る）、`hidden/<場所>.json`（決まった視点と飛行の道すじから見えないタイルの一覧。`scripts/find-hidden.mjs` で作る）、`walks/<場所>/`（街を歩く画面の設定 `scene.json` と、手で作った避難施設の表と、`scripts/bake-walk.mjs`・`scripts/bake-traffic.mjs`・`scripts/bake-outside.mjs` で作る表：地面の高さと種類・想定の水の深さ・道の幅・土地の成り立ち・建物に近い所・道・避難場所・トイレ・広い所・木・交通量・範囲のすぐ外の避難先。`model.bin` は、3D プリント用の模型から `scripts/bake-model.mjs` で作る、建物の外側の形と歩ける床、球場の中の客席の高さ。`tilesets.bin` は、`scripts/bake-tilesets.mjs` で縮めた、PLATEAU のタイルの一覧。`steps.json` は、`scripts/bake-steps.mjs` で OpenStreetMap から作る街の階段。`toilets.json` は、`scripts/bake-toilets.mjs` で OpenStreetMap から位置を取る公園のトイレ。`curbs.json` は、`scripts/bake-curbs.mjs` で PLATEAU の細かい道路から作る縁石の所。`slopes.json` は、`scripts/bake-slopes.mjs` で標高と地面の高さの表から作る、続いた坂の所。`roofs.png` は、`scripts/bake-walk.mjs` で作る 4 m ごとの屋根の高さ）、`far/<場所>.bin`（遠くの建物に使う、小さく縮めた写真。`scripts/make-far-photos.mjs` で作る） |
 | `src/` | どの街でも使う描画のコード（街を歩く画面のものは `src/walk/`）。街の名前や座標を書き込まない（最初に開く場所の指定だけ例外） |
 | `scripts/` | 画面を撮るなど、手や Actions で動かす道具 |
 | `docs/` | `next.md`（次にやること）、`worklog.md`（作業の記録）、`how-it-works.md`（作りと、つまずいた所）、`images/`（README とプロフィールに載せる画面。出典が写ったもの） |
@@ -31,6 +31,7 @@ PLATEAU の 3D 都市モデルで街並みを 3D で描くプロジェクトで�
 - **PLATEAU のデータ本体はコミットしない**。配信 URL から読むか、`work/`（`.gitignore` 済み）に取る。リポジトリに置くのは URL の一覧と、小さな加工結果だけ。
 - **公開する画面・画像・動画には出典を入れる**。例：「出典：3D都市モデル（Project PLATEAU）横浜市（2024年度）（国土交通省）（https://www.geospatial.jp/ckan/dataset/plateau-14100-yokohama-shi-2024）を加工して作成」。国や市が作ったように見せない。背景地図など別のデータを足すときは、その条件も読んで README に書く。
 - **災害に関わる画面・画像・文書には「あくまで参考」と必ず書く**（2026-12-31、user の指示）。いつも見える所、始める前、案内のカードに入れ、個人が作ったもので避難の判断には使わないこと、市や気象庁の情報に従うことを添える。切り取った画像にも写るようにする。
+- **画面の漢字には、ふりがなを付ける**（2027-01-01、user の指示。子どもも見るため。始めから付いていて、ボタンで消せる）。言葉を足したら `node scripts/check-readings.mjs` で読みの無い漢字を調べ、`src/readings.js`（どの街でも使う言葉）か `areas/<街>/readings.json`（名前）に足す。出典の行には付けない。
 - 個人の家や個人が特定できる見せ方をしない。鍵・個人情報を書かない（履歴に残る）。
 - 一時ファイルはリポジトリに置かず、セッションの一時フォルダの `tasks/<作業名>/` に置く。
 

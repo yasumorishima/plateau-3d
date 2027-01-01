@@ -17,6 +17,8 @@ import { createOutside } from './outside.js';
 import { createHero, HERO_HEIGHT } from './hero.js';
 import { createInput } from './input.js';
 import { createPanel, depthWords } from './panel.js';
+import { startFurigana } from '../furigana.js';
+import '../furigana.css';
 import { createCars, createFlag, createLamps } from './things.js';
 import { createBowlMesh } from './bowl.js';
 import { createModelMesh, layFloors, loadModel, paveUnder, RISER } from './model.js';
@@ -24,6 +26,7 @@ import { createTiles, loadTilesets } from './tiles.js';
 import { createTrees } from './trees.js';
 import { loadTown } from './town.js';
 
+const readings = import.meta.glob('../../areas/*/readings.json', { eager: true, import: 'default' }); // 地名や施設の名前の読み
 const scenes = import.meta.glob('../../areas/*/walks/*/scene.json', { eager: true, import: 'default' });
 const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'default' });
 const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import: 'default' }); // 範囲のすぐ外の避難先
@@ -59,6 +62,7 @@ const STAMPS_KEY = `plateau-3d/stamps/${areaId}`;
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const panel = createPanel(walk, Boolean(walk.model || walk.toilet?.parks || stairLists[`${folder}/steps.json`]));
+startFurigana(document.body, document.querySelectorAll('.furigana'), readings[`../../areas/${city}/readings.json`]);
 
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice

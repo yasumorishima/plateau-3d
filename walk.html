@@ -53,10 +53,10 @@
   #land b { display: block; line-height: 1.3; }
   #land-level, #land-width { display: block; font-size: 13px; line-height: 1.4; }
   #waters { flex-wrap: wrap; }
-  #water-warning { margin-top: 7px; font-size: 13px; font-weight: 700; }
-  #range { margin-top: 7px; }
+  #water-warning { margin-top: 4px; font-size: 13px; font-weight: 700; }
+  #range { margin-top: 5px; }
   #range button { flex: 1 1 0; }
-  #land-legend, #range-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 7px 0 2px; font-size: 12px; font-weight: 700; }
+  #land-legend, #range-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; font-size: 12px; font-weight: 700; }
   #land-legend li, #range-legend li { display: flex; align-items: center; gap: 5px; }
   #land-legend i, #range-legend i { width: 14px; height: 14px; border: 1.5px solid var(--line); border-radius: 4px; }
   /* 上から見たときの、行き先の名前と道のり */
@@ -74,7 +74,7 @@
   #measure { padding: 2px 8px; border-radius: 6px; background: #26324acc; color: #fff; font-size: 12px; }
 
   #dock { display: grid; gap: 6px; width: 100%; max-width: 760px; margin: 0 auto; }
-  #bottom { padding: 8px 10px; display: grid; gap: 6px; }
+  #bottom { padding: 5px 10px; display: grid; gap: 4px; }
   #reference { padding: 4px 10px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4; }
   #credit { padding: 3px 10px; border-radius: 10px; background: #fffdf6eb; }
   #drive { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
@@ -89,9 +89,11 @@
   .walking #drive button { width: 104px; min-height: 56px; padding: 4px 6px; }
   .walking #pad { display: grid; white-space: pre-line; place-items: center; align-self: center; width: 84px; height: 84px; border: 3px dashed #ffffffd9; border-radius: 50%; background: #26324a40; color: #fff; font-size: 13px; font-weight: 700; line-height: 1.25; text-align: center; text-shadow: 0 0 4px #000; }
   .walking #stage:has(#stick:not([hidden])) ~ #hud #pad { visibility: hidden; }
+  .furigana { justify-self: start; min-height: 40px; padding: 2px 14px; font-size: 14px; }
+  #card .furigana { display: block; margin: -8px -8px 6px auto; min-height: 36px; padding: 2px 10px; font-size: 12px; }
   .row { display: flex; align-items: center; gap: 8px; }
   #tabs { display: flex; gap: 4px; }
-  #tabs button { flex: 1; min-height: 40px; padding: 2px 6px; border-color: transparent; background: none; color: var(--sub); font-size: 14px; }
+  #tabs button { flex: 1; min-height: 36px; padding: 2px 6px; border-color: transparent; background: none; color: var(--sub); font-size: 14px; }
   #tabs button[aria-selected=true] { border-color: transparent; border-bottom: 3px solid var(--pink); border-radius: 0; color: var(--ink); }
   .choices { display: flex; flex: 1; min-width: 0; gap: 6px; }
   .choices button { flex: 1 1 auto; padding: 2px 6px; font-size: 14px; line-height: 1.25; word-break: auto-phrase; }
@@ -117,10 +119,10 @@
   #card-reference { margin-top: 12px; }
   #card-close { width: 100%; margin-top: 14px; background: #d93a63; }
   .seal { justify-self: start; padding: 2px 14px; border: 3px solid #d93a63; border-radius: 999px; color: #d93a63; font-weight: 900; transform: rotate(-3deg); }
-  #routes { margin-top: 8px; }
-  #routes-buttons button { display: grid; justify-items: center; line-height: 1.35; }
+  #routes { margin-top: 4px; }
+  #routes-buttons button { display: grid; justify-items: center; line-height: 1.15; }
   #routes-buttons small { font-size: 11px; font-weight: 500; }
-  #routes-note { margin-top: 4px; }
+  #routes-note { margin-top: 2px; }
   #page-goal #routes { margin-top: 4px; }
   .key { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fff0b8; }
   .key b { display: block; }
@@ -194,12 +196,13 @@
     <div id="page-hour" role="tabpanel" aria-labelledby="tab-hour" hidden><div class="row"><label for="hour" id="hour-label"></label><input id="hour" type="range" min="0" max="23" step="1"><div class="day" role="group" aria-label="曜日"><button id="weekday" type="button">平日</button><button id="weekend" type="button">土日祝</button></div></div><p id="traffic"></p></div>
   </div>
   <p id="reference">あくまで参考。災害のときは市や気象庁の情報に従ってください</p>
-  <p id="credit"></p>
+  <p id="credit" data-plain></p>
   </div>
 </div>
 <div id="intro">
   <div class="box">
     <h1><span id="name"></span>カモメと歩く街さんぽ</h1>
+    <button class="furigana" type="button"></button>
     <ul>
       <li>📍 9 か所を歩いて、スタンプを集める</li>
       <li>🌊 水を出して、津波・高潮・洪水の想定の深さをその場で見くらべる</li>
@@ -214,7 +217,7 @@
     <button id="start" type="button" disabled>街を組み立てています</button>
   </div>
 </div>
-<dialog id="card" aria-label="案内"><div id="card-body"></div><p class="small" id="card-reference">あくまで参考です。災害のときは、市や気象庁の情報に従ってください。</p><button id="card-close" type="button">つづける</button></dialog>
+<dialog id="card" aria-label="案内"><button class="furigana" type="button"></button><div id="card-body"></div><p class="small" id="card-reference">あくまで参考です。災害のときは、市や気象庁の情報に従ってください。</p><button id="card-close" type="button">つづける</button></dialog>
 <script type="module" src="/src/walk/main.js"></script>
 </body>
 </html>

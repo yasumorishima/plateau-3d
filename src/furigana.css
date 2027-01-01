@@ -1,0 +1,5 @@
+/* ふりがな。よみは属性から描く（src/furigana.js） */
+ruby { ruby-align: center; }
+rt { font-size: max(.5em, 8px); font-weight: 500; line-height: 1.1; letter-spacing: -.03em; user-select: none; -webkit-user-select: none; }
+rt::after { content: attr(data-yomi); }
+.no-furigana rt { display: none; }

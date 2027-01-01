@@ -57,6 +57,20 @@ try {
   check('歩き出せるまでの時間', seconds <= LIMITS.seconds, `${seconds.toFixed(1)} 秒（上限 ${LIMITS.seconds}）`);
   check('歩き出せるまでの通信量', megabytes <= LIMITS.megabytes, `${megabytes.toFixed(1)} MB（上限 ${LIMITS.megabytes}）`);
   check('始める前に「あくまで参考」が出る', (await page.locator('#intro-reference').innerText()).includes('避難の判断には使わず'));
+  // ふりがな：何も選ばなければ付いていて、消せる。画面の漢字には、どれも付いている（出典の行は除く）
+  const bare = () => page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), found = [];
+    while (walker.nextNode()) if (/[一-龠々]/.test(walker.currentNode.data) && !walker.currentNode.parentElement.closest('ruby, script, style, [data-plain]')) found.push(walker.currentNode.data.trim());
+    return found;
+  });
+  const readingSeen = () => page.evaluate(() => getComputedStyle(document.querySelector('#intro rt')).display !== 'none');
+  const shownFirst = await readingSeen();
+  await page.click('#intro .furigana');
+  const hidden = !await readingSeen();
+  await page.click('#intro .furigana');
+  check('ふりがなが始めから付いていて、消したり付けたりできる', shownFirst && hidden && await readingSeen());
+  const plainWords = await bare();
+  check('始める前の画面の漢字に、ふりがながある', !plainWords.length, plainWords.slice(0, 3).join('、'));
   await page.click('#start');
   await settle();
   await shot('start');
@@ -674,6 +688,8 @@ try {
   check('出典が見えている', await credit.isVisible() && /PLATEAU.*地理院タイル.*横浜市.*交通量.*OpenStreetMap/.test(await credit.innerText()));
   const inside = await credit.evaluate((element) => { const { bottom, right } = element.getBoundingClientRect(); return bottom <= innerHeight && right <= innerWidth; });
   check('出典が画面からはみ出していない', inside);
+  const leftWords = await bare();
+  check('ここまでに出た文字の漢字に、ふりがながある', !leftWords.length, leftWords.slice(0, 3).join('、'));
   check('読み込めなかったタイルが無い', !(await page.locator('#notice').textContent()).includes('読み込めなかった'));
   check('画素の読み返しが 0 回', await page.evaluate(() => globalThis.readbacks) === 0);
   check('画面のエラーが無い', !errors.length, errors.join(' / '));
