@@ -20,7 +20,8 @@ export function describe(scene) {
 
 // places は { id: 場所の設定 }。urlOf(id) は、その場所を開く URL
 // 戻り値の refresh() は、時間帯が変わったときなどに、行き先の URL を作り直す
-export function createPlaces({ places, currentId, urlOf }) {
+// readingOf(文) は、その文のよみ（ひらがなでも探せるようにする）
+export function createPlaces({ places, currentId, urlOf, readingOf }) {
   const $ = (id) => document.getElementById(id);
   const panel = $('places');
   const opener = $('change');
@@ -50,8 +51,8 @@ export function createPlaces({ places, currentId, urlOf }) {
       links.push({
         item, link, section,
         // 県と地方は頭からだけ比べる（「京都」で東京都を出さない）
-        matches: (word) => `${scene.name} ${scene.title}`.toLowerCase().includes(word)
-          || [prefectureOf(scene), name].some((area) => area.startsWith(word)),
+        matches: (word) => `${scene.name} ${scene.title} ${readingOf(scene.title)} ${readingOf(scene.name)}`.toLowerCase().includes(word)
+          || [prefectureOf(scene), name].some((area) => area.startsWith(word) || readingOf(area).startsWith(word)),
       });
     }
     section.append(heading, list);

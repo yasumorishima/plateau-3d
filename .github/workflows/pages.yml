@@ -36,6 +36,8 @@ jobs:
             place=$(echo "$file" | cut -d/ -f2,4)
             node scripts/bake-traffic.mjs "$place" || echo "::warning::交通量を更新できませんでした（$place）。前の値のまま公開します"
           done
+      - name: Check that every kanji on the screens has a reading
+        run: node scripts/check-readings.mjs
       - run: npm run build
       - name: Install Japanese fonts for the screenshots
         run: sh scripts/install-fonts.sh
