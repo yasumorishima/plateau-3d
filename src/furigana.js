@@ -64,9 +64,10 @@ export function startFurigana(root, buttons, ...readings) {
       const holder = document.createElement('x-yomi');
       for (const [part, reading] of read(text)) {
         if (!reading) { holder.append(part); continue; }
-        const ruby = document.createElement('ruby'), rt = document.createElement('rt');
+        const isNext = holder.lastChild?.nodeName === 'RUBY', ruby = document.createElement('ruby'), rt = document.createElement('rt');
         rt.dataset.yomi = reading;
         rt.ariaHidden = 'true';
+        if (isNext) ruby.className = 'next'; // よみどうしがくっつかないよう、少しあける
         ruby.append(part, rt);
         holder.append(ruby);
       }

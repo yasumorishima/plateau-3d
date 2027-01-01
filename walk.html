@@ -82,6 +82,7 @@
   #auto { margin-left: auto; }
   #menu, #pad { display: none; }
   .touch #menu { display: block; }
+  .touch .for-mouse, body:not(.touch) .for-touch { display: none; }
   /* 指で歩く間は、選ぶ枠をしまって、いちばん下を親指の場所にする */
   .walking #bottom { display: none; }
   .walking #drive { height: 104px; }
@@ -91,6 +92,7 @@
   .walking #stage:has(#stick:not([hidden])) ~ #hud #pad { visibility: hidden; }
   .furigana { justify-self: start; min-height: 40px; padding: 2px 14px; font-size: 14px; }
   #card .furigana { display: block; margin: -8px -8px 6px auto; min-height: 36px; padding: 2px 10px; font-size: 12px; }
+  .note:empty { display: none; }
   .row { display: flex; align-items: center; gap: 8px; }
   #tabs { display: flex; gap: 4px; }
   #tabs button { flex: 1; min-height: 36px; padding: 2px 6px; border-color: transparent; background: none; color: var(--sub); font-size: 14px; }
@@ -127,6 +129,8 @@
   .key { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fff0b8; }
   .key b { display: block; }
   .key span { font-size: 14px; }
+  #intro .box, #card-body { line-height: 1.8; }
+  #intro .note { font-size: 13px; }
   #card details { border-top: 1px solid #c9ccd4; }
   #card details + details { margin-top: -10px; }
   #card summary { padding: 11px 0; font-weight: 700; cursor: pointer; }
@@ -165,7 +169,7 @@
   <div id="top">
     <div id="head">
       <button id="fly" type="button" aria-pressed="false">空を飛ぶ</button>
-      <button id="about" type="button">この画面について</button>
+      <button id="about" type="button">説明</button>
       <button id="bird" type="button" aria-pressed="false">上から見る</button>
       <a id="away" href="./" hidden>ほかの街へ</a>
     </div>
@@ -195,7 +199,7 @@
     <div id="page-water" role="tabpanel" aria-labelledby="tab-water" hidden><div id="waters" class="choices"></div><p id="water-warning" hidden></p><div id="land-box" hidden><ul id="land-legend"></ul><p id="land-note" class="note"></p></div><div id="routes" hidden><div id="routes-buttons" class="choices" role="group" aria-label="道の選び方"></div><p id="routes-note" class="note"></p></div></div>
     <div id="page-hour" role="tabpanel" aria-labelledby="tab-hour" hidden><div class="row"><label for="hour" id="hour-label"></label><input id="hour" type="range" min="0" max="23" step="1"><div class="day" role="group" aria-label="曜日"><button id="weekday" type="button">平日</button><button id="weekend" type="button">土日祝</button></div></div><p id="traffic"></p></div>
   </div>
-  <p id="reference">あくまで参考。災害のときは市や気象庁の情報に従ってください</p>
+  <p id="reference">あくまで参考。災害時は市や気象庁の情報に従って</p>
   <p id="credit" data-plain></p>
   </div>
 </div>
@@ -205,14 +209,15 @@
     <button class="furigana" type="button"></button>
     <ul>
       <li>📍 9 か所を歩いて、スタンプを集める</li>
-      <li>🌊 水を出して、津波・高潮・洪水の想定の深さをその場で見くらべる</li>
-      <li>🏫 避難場所と、津波から逃げ込める建物まで、歩いて何分かを知る</li>
-      <li>🫨 地面の色で、強い地震のときに液状化しやすい所を知る</li>
-      <li>🚰 断水のときに水をもらえる場所を見つける</li>
+      <li>🌊 津波・高潮・洪水の深さを見くらべる</li>
+      <li>🏫 避難場所まで、歩いて何分かを知る</li>
+      <li>🫨 地震で液状化しやすい所を知る</li>
+      <li>🚰 断水のときの給水所を見つける</li>
     </ul>
-    <p class="note">スマホ：いちばん下の丸で歩く、街をなぞって見回す。パソコン：矢印か WASD で歩く（Shift で走る）、ドラッグで見回す。「自動で歩く」を押すと、手を離したまま矢印の道を進みます。「空を飛ぶ」を押すと、カモメがその場から飛び立ちます。</p>
+    <p class="note for-touch">下の丸で歩く。街をなぞって見回す。</p>
+    <p class="note for-mouse">矢印キーで歩く（Shift で走る）。ドラッグで見回す。</p>
     <div class="key" id="intro-reference">
-      <p><b>あくまで参考です</b><span>個人が公開データから作った画面で、国や市が作ったものではありません。水の深さや道すじは、実際とは違うことがあります。避難の判断には使わず、災害のときは、市や気象庁の情報と、まわりの状況に従ってください。</span></p>
+      <p><b>あくまで参考です</b><span>個人が公開データから作った画面で、国や市のものではありません。水の深さや道すじは、実際と違うことがあります。避難の判断には使わず、災害のときは、市や気象庁の情報に従ってください。</span></p>
     </div>
     <button id="start" type="button" disabled>街を組み立てています</button>
   </div>

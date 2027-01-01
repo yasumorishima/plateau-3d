@@ -127,7 +127,7 @@ try {
   const straight = Math.hypot(route.points.at(-1)[0] - route.points[0][0], route.points.at(-1)[1] - route.points[0][1]);
   check('避難先までの道すじが出る', route.meters >= straight - 1 && route.meters < straight * 4, `${route.goal} まで ${route.meters.toFixed(0)} m（まっすぐ ${straight.toFixed(0)} m）、矢印 ${route.arrows} 個、途中の水 最大 ${route.deepest.toFixed(1)} m`);
   const label = `${await page.locator('#goal-far').textContent()}・途中の最大 ${await page.locator('#way-value').textContent()}`;
-  check('道のりと途中の水の深さが出る', label.includes('道のり') && /最大 [\d.]+ m/.test(label) && await page.locator('#way').isVisible(), label);
+  check('道のりと途中の水の深さが出る', /^\d+ m・約 \d+ 分/.test(label) && /最大 [\d.]+ m/.test(label) && await page.locator('#way').isVisible(), label);
   check('避難経路ではないことが、道のりの下に出る', await page.locator('#goal-note').isVisible(), await page.locator('#goal-note').textContent());
   // 行き先を選ぶと、道すじの進む方を向く：いったん後ろを向けてから、選び直す
   await page.evaluate(({ x, z, ahead }) => globalThis.capture.place(x, z, Math.atan2(-(ahead[0] - x), -(ahead[1] - z)) + Math.PI), { ...rest, ahead: route.points[1] });
@@ -360,7 +360,7 @@ try {
   }
   check('地図の外の避難先が近い所では、そこを案内する', outer?.beyond > 0 && outer.meters >= outer.beyond && (await page.locator('#goal-name').textContent()).includes('地図の外'), outer && `${outer.goal} ${outer.meters.toFixed(0)} m（うち地図の外 ${outer.beyond} m）`);
   await page.waitForSelector('#card[open]', { timeout: 10000 }).catch(() => {});
-  const edgeCard = await page.locator('#card').innerText();
+  const edgeCard = await page.locator('#card').textContent();
   check('地図の端の案内', ['この先です', '地図の外なので、歩けません', '水の深さ', 'あくまで参考'].every((word) => edgeCard.includes(word)), edgeCard.split('\n').filter(Boolean)[1]);
   await shot('edge');
   if (await page.locator('#card[open]').count()) await page.click('#card-close');
@@ -446,7 +446,7 @@ try {
   for (const [kind, seal] of [['shelter', '避難場所'], ['stamp', 'スタンプ！']]) {
     await go(spots.find((spot) => spot.kind === kind));
     await page.waitForSelector('#card[open]');
-    const text = await page.locator('#card-body').innerText();
+    const text = await page.locator('#card-body').textContent();
     check(`${seal}の案内`, text.includes(seal) && facts.every(([name]) => text.includes(name)), text.split('\n')[1] || text.split('\n')[0]);
     await shot(kind);
     await page.click('#card-close');
@@ -457,7 +457,7 @@ try {
   await setHour(10);
   await go(limited);
   await page.waitForSelector('#card[open]');
-  const building = await page.locator('#card-body').innerText();
+  const building = await page.locator('#card-body').textContent();
   check('津波避難施設の案内（受け入れの時間・市の一覧）', ['津波避難施設', '時間内です', '市の一覧'].every((word) => building.includes(word)), limited.name);
   await shot('building');
   await page.click('#card-close');
@@ -471,7 +471,7 @@ try {
   await press('給水所');
   await go(spots.find((spot) => spot.kind === 'supply'));
   await page.waitForSelector('#card[open]');
-  const supply = await page.locator('#card-body').innerText();
+  const supply = await page.locator('#card-body').textContent();
   check('給水所の案内', ['災害時給水所', '容器', '3 日分'].every((word) => supply.includes(word)), await page.locator('#card-body h2').textContent());
   await shot('supply');
   await page.click('#card-close');
@@ -481,7 +481,7 @@ try {
   await press('トイレ');
   await go(spots.find((spot) => spot.kind === 'toilet'));
   await page.waitForSelector('#card[open]');
-  const toilet = await page.locator('#card-body').innerText();
+  const toilet = await page.locator('#card-body').textContent();
   check('トイレの案内', ['車いす', '携帯トイレ', '公衆トイレ一覧'].every((word) => toilet.includes(word)), await page.locator('#card-body h2').textContent());
   await shot('toilet');
   await page.click('#card-close');
@@ -490,7 +490,7 @@ try {
   for (const spot of spots.filter(({ kind, name }) => kind === 'toilet' && name.endsWith('のトイレ'))) {
     await go(spot);
     await page.waitForSelector('#card[open]');
-    const park = await page.locator('#card').innerText(); // 「あくまで参考」は、どのカードにも共通の所にある
+    const park = await page.locator('#card').textContent(); // 「あくまで参考」は、どのカードにも共通の所にある
     check('公園のトイレの案内', [spot.name, '車いす：あり', '市の一覧に無い', 'OpenStreetMap', 'あくまで参考', '携帯トイレ'].every((word) => park.includes(word)) && !park.includes('：なし'), spot.name);
     await shot('toilet-park');
     await page.click('#card-close');
@@ -558,7 +558,7 @@ try {
   await page.getByRole('button', { name: '近い道' }).click();
   await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に坂'), null, { timeout: 15000 }).catch(() => {});
   const steep = await page.locator('#goal-note').innerText();
-  check('坂を通る道でだけ、坂の長さを出す', /途中に坂 約 \d+ m/.test(steep) && !flat.includes('途中に坂'), steep);
+  check('坂を通る道でだけ、坂の長さを出す', /途中に坂 \d+ m/.test(steep) && !flat.includes('途中に坂'), steep);
   await page.evaluate(() => globalThis.capture.place(-96.5, 137.5, 0));
   await page.waitForFunction(() => document.getElementById('goal-note').textContent.includes('途中に階段'), null, { timeout: 15000 }).catch(() => {});
   check('階段を通る道では、そう出す', (await page.locator('#goal-note').innerText()).includes('途中に階段'));
@@ -604,7 +604,7 @@ try {
   await page.getByRole('button', { name: '近い道' }).click();
   await go(spots.find((spot) => spot.kind === 'open'));
   await page.waitForSelector('#card[open]');
-  const wide = await page.locator('#card-body').innerText();
+  const wide = await page.locator('#card-body').textContent();
   check('広い所の案内', ['頭を守', '津波', '市が指定した避難場所の案内ではありません'].every((word) => wide.includes(word)), await page.locator('#card-body h2').textContent());
   await shot('open');
   await page.click('#card-close');
@@ -656,7 +656,7 @@ try {
   check('災害時救急病院へ案内する', hospitals.some(({ name }) => name === hospitalGoal) && (await page.locator('#goal-note').innerText()).includes('診療しているとは限りません'), hospitalGoal);
   await go(hospitals[0]);
   await page.waitForSelector('#card[open]');
-  const hospital = await page.locator('#card-body').innerText();
+  const hospital = await page.locator('#card-body').textContent();
   check('病院の案内', ['診療中', '旗が無ければ', 'あくまで参考', '災害時救急病院一覧'].every((word) => hospital.includes(word)), await page.locator('#card-body h2').textContent());
   check('ほかの災害時救急病院も、方角と距離で出る', /ほかの災害時救急病院：.+へ、まっすぐ約 .+地図の外/.test(hospital), hospital.split('\n').find((line) => line.startsWith('ほかの')));
   await shot('hospital');

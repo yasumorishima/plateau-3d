@@ -5,7 +5,8 @@ import { createReader } from '../src/furigana.js';
 
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const list = (path) => { try { return readdirSync(path); } catch { return []; } };
-const withoutComments = (source) => source.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|\s)\/\*\*?\s[\s\S]*?\*\//g, '$1').replace(/(^|[\s;,{])\/\/ .*$/gm, '$1');
+// HTML は本文だけを見る
+const withoutComments = (source) => source.slice(Math.max(source.indexOf('<body>'), 0)).replace(/(^|\s)\/\*\*?\s[\s\S]*?\*\//g, '$1').replace(/(^|[\s;,{])\/\/ .*$/gm, '$1');
 // 途中に入る数（${...}）は 5 として読む
 const textsOf = (path) => [...withoutComments(readFileSync(path, 'utf8')).replace(/\$\{[^{}`]*\}/g, '5').matchAll(/(?:[0-9A-Za-z .]*[^\x00-\x7f])+/g)].map(([text]) => text.trim());
 // 画面に出さない、調べた根拠や出典のメモ
