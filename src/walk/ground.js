@@ -45,11 +45,11 @@ function buildMesh(town, heightOf, extra) {
 
 // 1 枚の網を PIECE m 四方に分ける。画面に入らない所を、描かずに済ませるため。点は共有する
 const PIECE = 144; // m
-function splitMesh(mesh, town, sink = 0) {
+export function splitMesh(mesh, town, { sink = 0, size = PIECE } = {}) {
   const { geometry, material } = mesh, { array } = geometry.attributes.position, index = geometry.index.array;
-  const across = Math.ceil(town.width / PIECE), pieces = new Map(), group = new Group();
+  const across = Math.ceil(town.width / size) + 1, pieces = new Map(), group = new Group();
   for (let i = 0; i < index.length; i += 3) {
-    const p = index[i] * 3, key = Math.floor((array[p + 2] - town.top) / PIECE) * across + Math.floor((array[p] - town.left) / PIECE);
+    const p = index[i] * 3, key = Math.floor((array[p + 2] - town.top) / size) * across + Math.floor((array[p] - town.left) / size);
     if (!pieces.has(key)) pieces.set(key, []);
     pieces.get(key).push(index[i], index[i + 1], index[i + 2]);
   }
@@ -270,7 +270,7 @@ export function createFlood(town, index, shared) {
   mesh.receiveShadow = true;
   mesh.renderOrder = 3;
   mesh.visible = false;
-  return { mesh: splitMesh(mesh, town, 12), rise };
+  return { mesh: splitMesh(mesh, town, { sink: 12 }), rise };
 }
 
 // 地面に薄く重ねる色。show('land') で液状化の傾向、show('wall') で建物に近い所、show(null) で消す

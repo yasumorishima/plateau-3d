@@ -12,9 +12,13 @@ export function createClouds(radius, noiseMap) {
       float noise(vec2 p) { vec2 f = fract(p); return texture2D(noiseMap, (floor(p) + 0.5 + f * f * (3.0 - 2.0 * f)) / 256.0).r; }
       void main() {
         vec3 d = normalize(vDirection);
+        if (d.y < 0.03) discard; // 地平線の近くには雲が無い
         vec2 p = d.xz / (d.y + 0.12) * 1.3 + time * 0.004;
         float value = 0.0, size = 0.5;
-        for (int i = 0; i < 5; i++) { value += noise(p) * size; p = p * 2.07 + 11.3; size *= 0.5; }
+        for (int i = 0; i < 5; i++) {
+          if (value + size * 2.0 < 0.46) discard; // 残りを全部足しても雲にならない所
+          value += noise(p) * size; p = p * 2.07 + 11.3; size *= 0.5;
+        }
         float cover = smoothstep(0.46, 0.78, value) * smoothstep(0.03, 0.28, d.y);
         gl_FragColor = vec4(cloudColor * (0.86 + 0.28 * value), cover * strength);
         #include <tonemapping_fragment>

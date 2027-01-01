@@ -1,4 +1,5 @@
 // 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
+import './shadows.js';
 import { isNarrow } from './width.js';
 import { Color, DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import { createReach, REACH_MINUTES } from './reach.js';
@@ -20,7 +21,8 @@ import { createPanel, depthWords } from './panel.js';
 import { startFurigana } from '../furigana.js';
 import '../furigana.css';
 import { createCars, createFlag, createLamps } from './things.js';
-import { createBowlMesh, PITCH } from './bowl.js';
+import { createBowlMesh, SEAT_PARTS, PITCH } from './bowl.js';
+import { createSight } from './sight.js';
 import { createModelMesh, layFloors, loadModel, paveUnder, RISER } from './model.js';
 import { createTiles, loadTilesets } from './tiles.js';
 import { createTrees } from './trees.js';
@@ -158,11 +160,17 @@ const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
 floods.forEach(({ mesh }) => scene.add(mesh));
 const bowlMesh = model?.bowl ? createBowlMesh(model.bowl, walk.model.bowl, surfaceUniforms) : null; // 球場の客席とグラウンド
 const LAND_OPACITY = { walk: 0.2, bird: 0.45 }; // 歩く高さでは、街が実物らしく見えるように薄くする
+let sightOf = null, clear = 1; // 模型の壁にさえぎられずに見える割合
 const tint = createTint(town, LAND_OPACITY.walk);
 scene.add(tint.group);
 if (model) {
-  scene.add(createModelMesh(model, surfaceUniforms));
-  if (model.bowl) scene.add(bowlMesh.group);
+  const shell = createModelMesh(model, surfaceUniforms), walls = [shell];
+  scene.add(shell);
+  if (model.bowl) {
+    scene.add(bowlMesh.group);
+    walls.push(...bowlMesh.stands);
+  }
+  sightOf = createSight(walls, (mesh, point) => !SEAT_PARTS.includes(mesh.geometry.attributes.part?.getX(point)));
   layFloors(model, town);
 }
 
@@ -743,6 +751,12 @@ function placeCamera(seconds, now) {
   const ceiling = town.roomAt(wanted.x, wanted.z);
   if (isFlying && town.isBuilding(wanted.x, wanted.z)) wanted.y = Math.max(wanted.y, flight.roofAt(wanted.x, wanted.z) + 1.5);
   if (ceiling && !view.bird && !isFlying) wanted.y = Math.min(wanted.y, town.heightAt(wanted.x, wanted.z) + ceiling - 0.4); // 上の客席の中に入らない
+  // 主人公との間に模型の壁があるときは、その手前まで寄る
+  if (sightOf && !view.bird && !isFlying) {
+    const long = focus.distanceTo(wanted), seen = sightOf(focus, wanted), open = seen < 1 ? Math.max(seen - 0.4 / long, Math.min(seen * 0.8, 1 / long)) : 1;
+    clear = open < clear ? open : clear + (open - clear) * Math.min(1, seconds * 3);
+    wanted.lerpVectors(focus, wanted, clear);
+  } else clear = 1;
   camera.position.copy(wanted);
   // 客席の段に沿って上がった分は、視線も上げて、グラウンドが見えるようにする
   camera.lookAt(focus.x, focus.y + (isSeated ? Math.max(0, wanted.y - focus.y - Math.sin(pitch) * reach) * 0.75 : 0), focus.z);
@@ -946,6 +960,7 @@ if (params.has('capture')) {
     isOnCurb: town.isOnCurb,
     isArena: town.isArena,
     hasUpper: town.hasUpper,
+    isSeen: () => !sightOf || sightOf(focus, camera.position) === 1, // カメラと主人公の間に、模型の壁が無いか
     cameraRise: () => camera.position.y - at.y, // カメラが足もとより何 m 上か
     settle: town.settle,
     heightAt: town.heightAt,

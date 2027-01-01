@@ -68,9 +68,15 @@ export function createModelMesh({ left, top, position, index, look }, uniforms) 
       .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nvarying float vLook;`)
       .replace('#include <color_fragment>', /* glsl */`
         vec2 side = vec2(vPlace.x + vPlace.z, vPlace.y);
-        float worn = 0.9 + 0.16 * (stain(side) - 0.5) + 0.06 * (fine(side, 18.0) - 0.5);
-        diffuseColor.rgb = vLook < 0.5 ? vec3(0.96, 0.95, 0.93) * worn : vLook < 1.5 ? paving(vPlace.xz) : vLook < 2.5 ? vec3(0.72, 0.72, 0.71) * worn
-          : vLook < 3.5 ? vec3(0.94, 0.95, 0.95) * worn : vLook < 4.5 ? vec3(0.92, 0.91, 0.89) * worn : vLook < 5.5 ? vec3(0.36, 0.19, 0.12) * worn : vLook < 6.5 ? paving(vPlace.xz) * vec3(0.9, 0.5, 0.35) : vec3(0.018, 0.045, 0.19) * worn * (0.92 + 0.16 * step(0.5, fract(side.x * 0.8)));`)
+        // 遠くでは、細かいむらと目地は平均の明るさにならされて見えない。計算を省く
+        bool isFar = distance(vPlace, cameraPosition) > 70.0;
+        bool isFloor = vLook > 0.5 && vLook < 1.5 || vLook > 5.5 && vLook < 6.5;
+        if (isFloor) diffuseColor.rgb = (isFar ? farPaving(vPlace.xz) : paving(vPlace.xz)) * (vLook > 5.0 ? vec3(0.9, 0.5, 0.35) : vec3(1.0));
+        else {
+          float worn = isFar ? 0.9 + 0.1 * (noise2(side * 0.11) - 0.5) : 0.9 + 0.16 * (stain(side) - 0.5) + 0.06 * (fine(side, 18.0) - 0.5);
+          diffuseColor.rgb = worn * (vLook < 0.5 ? vec3(0.96, 0.95, 0.93) : vLook < 2.5 ? vec3(0.72, 0.72, 0.71) : vLook < 3.5 ? vec3(0.94, 0.95, 0.95)
+            : vLook < 4.5 ? vec3(0.92, 0.91, 0.89) : vLook < 5.5 ? vec3(0.36, 0.19, 0.12) : vec3(0.018, 0.045, 0.19) * (0.92 + 0.16 * step(0.5, fract(side.x * 0.8))));
+        }`)
       .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\noutgoingLight = withReach(outgoingLight, vPlace.xz);\n#include <opaque_fragment>');
   };
   const mesh = new Mesh(shared, material);

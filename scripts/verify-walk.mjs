@@ -246,6 +246,22 @@ try {
     if (turn === 75) await shot('wing');
   }
   check('球場の上の方の客席まで登れて、真下の通路もそのまま残る', wings.every(({ top, under, isTwo, lead }) => top > 28 && isTwo && under < 10 && lead > 0), wings.map(({ turn, top, under }) => `${turn} 度 ${top.toFixed(0)} m（真下の床 ${under.toFixed(1)} m）`).join('、'));
+  // 壁ぎわの席と、客席へ抜ける口の中で、いろいろな向きを見る
+  const behindWall = await page.evaluate(async () => {
+    const { bowl, state } = globalThis.capture, back = state(), found = [], spots = [[245, 73.7], [245, 84], [280, 83.5], [282, 82]];
+    for (const [turn, far] of spots) {
+      for (const aside of [0, 1.6, 3.1, 4.7]) {
+        const way = turn * Math.PI / 180;
+        globalThis.capture.place(bowl.center[0] + Math.sin(way) * far, bowl.center[1] - Math.cos(way) * far, Math.PI - way + aside, 0.25, 7);
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        if (!globalThis.capture.isSeen()) found.push(`${turn} 度 ${far} m 向き ${aside}`);
+      }
+    }
+    globalThis.capture.place(back.x, back.z, 0, 0.25, 7, true);
+    return found;
+  });
+  check('球場の壁ぎわや口の中で、カモメが壁に隠れない', behindWall.length === 0, behindWall.join('、') || '16 の向き');
+  await page.waitForFunction(() => globalThis.capture.route()?.lead > 0, null, { timeout: 15000 }).catch(() => {});
   await page.click('#auto');
   const isOut = await page.waitForFunction(() => { const { x, z } = globalThis.capture.state(); return !globalThis.capture.isArena(x, z); }, null, { timeout: 90000 }).then(() => true, () => false);
   check('いちばん上の席でも、カメラが壁の外や下の通路へ落ちない', wings.every(({ rise }) => rise > 1.5 && rise < 9), wings.map(({ turn, rise }) => `${turn} 度 足もとの ${rise.toFixed(1)} m 上`).join('、'));
