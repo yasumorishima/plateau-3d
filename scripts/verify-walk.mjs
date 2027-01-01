@@ -668,7 +668,12 @@ try {
   check('病院は、揺れの後だけの行き先', await page.locator('#goal-hospital').isHidden() && await page.locator('#goal-stamp').getAttribute('aria-pressed') === 'true');
   await tab('時刻と車');
   const trafficDay = await page.locator('#traffic').textContent();
+  const glow = () => page.evaluate(() => { const { bowl, glow: read } = globalThis.capture; return bowl && read({ x: bowl.center[0], y: 2, z: bowl.center[1] }).g; });
+  const glowDay = await glow();
   await page.locator('#hour').fill('20');
+  await page.waitForTimeout(500);
+  const glowNight = await glow();
+  if (glowNight !== undefined) check('夜の球場では、カモメに照明が当たる（昼は当たらない）', glowDay < 0.05 && glowNight > 0.3, `${glowDay.toFixed(2)} → ${glowNight.toFixed(2)}`);
   check('時刻で車の数の目安が変わる', await page.locator('#traffic').textContent() !== trafficDay, await page.locator('#traffic').textContent());
   await page.evaluate(({ x, z }) => globalThis.capture.place(x, z, -0.8), before);
   await settle();

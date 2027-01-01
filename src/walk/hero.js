@@ -82,6 +82,19 @@ function spread(side, from, to) {
   return geometry;
 }
 
+// 夜の街灯や球場の照明を、体に当てる。上を向いた所ほど明るい
+function lit(material, glow) {
+  const before = material.onBeforeCompile, key = `lit ${before}`; // 鍵を分けないと、羽の模様のある材料と無い材料が、同じ計算を使い回す
+  material.customProgramCacheKey = () => key;
+  material.onBeforeCompile = (shader) => {
+    before.call(material, shader);
+    shader.uniforms.glow = glow;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 glow;')
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * glow * (0.65 + 0.35 * normal.y);\n#include <opaque_fragment>');
+  };
+}
+
 export function createHero() {
   const plumage = feathers();
   const plain = new MeshLambertMaterial({ vertexColors: true, side: 2 });
@@ -174,9 +187,15 @@ export function createHero() {
   shadow.renderOrder = 2;
   group.add(shadow);
 
+  const glow = { value: new Color(0, 0, 0) };
+  const coats = new Set();
+  group.traverse(({ material }) => { if (material?.isMeshLambertMaterial) coats.add(material); });
+  coats.forEach((material) => lit(material, glow));
+
   let phase = 0, lift = 0, open = 0, beat = 0, effort = 1;
   return {
     group,
+    glow: glow.value,
     // depth は、いまの水の深さ m。speed は進む速さ m/秒。flight は、飛んでいるときの { pitch, bank, effort }（上向き・左への傾き・羽ばたきの強さ 0〜1）
     update(seconds, { speed, depth, time, flight }) {
       const floating = depth > FLOAT_DEPTH;
