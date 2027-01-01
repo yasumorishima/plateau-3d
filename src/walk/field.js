@@ -7,6 +7,12 @@ export const CLIMB = [0.6, 0.8, 1.1];
 export const STAIR = 2; // onDeck の値。階段の上
 export const INSIDE = 3; // 球場の中。客席の段は階段と同じように上り下りできる
 export const climbOf = ({ onDeck }, from, to) => CLIMB[(onDeck[from] >= STAIR) + (onDeck[to] >= STAIR)];
+// 斜めに進むとき、両どなりのマスとも段差なく行き来できるか（段差の角をまたがない）。from と to は斜めどなりのマス
+export function isCornerOpen(town, from, to) {
+  if (!(town.onDeck[from] >= STAIR || town.onDeck[to] >= STAIR)) return true;
+  const column = to % town.width - from % town.width, sides = [from + column, to - column];
+  return sides.every((side) => [from, to].every((cell) => Math.abs(town.heights[side] - town.heights[cell]) <= climbOf(town, cell, side)));
+}
 export const UNREACHED = 255;
 // 8 つの向き [列, 行]。0〜3 が縦横、4〜7 が斜め
 export const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
@@ -108,6 +114,7 @@ function spread({ width, height, heights, onDeck }, { weights, heaviest }, start
         const other = r * width + c;
         if (!weights[other] || Math.abs(heights[other] - heights[cell]) > climbOf({ onDeck }, cell, other)) continue;
         if (way > 3 && (!weights[row * width + c] || !weights[r * width + column])) continue; // 角は斜めに通らない
+        if (way > 3 && !isCornerOpen({ width, heights, onDeck }, cell, other)) continue;
         const total = now + Math.round((weights[cell] + weights[other]) / 2 * (way > 3 ? Math.SQRT2 : 1));
         if (total >= cost[other] || reached(other, cell, way) === false) continue;
         cost[other] = total;
@@ -149,13 +156,13 @@ export function buildReaches(town, start, limit, avoid) {
   return { all, clean: buildReach(town, [start], limit, (cell) => all[cell] > exit && isThin(cell)) };
 }
 
-// 2 階の通路の上にある客席から、床が 1 つの客席まで下りる向きの表（WAYS の番号）。道すじの表は下の床だけで作るので、上にいるときは、先にこれで下りる
-export function buildDescent({ width, height, heights, upper, rims, onDeck, ceilings }) {
+// 2 階の通路の上にある客席から、床が 1 つの客席や通路まで下りる向きの表（WAYS の番号）。道すじの表は下の床だけで作るので、上にいるときは、先にこれで下りる
+export function buildDescent({ width, height, heights, upper, rims, onDeck }) {
   const next = new Uint8Array(width * height).fill(UNREACHED), weights = new Uint16Array(width * height), floors = heights.slice(), starts = [];
   upper.forEach((floor, cell) => {
     if (rims[cell]) return;
     if (floor) floors[cell] = floor;
-    else if (onDeck[cell] !== INSIDE || ceilings[cell]) return;
+    else if (onDeck[cell] !== INSIDE) return; // 屋根のある通路へ、階段で直接下りる所もある
     else starts.push([cell, 0]);
     weights[cell] = 10;
   });

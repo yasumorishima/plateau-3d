@@ -307,7 +307,8 @@ try {
       for (const aside of [0, 1.6, 3.1]) {
         const way = turn * Math.PI / 180;
         globalThis.capture.place(bowl.center[0] + Math.sin(way) * far, bowl.center[1] - Math.cos(way) * far, Math.PI - way + aside, 0.25, 8, true);
-        for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+        await new Promise((resolve) => { setTimeout(resolve, 1200); }); // カメラがゆっくり動き終わるまで
+        await new Promise(requestAnimationFrame);
         const { top, bottom, isSeen } = globalThis.capture.heroBox();
         if (!(bottom - top < innerHeight * 0.3) || bottom > limit + 10 || !isSeen) found.push(`${turn} 度 ${far} m 向き ${aside}：${Math.round(top)}～${Math.round(bottom)} px`);
       }
@@ -806,6 +807,54 @@ try {
   check('画素の読み返しが 0 回', await page.evaluate(() => globalThis.readbacks) === 0);
   check('画面のエラーが無い', !errors.length, errors.join(' / '));
   const end = await state();
+  // 滑らかに動く端末では、クラウドより 1 コマの進みが細かい。描かずに時間だけを早送りして、いろいろな席から自動で歩き、引っかからずに外へ出られるか
+  if (device === 'phone') {
+    await page.goto('about:blank');
+    const quick = await context.newPage();
+    await quick.addInitScript(() => {
+      const draw = requestAnimationFrame.bind(window);
+      let isFast = false, queue = [];
+      window.requestAnimationFrame = (call) => (isFast ? queue.push(call) : draw(call));
+      globalThis.goFast = () => {
+        isFast = true;
+        for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'clear']) WebGL2RenderingContext.prototype[name] = () => {};
+      };
+      globalThis.pump = (now) => { const calls = queue; queue = []; calls.forEach((call) => call(now)); };
+    });
+    await quick.goto(`${url}${url.includes('?') ? '&' : '?'}capture`);
+    await quick.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 60000 });
+    await quick.click('#start');
+    await quick.waitForFunction(() => globalThis.capture.route(), null, { timeout: 15000 });
+    const walks = await quick.evaluate(async () => {
+      const { bowl, canStep, isArena, state, route, place, pump } = { ...globalThis.capture, pump: globalThis.pump }, auto = document.getElementById('auto'), card = document.getElementById('card'), stuck = [];
+      const rest = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }), isOn = () => auto.textContent.includes('とまる');
+      globalThis.goFast();
+      await rest(500);
+      let now = performance.now(), count = 0;
+      const until = now + 25000;
+      for (let i = 0; performance.now() < until; i++) {
+        const turn = i * 137.5 % 360, far = 62 + i * 17.3 % 48, way = turn * Math.PI / 180, x = bowl.center[0] + Math.sin(way) * far, z = bowl.center[1] - Math.cos(way) * far;
+        if (!isArena(x, z)) continue;
+        place(x, z, 0, 0.25, 7, true);
+        if (!canStep({ x, z }, x, z)) continue; // 歩いては入れない、外側の縁
+        const gap = [16, 16, 33, 100][i % 4];
+        for (let k = 0; k < 4; k++) pump(now += gap);
+        if (isOn()) auto.click();
+        auto.click();
+        let isOut = false;
+        for (let spent = 0; spent < 90000 && !isOut && isOn(); spent += gap) {
+          pump(now += gap);
+          if (card.open) card.close();
+          isOut = !isArena(state().x, state().z);
+        }
+        count++;
+        if (!isOut) stuck.push(`${turn.toFixed(0)} 度 ${far.toFixed(0)} m ${gap} ms → ${state().x.toFixed(1)}, ${state().z.toFixed(1)}（${route()?.meters.toFixed(0)} m）`);
+        await rest(0);
+      }
+      return { count, stuck };
+    });
+    check('滑らかに動く端末でも、客席から自動で歩いて外へ出られる', walks.count >= 15 && !walks.stuck.length, `${walks.count} か所から${walks.stuck.length ? `。止まった所：${walks.stuck.slice(0, 4).join('、')}` : ''}`);
+  }
   await writeFile(`${output}/walk-${device}-result.json`, `${JSON.stringify({ seconds, megabytes, total: bytes / 1e6, ...end, checks }, null, 2)}\n`);
   console.log(`通信の合計 ${(bytes / 1e6).toFixed(1)} MB`);
 } finally {

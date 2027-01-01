@@ -2,7 +2,7 @@
 import { BufferGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
 import { BLOCKED, KIND } from './kinds.js';
 import { STEPS, CURB } from './steps.js';
-import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf, climbOf, buildDescent, CLIMB, INSIDE } from './field.js';
+import { UNREACHED, WAYS, RIVER, weightAt as groundWeight, burdenOf, climbOf, isCornerOpen, buildDescent, CLIMB, INSIDE } from './field.js';
 
 const STREETS = [KIND.street, KIND.road, KIND.sidewalk];
 const NEAR = 4; // マス。旗の上や壁ぎわなど、表に無い所にいるときに探す広さ
@@ -60,6 +60,7 @@ export function createRoute(town, onChange) {
       sum += weight * stride;
       if ((steps[cell] === STEPS || steps[cell] === CURB) && steps[before] !== steps[cell]) return false; // 近道のために階段や縁石へ入らない
       if (!weight || sum > limit || Math.abs(heights[cell] - heights[before]) > climbOf(town, before, cell)) return false;
+      if (cell % width !== before % width && Math.abs(cell - before) > 1 && !isCornerOpen(town, before, cell)) return false;
       before = cell;
     }
     return true;
