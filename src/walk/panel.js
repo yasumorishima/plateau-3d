@@ -32,7 +32,7 @@ const ROUTES = {
 };
 const OSM = { text: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' }; // 模型の外形と、街の階段のもと
 const LONG_SLOPE = 20; // m。坂をこれより長く歩くときに知らせる
-const GOAL_NOTES = { shelter: 'あくまで参考。市の避難経路ではありません', open: 'あくまで参考。市の避難案内ではありません', hospital: 'あくまで参考。診療しているとは限りません' };
+const GOAL_NOTES = { shelter: '市の避難経路ではありません。', open: '市の避難案内ではありません。', hospital: '診療しているとは限りません。' };
 // 0 が北、左回りが正のラジアンの向きを、8 方位の名前にする
 const compassOf = (way) => ['北', '北西', '西', '南西', '南', '南東', '東', '北東'][(Math.round(way / (Math.PI / 4)) + 8) % 8];
 const GOAL_NAMES = { stamp: 'スタンプ', shelter: '避難場所', supply: '給水所', toilet: 'トイレ', open: '広い所', hospital: '病院' };
@@ -92,7 +92,7 @@ export function createPanel(walk, hasOsm) {
       ...walk.water.filter(({ timing }) => timing).map(({ name, timing }) => fold(`${name}が来る時間`, text(timing.text), make('p', {}, link(timing.link)))),
       fold('揺れ', text('看板やガラスの落下に注意し、丈夫なビルのそばなら中へ入ります。オレンジの所は、建物の高さの半分より近い所です。国の外壁の診断指針（1990 年）などが、外壁の落ちる範囲を「高さの 2 分の 1」としているのをもとにしました。看板や窓ガラスなどは、地震のあとに建物を調べる人の手引き（応急危険度判定マニュアル、2026 年）が、取り付けてある高さの半分を、落ちてくる範囲の目安にしています。はね返って、もっと遠くへ飛ぶこともあります。「離れて歩く道」は、建物の近くと、車道や道でない土地を避けます。歩道と車道の区別がデータに無い道では、端から 4 m より内側を車道とみなした推定です。実際には歩道を歩いてください。建物の形だけから出した目安で、その建物から物が落ちるという意味ではありません。緑の所なら安全という意味でもありません。電線やブロック塀、木は入っていません。'), make('p', {}, link({ text: '外壁の診断指針（国土交通省）', url: 'https://www.mlit.go.jp/notice/noticedata/sgml/102/81000188/81000188.html' }), '、', link({ text: '応急危険度判定マニュアル（日本建築防災協会）', url: 'https://www.ishi-kjk.com/info/2026/260629_1-1.pdf' }), '、', link({ text: '緊急地震速報を見聞きしたときの行動（気象庁）', url: 'https://www.jma.go.jp/jma/kishou/know/jishin/eew/koudou/koudou.html' }))),
       fold('揺れの後', text('地面の色は、国土地理院の「地形分類」から、強い地震で液状化する傾向の強さを色にしたものです。土地の成り立ちごとの一般的な傾向で、地盤を調べた結果でも、地震のときの予測でもありません。地盤改良などの対策は入っていません。境目は、もとの地図が作られたころのものです。「広い道」は、内閣府（2013 年）の道のふさがり方の式で、狭い道ほど係数が大きいことをもとに、狭い道を避けて選んだ道すじです。広い道でも、落ちてくる窓ガラスや看板に注意してください。道の幅は 3D 都市モデルの道路の形から測った目安です。揺れの強さや、建物ごとの倒れやすさは入っていません。海の近くでは、強い揺れのあとに津波が来ることがあります。'), make('p', {}, link(walk.land.official), '、', link({ text: '土地の成り立ちの解説（国土地理院）', url: 'https://www.gsi.go.jp/bousaichiri/lfc_index.html' }))),
-      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。OpenStreetMap にある街の階段は避け、避けられないときは「途中に階段」と出します。歩道と車道の高さまで分かる細かいデータのある道（この範囲の道の約 2 割）では、5 cm 以上の縁石も、なるべく避けます。ほかの道の縁石や、載っていない階段は分かりません。災害の想定を選んでいないとき、坂を避けられる所では「坂の少ない道」も選べます。坂を 20 m 以上歩く道では「途中に坂」と出します（水や建物を避ける道は、坂が増えることがあります。水の浅い道と広い道では、危険が増えない範囲で坂の少ない方を選びます）。坂は、国土地理院の標高などから計算した、20 m で 1 m 以上変わる所です。車いすやベビーカーで必ず通れる道、という意味ではありません。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」の地図では、道をさわるとそこに立ち、避難場所などまでの道すじを見られます。色は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。避難場所は、地図のすぐ外にある所も数え、いちばん近ければ、地図の端まで案内します（外の道のりは、道路の中心線で測った目安です）。位置や、いまも開いているかを確かめられなかった避難先があり、そこなら 10 分以内かもしれない道は、色を付けていません。給水所とトイレは外を調べていないので、地図の端の近くで 10 分を超える所に、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
+      fold('避難場所と歩く時間', text(`国土地理院の指定緊急避難場所データと、市の津波避難施設の一覧（${walk.tsunami_date}現在）です。津波避難施設は、選んだ時刻に受け入れている所だけを案内します。位置を確かめられなかった施設は載せていません。最新でない場合や、載っていない場所があります。道すじは、歩道を優先して計算しています。OpenStreetMap にある街の階段は避け、避けられないときは「階段あり」と出します。歩道と車道の高さまで分かる細かいデータのある道（この範囲の道の約 2 割）では、5 cm 以上の縁石も、なるべく避けます。ほかの道の縁石や、載っていない階段は分かりません。災害の想定を選んでいないとき、坂を避けられる所では「坂の少ない道」も選べます。坂を 20 m 以上歩く道では「坂」の長さを出します（水や建物を避ける道は、坂が増えることがあります。水の浅い道と広い道では、危険が増えない範囲で坂の少ない方を選びます）。坂は、国土地理院の標高などから計算した、20 m で 1 m 以上変わる所です。車いすやベビーカーで必ず通れる道、という意味ではありません。歩く時間は 1 分 80 m で計算した目安です。「ゆっくり」は、手助けが要る人といっしょに避難するときの速さ（1 分に約 32 m）で、横浜市の地震被害想定（2026 年 10 月）が使っている値です。信号や人混み、暗さで、もっとかかることがあります。「街ぜんたい」の地図では、道をさわるとそこに立ち、避難場所などまでの道すじを見られます。色は、道ごとに、いちばん近い避難場所など（選んだ行き先）までの遠さを、時間だけで色にしたものです。避難場所は、地図のすぐ外にある所も数え、いちばん近ければ、地図の端まで案内します（外の道のりは、道路の中心線で測った目安です）。位置や、いまも開いているかを確かめられなかった避難先があり、そこなら 10 分以内かもしれない道は、色を付けていません。給水所とトイレは外を調べていないので、地図の端の近くで 10 分を超える所に、色を付けていません。「歩いて着ける範囲」は、いまいる所からこの「ゆっくり」の速さで歩ける所を計算したものです。津波などの想定を選ぶと、最大の深さのときに 0.5 m 以上の水を通らないと着けない所を、「揺れの後」では、幅 13 m 未満の道を通らないと着けない所を、オレンジにします。水が来る時間や、実際にふさがった道は考えていません。その時間までなら大丈夫、範囲の中なら安全、という意味ではありません。カモメは、見て回りやすいように、人より速く走ります。`)),
       ...(walk.closed ?? []).map(({ name, date, until, source }) => fold('工事中の所', text(`${name}は、工事中（${date}に確認。${until}）なので、トイレや広い所の行き先にしていません。画面の街並みは、工事の前のものです。`), make('p', {}, link(source)))),
       ...(walk.traffic ? [fold('車の数', text(`${walk.traffic.place}の計測点の、1 時間ごとの台数の平均に合わせて増減します（画面の 1 台が約 40 台）。計測点はこの範囲の外にあり、渋滞や、この道の台数を表すものではありません。このサービスは、交通量 API 機能を使用していますが、サービスの内容は国土交通省によって保証されたものではありません。`))] : []),
       fold('街の形と飾り', text('建物・道・標識・信号・街路樹の位置と大きさは 3D都市モデル、建物の写真も 3D都市モデルのものです（撮った時のもので、今とは違うことがあります）。データの無い所の木は航空写真の緑から置いたもの、写真が粗い壁の窓、細かいデータの無い道の歩道と中央の線、路面のざらつき、葉の形、車、空の雲は、計算で付けた飾りです。道の外の地面は航空写真です。信号は点けていません。国や市が作ったものではありません。')),
@@ -109,7 +109,7 @@ export function createPanel(walk, hasOsm) {
     ...walk.water.map(({ name, short }, i) => [i, short ?? name, () => handlers.setWater(i)]),
     ['shake', walk.shake.name, () => handlers.setQuake('shake')],
     ['after', walk.land.name, () => handlers.setQuake('after')],
-  ].map(([id, textContent, onclick]) => ({ id, button: make('button', { type: 'button', textContent, onclick }) }));
+  ].map(([id, textContent, onclick]) => ({ id, button: make('button', { type: 'button', textContent, onclick: () => { closeChoices(); onclick(); } }) }));
   // 地震の 2 つの場面の、色の凡例と一言
   const quakes = {
     shake: {
@@ -121,7 +121,7 @@ export function createPanel(walk, hasOsm) {
   $('waters').append(...hazardButtons.map(({ button }) => button));
   const routeButtons = Object.fromEntries([['near', '近い道'], ['careful', '']].map(([mode, name]) => {
     const facts = make('small'), title = make('b', { textContent: name });
-    const button = make('button', { type: 'button', onclick: () => handlers.setRouteMode(mode) }, title, facts);
+    const button = make('button', { type: 'button', onclick: () => { closeChoices(); handlers.setRouteMode(mode); } }, title, facts);
     $('routes-buttons').append(button);
     return [mode, { button, facts, title }];
   }));
@@ -135,7 +135,7 @@ export function createPanel(walk, hasOsm) {
   const goalButtons = { stamp: $('goal-stamp'), shelter: $('goal-shelter'), supply: $('goal-supply'), toilet: $('goal-toilet'), open: $('goal-open'), hospital: $('goal-hospital') };
   goalButtons.supply.hidden = !walk.supply;
   goalButtons.toilet.hidden = !walk.toilet;
-  Object.entries(goalButtons).forEach(([kind, button]) => button.addEventListener('click', () => handlers.setGoal(kind)));
+  Object.entries(goalButtons).forEach(([kind, button]) => button.addEventListener('click', () => { closeChoices(); handlers.setGoal(kind); }));
   $('bird').addEventListener('click', () => handlers.setBird($('bird').getAttribute('aria-pressed') !== 'true'));
   const rangeButtons = { here: $('range-here'), town: $('range-town') };
   Object.entries(rangeButtons).forEach(([id, button]) => button.addEventListener('click', () => handlers.setRange(button.getAttribute('aria-pressed') === 'true' ? null : id)));
@@ -158,6 +158,9 @@ export function createPanel(walk, hasOsm) {
     setWalking(true);
   };
   if (matchMedia('(pointer: coarse)').matches) setTouch();
+  // 災害や行き先を選んだら、街が見えるように枠をしまう。選び直すときは「えらぶ」で、同じ所が開く
+  // 範囲を見ている間は、色の見方が枠の中にあるので、開いたままにする
+  const closeChoices = () => { if ($('range-box').hidden) setWalking(true); };
   const isWalking = () => document.body.classList.contains('walking');
   $('menu').addEventListener('click', () => setWalking(!isWalking()));
   let isFlying = false;
@@ -175,9 +178,10 @@ export function createPanel(walk, hasOsm) {
         const isBeside = bottom.top < innerHeight * 0.25, wide = isBeside ? bottom.left : innerWidth, top = innerWidth > 900 ? head.bottom : $('goal').getBoundingClientRect().bottom, end = isBeside ? innerHeight : bottom.top;
         return { x: wide / 2, y: (top + end) / 2, wide, high: Math.max(end - top, 80) };
       }
+      const goal = $('goal').getBoundingClientRect(), under = !bird && goal.right > innerWidth / 2 ? goal.bottom + (bottom.top - goal.bottom) * 0.32 : 0; // 行き先の札が大きいときは、主人公が札に隠れないように下げる
       return bottom.top < innerHeight * 0.25
         ? { x: bottom.left / 2, y: innerHeight * (bird ? 0.86 : 0.55) }
-        : { x: innerWidth / 2, y: head.bottom + (bottom.top - head.bottom) * (bird ? 0.86 : isWalking() ? 0.52 : 0.62) }; // 上から見るときは行き先の側を広く、歩くときは親指から離す
+        : { x: innerWidth / 2, y: Math.max(under, head.bottom + (bottom.top - head.bottom) * (bird ? 0.86 : isWalking() ? 0.52 : 0.62)) }; // 上から見るときは行き先の側を広く、歩くときは親指から離す
     },
     setTouch,
     isPad(x, y) {
@@ -237,6 +241,7 @@ export function createPanel(walk, hasOsm) {
       arrow.style.transform = `rotate(${isInside && !isOver ? Math.PI : angle}rad)`;
       box.style.transform = `translate(${Math.min(Math.max(x, left), right)}px, ${Math.min(Math.max(y, top), bottom)}px) translate(-50%, -50%)`;
     },
+    isClosed: isWalking, // 選ぶ枠をしまっているか
     isOpen: () => card.open || !$('intro').hidden,
     loading: (count) => set('start', count ? `街を組み立てています（残り ${count}）` : '街を組み立てています'),
     ready() { $('start').disabled = false; set('start', '歩きはじめる'); },
@@ -320,9 +325,11 @@ export function createPanel(walk, hasOsm) {
       set('goal-name', goal ? `${goal.name}${goal.isOutside ? '（地図の外）' : ''}` : kind === 'stamp' ? 'スタンプがそろいました！' : 'この範囲に、いま案内できる場所がありません');
       set('goal-far', goal ? `${goal.isRoute ? '' : 'まっすぐ '}${farOf(goal.distance)}・約 ${Math.max(1, Math.round(goal.minutes))} 分${goal.slowMinutes ? `（ゆっくり ${Math.max(1, Math.round(goal.slowMinutes))} 分）` : ''}` : '');
       $('goal-arrow').hidden = !goal;
-      const notes = [goal?.isWaterCut && '水を出しているのは地図の範囲だけです', goal?.hasStairs && '途中に階段', goal?.slope >= LONG_SLOPE && `途中に坂 ${farOf(goal.slope)}`, GOAL_NOTES[kind]].filter(Boolean);
-      $('goal-note').hidden = !goal || !notes.length;
-      set('goal-note', notes.join('。'));
+      $('goal-stairs').hidden = !goal?.hasStairs;
+      $('goal-slope').hidden = !(goal?.slope >= LONG_SLOPE);
+      if (goal?.slope >= LONG_SLOPE) set('goal-slope', `坂 ${farOf(goal.slope)}`);
+      // 注意書きは、いつも出している下の 1 本にまとめる
+      set('reference-note', `あくまで参考。${goal?.isWaterCut ? '水を出しているのは地図の範囲だけです。' : ''}${goal && GOAL_NOTES[kind] || ''}`);
       $('way').hidden = goal?.deepest === undefined;
       set('way-title', goal?.isOutside ? '途中（地図の中）' : '途中の最大');
       if (goal?.deepest !== undefined) set('way-value', goal.deepest ? metersOf(goal.deepest) : '0 m');
@@ -346,7 +353,7 @@ export function createPanel(walk, hasOsm) {
       }
       set('routes-note', near.goal.beyond ? `近い道の${bad}は、地図の中だけの長さです。地図の外は分かりません。` : careful === near ? same : caution === 'slope' ? `${better}${careful.meters - near.meters < 1 ? '遠回りなし' : `遠回りは約 ${farOf(Math.max(10, careful.meters - near.meters))}`}` : better);
     },
-    setNotice(value) { set('notice', value); },
+    setNotice(value, isStrong = false) { set('notice', value); $('notice').classList.toggle('strong', isStrong); },
     setHour(hour, kind, traffic) {
       dayKind = kind;
       $('hour').value = hour;
