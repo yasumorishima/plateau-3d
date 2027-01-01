@@ -1,14 +1,15 @@
 // 街の範囲の外の地面と海。空を飛ぶと外まで見えるので、外の建物が宙に浮いて見えないように敷く。
-// 歩いている間は見えないので、初めて飛び立つときに読む。標高（10 m メッシュ）と航空写真は地理院タイル
-import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial } from 'three';
+// 初めて飛び立つときか、範囲の端に近づいたときに読む。標高（10 m メッシュ）と航空写真は地理院タイル
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
 import { decodePng } from '../png.js';
 import { createPhoto, splitMesh } from './ground.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { passPlace, SURFACE_GLSL, WATER_GLSL } from './surface.js';
+import { createFarTrees } from './trees.js';
 
 const MARGIN = 1300; // m。範囲の外へ、ここまで敷く
 const STEP = 25; // m。網の目
-const PHOTO_ZOOM = 15;
+const PHOTO_ZOOM = 16; // 17 にすると PC で約 5% 重く、通信も 3.7 MB 増える
 const DEM_ZOOM = 14;
 const DEM_URL = 'https://cyberjapandata.gsi.go.jp/xyz/dem_png';
 const SIZE = 256;
@@ -44,14 +45,15 @@ function linesOf(from, size) {
   return Array.from({ length: inner + outer * 2 + 1 }, (_, i) => from + (i < outer ? (i - outer) * STEP : i > outer + inner ? size + (i - outer - inner) * STEP : (i - outer) / inner * size));
 }
 
-export async function createOutside(town, { bounds, toLocal, uniforms, onError }) {
+export async function createOutside(town, { bounds, toLocal, uniforms, treesUrl, onError }) {
   const a = toLocal(bounds.west, bounds.north, 0).clone(), b = toLocal(bounds.east, bounds.south, 0).clone();
   const lonPerMeter = (bounds.east - bounds.west) / (b.x - a.x), latPerMeter = (bounds.south - bounds.north) / (b.z - a.z);
   const lonAt = (x) => bounds.west + (x - a.x) * lonPerMeter, latAt = (z) => bounds.north + (z - a.z) * latPerMeter;
   const right = town.left + town.width, bottom = town.top + town.height;
   const wide = { west: lonAt(town.left - MARGIN), east: lonAt(right + MARGIN), north: latAt(town.top - MARGIN), south: latAt(bottom + MARGIN) };
   const photo = createPhoto(wide, toLocal, { zoom: PHOTO_ZOOM, anisotropy: 4, onError });
-  const [heightOf] = await Promise.all([loadHeights(wide, onError), photo.ready]);
+  const loadTrees = async () => (treesUrl ? new DataView(await (await fetch(treesUrl)).arrayBuffer()) : null);
+  const [heightOf, , forest] = await Promise.all([loadHeights(wide, onError), photo.ready, loadTrees().catch((error) => { console.warn(error); return null; })]);
 
   // 海の高さは、範囲の中の水面にそろえる
   const levels = Array.from(town.heights.filter((_, i) => (town.kinds[i] & ~BLOCKED) === KIND.water)).sort((p, q) => p - q), seaLevel = levels[levels.length >> 1] ?? 0;
@@ -95,5 +97,21 @@ export async function createOutside(town, { bounds, toLocal, uniforms, onError }
   uniforms.overPower.value = 1;
   const mesh = new Mesh(geometry, material);
   mesh.renderOrder = 1;
-  return splitMesh(mesh, { left: town.left - MARGIN, top: town.top - MARGIN, width: town.width + MARGIN * 2 }, { size: 500 });
+  // 網の目をつないだ地面の高さ。海の上は null
+  const heightAt = (x, z) => {
+    const i = xs.findIndex((line) => line > x) - 1, j = zs.findIndex((line) => line > z) - 1;
+    if (i < 0 || j < 0) return null;
+    const corners = [j * xs.length + i, j * xs.length + i + 1, (j + 1) * xs.length + i, (j + 1) * xs.length + i + 1];
+    const u = (x - xs[i]) / (xs[i + 1] - xs[i]), v = (z - zs[j]) / (zs[j + 1] - zs[j]);
+    const between = ([p, q, r, s]) => (p + (q - p) * u) * (1 - v) + (r + (s - r) * u) * v;
+    return between(corners.map((k) => sea[k])) > 0.4 ? null : between(corners.map((k) => position[k * 3 + 1]));
+  };
+  const list = [];
+  for (let i = 0; forest && i < forest.byteLength; i += 5) {
+    const x = forest.getInt16(i, true), z = forest.getInt16(i + 2, true), ground = heightAt(x, z);
+    if (ground !== null) list.push([x, z, forest.getUint8(i + 4) / 10, ground]);
+  }
+  const trees = createFarTrees(list), group = new Group();
+  group.add(trees.group, splitMesh(mesh, { left: town.left - MARGIN, top: town.top - MARGIN, width: town.width + MARGIN * 2 }, { size: 500 }));
+  return { group, trees: list.length, update: trees.update };
 }
