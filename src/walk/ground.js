@@ -49,11 +49,13 @@ export function splitMesh(mesh, town, { sink = 0, size = PIECE } = {}) {
   const { geometry, material } = mesh, { array } = geometry.attributes.position, index = geometry.index.array;
   const across = Math.ceil(town.width / size) + 1, pieces = new Map(), group = new Group();
   for (let i = 0; i < index.length; i += 3) {
-    const p = index[i] * 3, key = Math.floor((array[p + 2] - town.top) / size) * across + Math.floor((array[p] - town.left) / size);
+    // 四角の左上の角で分ける（1 つの四角の 2 枚が、別々の所に入らないように）
+    const least = (axis) => Math.min(array[index[i] * 3 + axis], array[index[i + 1] * 3 + axis], array[index[i + 2] * 3 + axis]);
+    const key = Math.floor((least(2) - town.top) / size) * across + Math.floor((least(0) - town.left) / size);
     if (!pieces.has(key)) pieces.set(key, []);
     pieces.get(key).push(index[i], index[i + 1], index[i + 2]);
   }
-  for (const list of pieces.values()) {
+  for (const [key, list] of pieces) {
     const part = new BufferGeometry();
     for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute);
     part.setIndex(list);
@@ -65,10 +67,67 @@ export function splitMesh(mesh, town, { sink = 0, size = PIECE } = {}) {
     const piece = new Mesh(part, material);
     piece.receiveShadow = mesh.receiveShadow;
     piece.renderOrder = mesh.renderOrder;
+    piece.userData.key = key;
     group.add(piece);
   }
   group.visible = mesh.visible;
   return group;
+}
+
+// 遠くの地面を粗くする。高さのずれが ROUGH m までの 2×2 か 4×4 の四角を 1 つにまとめる。
+// 分けた所（PIECE）の境目の点と、となりの細かい四角の点は残すので、すき間はできない
+const ROUGH = 0.25, ROUGH_FROM = 200; // m
+function addRough(group, town) {
+  const columns = Math.ceil(town.width / GRID) + 1, rows = Math.ceil(town.height / GRID) + 1, side = PIECE / GRID, across = Math.ceil(town.width / PIECE) + 1;
+  const { position } = group.children[0].geometry.attributes, heightAt = (i, j) => position.array[(j * columns + i) * 3 + 1];
+  const isUsed = new Uint8Array(columns * rows), blocks = [], lists = new Map(), pairs = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) if (!(i % side && j % side)) isUsed[j * columns + i] = 1;
+  const isEven = (i, j, size) => {
+    if (i + size >= columns || j + size >= rows) return false;
+    const a = heightAt(i, j), b = heightAt(i + size, j), c = heightAt(i, j + size), d = heightAt(i + size, j + size);
+    for (let y = 0; y <= size; y++) {
+      for (let x = 0; x <= size; x++) {
+        const u = x / size, v = y / size;
+        if (Math.abs((a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v - heightAt(i + x, j + y)) > ROUGH) return false;
+      }
+    }
+    return true;
+  };
+  const divide = (i, j, size) => {
+    if (i + 1 >= columns || j + 1 >= rows) return;
+    if (size > 1 && !isEven(i, j, size)) {
+      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) divide(i + x * size / 2, j + y * size / 2, size / 2);
+      return;
+    }
+    blocks.push([i, j, size]);
+    for (const [x, y] of [[0, 0], [size, 0], [0, size], [size, size]]) isUsed[(j + y) * columns + i + x] = 1;
+  };
+  for (let j = 0; j < rows; j += 4) for (let i = 0; i < columns; i += 4) divide(i, j, 4);
+  for (const [i, j, size] of blocks) {
+    const key = Math.floor(j / side) * across + Math.floor(i / side), at = (x, y) => (j + y) * columns + i + x, ring = [];
+    if (!lists.has(key)) lists.set(key, []);
+    for (let n = 0; n < size; n++) ring.push(at(0, n));
+    for (let n = 0; n < size; n++) ring.push(at(n, size));
+    for (let n = 0; n < size; n++) ring.push(at(size, size - n));
+    for (let n = 0; n < size; n++) ring.push(at(size - n, 0));
+    const edge = ring.filter((k) => isUsed[k]);
+    if (edge.length === 4) lists.get(key).push(edge[0], edge[1], edge[3], edge[3], edge[1], edge[2]);
+    else edge.forEach((k, n) => lists.get(key).push(at(size / 2, size / 2), k, edge[(n + 1) % edge.length]));
+  }
+  for (const piece of group.children) {
+    const near = piece.geometry, far = new BufferGeometry();
+    for (const [name, attribute] of Object.entries(near.attributes)) far.setAttribute(name, attribute);
+    far.setIndex(lists.get(piece.userData.key));
+    far.boundingBox = near.boundingBox;
+    far.boundingSphere = near.boundingSphere;
+    pairs.push({ piece, near, far });
+  }
+  return ({ x, y, z }) => {
+    for (const { piece, near, far } of pairs) {
+      const { min, max } = near.boundingBox, away = Math.hypot(Math.max(min.x - x, x - max.x, 0), Math.max(min.y - y, y - max.y, 0), Math.max(min.z - z, z - max.z, 0));
+      piece.geometry = away > ROUGH_FROM ? far : near;
+    }
+  };
 }
 
 // 街灯が照らす明るさの絵（1 マス 1 m）
@@ -199,14 +258,21 @@ export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onEr
         vec4 kinds;`)
       .replace('#include <color_fragment>', /* glsl */`
         vec2 p = vPlace.xz;
-        // 1 m のマスの階段が目立たないよう、まわりとならしてから境目を決める
-        kinds = vec4(0.0);
-        // 遠くでは、細かい模様は平均の明るさにならされて見えない。計算を省く
-        bool isFar = distance(vPlace, cameraPosition) > 120.0;
-        if (isFar) kinds = texture2D(kindMap, (p - townBox.xy) / townBox.zw);
-        else for (int i = 0; i < 4; i++) {
-          vec2 step_ = vec2(i < 2 ? 0.9 : -0.9, i % 2 == 0 ? 0.9 : -0.9);
-          kinds += 0.25 * texture2D(kindMap, (p + step_ - townBox.xy) / townBox.zw);
+        float away = distance(vPlace, cameraPosition);
+        bool isFar = away > 60.0; // 遠くでは、細かい模様は平均の明るさにならされて見えない。計算を省く
+        // 1 m のマスの階段が目立たないよう、まわりとならしてから境目を決める。まわり 4 m ほどが同じ種類の所と、遠くでは 1 回だけ読む
+        vec2 spot = (p - townBox.xy) / townBox.zw;
+        kinds = textureLod(kindMap, spot, 2.0);
+        vec4 mixed = kinds * (1.0 - kinds);
+        if (max(max(mixed.r, mixed.g), max(mixed.b, mixed.a)) > 0.004) {
+          if (away > 120.0) kinds = texture2D(kindMap, spot);
+          else {
+            kinds = vec4(0.0);
+            for (int i = 0; i < 4; i++) {
+              vec2 step_ = vec2(i < 2 ? 0.9 : -0.9, i % 2 == 0 ? 0.9 : -0.9);
+              kinds += 0.25 * texture2D(kindMap, (p + step_ - townBox.xy) / townBox.zw);
+            }
+          }
         }
         kinds = smoothstep(0.44, 0.56, kinds);
         float rest = 1.0 - max(max(kinds.r, kinds.g), max(kinds.b, kinds.a));
@@ -233,7 +299,8 @@ export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onEr
   const mesh = new Mesh(buildMesh(town, (cell) => town.heights[cell] - (hasFineRoad(town.kinds[cell]) ? UNDER_ROAD : 0)), material);
   mesh.receiveShadow = true;
   mesh.renderOrder = 1; // 建物に隠れる所を描かずに済むように、後で描く
-  return { mesh: splitMesh(mesh, town), ready: photo.ready };
+  const group = splitMesh(mesh, town);
+  return { mesh: group, update: addRough(group, town), ready: photo.ready };
 }
 
 // 想定される水。rise を 0〜1 に変えると、地面から想定の高さまで上がる

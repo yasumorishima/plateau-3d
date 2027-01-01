@@ -30,7 +30,7 @@ const WALL_PHOTO = /* glsl */`
   bool isPlain = plainBox.z > plainBox.x && length((vPlace.xz - (plainBox.xy + plainBox.zw) * 0.5) / (plainBox.zw - plainBox.xy)) < 0.57; // 四角に内側から接する楕円より、少し広く。球場など、窓の並ぶ建物ではない所
   if (isPlain) diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), pow(diffuseColor.rgb, vec3(0.88)), diffuseColor.r < max(diffuseColor.g, diffuseColor.b) ? 1.7 : 1.1), 0.0); // 客席と芝の色を、白っぽくしない
   else diffuseColor.rgb = pow(diffuseColor.rgb, vec3(0.74));
-  float near = 1.0 - smoothstep(35.0, 110.0, distance(vPlace, cameraPosition));
+  float near = 1.0 - smoothstep(30.0, 75.0, distance(vPlace, cameraPosition));
   vec3 dx = dFdx(vPlace), dy = dFdy(vPlace);
   vec2 slideX = dFdx(vMapUv), slideY = dFdy(vMapUv);
   if (near > 0.0) { // 遠い壁には、窓も細かいざらつきも見えない
