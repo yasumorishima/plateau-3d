@@ -1,5 +1,5 @@
 // 街灯の灯り・スタンプの旗・車。同じ形をまとめて描く
-import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BoxGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Frustum, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Quaternion, Shape, Sphere, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { castShadow } from './shadows.js';
 
@@ -91,6 +91,8 @@ function createModels() {
 }
 const MOST = 80;
 const WHITE = new Color('#fff');
+const FAR = 600; // m。これより遠い車は描かない
+const frustum = new Frustum(), ball = new Sphere(new Vector3(), 8); // 車が入る大きさに、カメラの動く分のゆとりを足す
 
 // 道路の中心線の上を走る車（飾り）。左側を走り、交差点では行ける道から 1 つ選ぶ
 export function createCars(roads, town) {
@@ -128,6 +130,7 @@ export function createCars(roads, town) {
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
+    if (material.color.equals(WHITE)) mesh.setColorAt(0, CARS[0]); // 色の表を先に作る
     mesh.count = 0;
     group.add(mesh);
     return mesh;
@@ -142,19 +145,14 @@ export function createCars(roads, town) {
     setCount(next, trucks) {
       count = Math.min(next, cars.length);
       large = Math.min(trucks, count);
-      fleets.truck.forEach((mesh) => { mesh.count = large; });
-      fleets.car.forEach((mesh) => { mesh.count = count - large; });
-      for (const [kind, meshes] of Object.entries(fleets)) {
-        for (const mesh of meshes) {
-          if (!mesh.material.color.equals(WHITE)) continue; // 色を塗る部品だけ
-          for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, kind === 'truck' ? CARS[i % 2 ? 2 : 0] : CARS[i * 5 % CARS.length]);
-          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        }
-      }
     },
     setNight: models.setNight,
-    // 水が来た所（isWet）と、主人公のすぐ手前では止まる。カメラと主人公の間（isInView）に入った車は描かない
-    update(seconds, hero, isWet, isInView) {
+    shown: () => fleets.car[0].count + fleets.truck[0].count, // 描いている台数
+    // 水が来た所（isWet）と、主人公のすぐ手前では止まる。カメラと主人公の間（isInView）に入った車、画面の外の車、小さくて見えない遠くの車は描かない
+    update(seconds, hero, isWet, isInView, camera) {
+      const shown = { car: 0, truck: 0 };
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (let i = 0; i < count; i++) {
         const car = cars[i];
         const heroAhead = Math.hypot(hero.x - car.x, hero.z - car.z) < 9
@@ -180,11 +178,23 @@ export function createCars(roads, town) {
         car.x += (x - car.x) * ease;
         car.z += (z - car.z) * ease;
         car.angle += Math.atan2(Math.sin(angle - car.angle), Math.cos(angle - car.angle)) * ease;
-        matrix.compose(place.set(car.x, town.heightAt(car.x, car.z), car.z), turn.setFromAxisAngle(UP, car.angle), size.setScalar(isInView(car.x, car.z) ? 0 : 1));
-        if (i < large) fleets.truck.forEach((mesh) => mesh.setMatrixAt(i, matrix));
-        else fleets.car.forEach((mesh) => mesh.setMatrixAt(i - large, matrix));
+        ball.center.set(car.x, town.heightAt(car.x, car.z), car.z);
+        if (ball.center.distanceTo(camera.position) > FAR || !frustum.intersectsSphere(ball) || isInView(car.x, car.z)) continue;
+        matrix.compose(ball.center, turn.setFromAxisAngle(UP, car.angle), size.setScalar(1));
+        // 描く車だけを、前に詰めて並べる
+        const kind = i < large ? 'truck' : 'car', order = i < large ? i : i - large, slot = shown[kind]++;
+        for (const mesh of fleets[kind]) {
+          mesh.setMatrixAt(slot, matrix);
+          if (mesh.material.color.equals(WHITE)) mesh.setColorAt(slot, kind === 'truck' ? CARS[order % 2 ? 2 : 0] : CARS[order * 5 % CARS.length]); // 色を塗る部品だけ
+        }
       }
-      for (const mesh of [...fleets.car, ...fleets.truck]) mesh.instanceMatrix.needsUpdate = true;
+      for (const [kind, meshes] of Object.entries(fleets)) {
+        for (const mesh of meshes) {
+          mesh.count = shown[kind];
+          mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        }
+      }
     },
   };
 }

@@ -81,6 +81,10 @@ try {
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio));
 renderer.setSize(stage.clientWidth, stage.clientHeight);
+// 手前から順に描き、隠れる所の計算を省く（three.js のふつうの並びは、材質の番号が先）
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder
+  || kindOf(a.material) - kindOf(b.material) || a.z - b.z || a.id - b.id);
+const kindOf = ({ userData, id }) => userData.kind ?? id;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -151,14 +155,14 @@ if (model) {
 }
 
 const lamps = createLamps(map.lamps, town);
-const cars = createCars(map.roads, town);
+const cars = createCars(map.roads, town), lines = createCenterLines(town, map.roads);
 surfaceUniforms.lampMap.value = createLampMap(town, map.lamps);
 surfaceUniforms.townBox.value.copy(townBox(town));
 const ground = createGround(town, {
   bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, anisotropy: 8, onError: () => { failed++; },
 });
 const trees = createTrees(map.trees, town, { leaves: quality.leaves, uniforms: surfaceUniforms });
-scene.add(ground.mesh, createCenterLines(town, map.roads), lamps.mesh, cars.group, trees.group);
+scene.add(ground.mesh, lines.group, lamps.mesh, cars.group, trees.group);
 const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
 floods.forEach(({ mesh }) => scene.add(mesh));
 const bowlMesh = model?.bowl ? createBowlMesh(model.bowl, walk.model.bowl, surfaceUniforms) : null; // 球場の客席とグラウンド
@@ -940,7 +944,7 @@ renderer.setAnimationLoop((now) => {
   hero.group.scale.setScalar(size);
   hero.setShade(skyUniforms.sunDirection.value, 1 - surfaceUniforms.night.value);
   hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000, flight: isFlying ? flight.pose(now / 1000) : undefined });
-  cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1, blocksView);
+  cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1, blocksView, camera);
   spots.forEach(({ flag }) => flag.spin(now / 1000));
   if (ready && !panel.isOpen() && !isFlying) {
     // 自動で歩く間は、通りすがりの旗では止まらない
@@ -959,6 +963,7 @@ renderer.setAnimationLoop((now) => {
   showAround();
   trees.update(camera);
   ground.update(camera.position);
+  lines.update(camera.position);
   bowlMesh?.update(camera.position);
   if (!view.range) tilesets.forEach((tiles) => tiles.update());
   updateShadows(now);

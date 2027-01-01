@@ -154,7 +154,7 @@ export function createLampMap(town, lamps) {
 export const townBox = (town) => new Vector4(town.left, town.top, town.width, town.height);
 
 // 範囲の航空写真を 1 枚にまとめる。届いた所から順に出す。戻り値の matrix は、場所から写真の座標への変換 [x の倍率, x のずれ, z の倍率, z のずれ]
-export function createPhoto(bounds, toLocal, { zoom, anisotropy, onError }) {
+export function createPhoto(bounds, toLocal, { zoom, anisotropy, colorSpace = SRGBColorSpace, onError }) {
   const n = 2 ** zoom;
   const xOf = (lon) => (lon + 180) / 360 * n;
   const yOf = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
@@ -167,7 +167,7 @@ export function createPhoto(bounds, toLocal, { zoom, anisotropy, onError }) {
   context.fillStyle = '#8b8a84';
   context.fillRect(0, 0, canvas.width, canvas.height);
   const map = new CanvasTexture(canvas);
-  Object.assign(map, { colorSpace: SRGBColorSpace, anisotropy, flipY: false, minFilter: LinearMipmapLinearFilter });
+  Object.assign(map, { colorSpace, anisotropy, flipY: false, minFilter: LinearMipmapLinearFilter });
 
   const a = toLocal(bounds.west, bounds.north, 0).clone(), b = toLocal(bounds.east, bounds.south, 0).clone();
   const wide = right - left + 1, tall = bottom - top + 1;
@@ -212,6 +212,7 @@ function sidewalksOf(town) {
 }
 
 // 広い道の中央の破線（飾り）。細かい道路のある所では、実物の線を使う
+const LINE_CELL = 150, LINE_FAR = 220; // m。まとめて描く四角の大きさ／細くて見えなくなるので、これより遠くは描かない
 export function createCenterLines(town, roads) {
   const spots = [];
   for (const { wide, line } of roads) {
@@ -226,12 +227,25 @@ export function createCenterLines(town, roads) {
       rest -= length;
     }
   }
-  const mesh = new InstancedMesh(new PlaneGeometry(0.15, 5).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: '#c9c9c4', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), spots.length);
-  const matrix = new Matrix4();
-  spots.forEach(([x, z, angle], i) => mesh.setMatrixAt(i, matrix.makeRotationY(angle).setPosition(x, town.heightAt(x, z) + 0.05, z)));
-  mesh.receiveShadow = true;
-  mesh.renderOrder = 1;
-  return mesh;
+  const geometry = new PlaneGeometry(0.15, 5).rotateX(-Math.PI / 2), material = new MeshLambertMaterial({ color: '#c9c9c4', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const matrix = new Matrix4(), cells = new Map(), group = new Group();
+  for (const spot of spots) {
+    const key = `${Math.floor(spot[0] / LINE_CELL)}/${Math.floor(spot[1] / LINE_CELL)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(spot);
+  }
+  for (const members of cells.values()) {
+    const mesh = new InstancedMesh(geometry, material, members.length);
+    members.forEach(([x, z, angle], i) => mesh.setMatrixAt(i, matrix.makeRotationY(angle).setPosition(x, town.heightAt(x, z) + 0.05, z)));
+    mesh.computeBoundingSphere();
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 1;
+    group.add(mesh);
+  }
+  return {
+    group,
+    update(eye) { for (const mesh of group.children) mesh.visible = eye.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius < LINE_FAR; },
+  };
 }
 
 export function createGround(town, { bounds, toLocal, uniforms, anisotropy, onError }) {

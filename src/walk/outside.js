@@ -1,6 +1,6 @@
 // 街の範囲の外の地面と海。空を飛ぶと外まで見えるので、外の建物が宙に浮いて見えないように敷く。
 // 初めて飛び立つときか、範囲の端に近づいたときに読む。標高（10 m メッシュ）と航空写真は地理院タイル
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, NoColorSpace } from 'three';
 import { decodePng } from '../png.js';
 import { createPhoto, splitMesh } from './ground.js';
 import { BLOCKED, KIND } from './kinds.js';
@@ -51,7 +51,7 @@ export async function createOutside(town, { bounds, toLocal, uniforms, treesUrl,
   const lonAt = (x) => bounds.west + (x - a.x) * lonPerMeter, latAt = (z) => bounds.north + (z - a.z) * latPerMeter;
   const right = town.left + town.width, bottom = town.top + town.height;
   const wide = { west: lonAt(town.left - MARGIN), east: lonAt(right + MARGIN), north: latAt(town.top - MARGIN), south: latAt(bottom + MARGIN) };
-  const photo = createPhoto(wide, toLocal, { zoom: PHOTO_ZOOM, anisotropy: 4, onError });
+  const photo = createPhoto(wide, toLocal, { zoom: PHOTO_ZOOM, anisotropy: 2, colorSpace: NoColorSpace, onError }); // 色の変換は farPhoto でする
   const loadTrees = async () => (treesUrl ? new DataView(await (await fetch(treesUrl)).arrayBuffer()) : null);
   const [heightOf, , forest] = await Promise.all([loadHeights(wide, onError), photo.ready, loadTrees().catch((error) => { console.warn(error); return null; })]);
 
@@ -86,7 +86,7 @@ export async function createOutside(town, { bounds, toLocal, uniforms, treesUrl,
       .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\n${WATER_GLSL}\nuniform sampler2D photoMap;\nuniform vec4 photoPlace;\nvarying float vSea;`)
       .replace('#include <color_fragment>', /* glsl */`
         float isSea = smoothstep(0.4, 0.6, vSea);
-        diffuseColor.rgb = mix(pow(texture2D(photoMap, vPlace.xz * photoPlace.xz + photoPlace.yw).rgb, vec3(0.85)) * 0.95, vec3(0.3), isSea);`)
+        diffuseColor.rgb = mix(farPhoto(texture2D(photoMap, vPlace.xz * photoPlace.xz + photoPlace.yw).rgb), vec3(0.3), isSea);`)
       .replace('#include <opaque_fragment>', /* glsl */`
         if (isSea > 0.0) outgoingLight = mix(outgoingLight, waterLook(vPlace, 9.0, reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.01))).rgb, isSea);
         #include <opaque_fragment>`);

@@ -90,9 +90,8 @@ function geometryOf({ position, normal, color, uv, index, bounds }) {
 export function skipPhotoOnPlain(shader, adjust = '') {
   shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`
     #ifdef USE_MAP
-      vec4 photo = texture2D(map, vMapUv);
-      if (vMapUv.x > ${NO_PHOTO / 2}.0) {
-        diffuseColor *= photo;
+      if (vMapUv.x > ${NO_PHOTO / 2}.0) { // 三角形ごとに決まるので、写真を使う面だけで読んでよい（読むのは重い）
+        diffuseColor *= texture2D(map, vMapUv);
         ${adjust}
       }
     #endif`);
