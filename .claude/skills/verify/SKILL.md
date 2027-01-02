@@ -7,6 +7,8 @@ description: plateau-3d の画面を起動し、視点と時間帯の切り替�
 
 文書だけの変更なら要らない。コマンドはリポジトリ直下で動かす。
 
+始める前に `node scripts/check-readings.mjs` を通す。画面に出ないエラーの文も調べられ、読みの無い漢字が 1 つでもあると、公開前の確認（Build and publish）で止まる。
+
 ## 1. 起動する
 
 ```sh

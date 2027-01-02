@@ -538,6 +538,21 @@ try {
   }
   check('移った先の 300 m 以内で、建物が欠けない', missing.every((count) => count === 0), `欠け ${missing.join('・')}`);
 
+  // 見えたまま近づいた建物の写真が、細かいものに替わる（遠くで読んだ粗い写真のままにならない）
+  const coarse = [];
+  for (const z of [320, 260, 200]) {
+    await page.evaluate((at) => globalThis.capture.place(40, at, 0), z);
+    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => globalThis.capture.missingBuildings(300) === 0, null, { timeout: 60000, polling: 500 }).catch(() => {});
+    coarse.push(await page.evaluate(() => globalThis.capture.coarseBuildings(80)));
+  }
+  await page.waitForFunction(() => globalThis.capture.coarseBuildings(80) === 0, null, { timeout: 60000, polling: 500 }).catch(() => {});
+  coarse.push(await page.evaluate(() => globalThis.capture.coarseBuildings(80)));
+  check('見えたまま近づいた建物の写真が、細かいものに替わる', coarse.at(-1) === 0, `80 m 以内の粗いタイル ${coarse.join(' → ')}`);
+  await shot('near');
+  await page.evaluate((spot) => globalThis.capture.place(...spot), [spotBefore.x, spotBefore.z, spotBefore.heading]);
+  await page.waitForTimeout(1500);
+
   // 空を飛ぶ：歩いている所から飛び立ち、屋根より上を進み、曲がり、道に降りて、また歩ける
   const flying = () => page.evaluate(() => globalThis.capture.flight());
   const from = await state();
