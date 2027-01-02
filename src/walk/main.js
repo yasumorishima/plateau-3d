@@ -168,7 +168,7 @@ const floods = walk.water.map((_, i) => createFlood(town, i, surfaceUniforms));
 floods.forEach(({ mesh }) => scene.add(mesh));
 const bowlMesh = model?.bowl ? createBowlMesh(model.bowl, walk.model.bowl, surfaceUniforms) : null; // 球場の客席とグラウンド
 const LAND_OPACITY = { walk: 0.2, bird: 0.45 }; // 歩く高さでは、街が実物らしく見えるように薄くする
-const modelStairs = model ? (walk.model.stairs ?? []).map(createStair) : [], onStairs = createWalkers(modelStairs);
+const modelStairs = model ? [...(walk.model.stairs ?? []).map(createStair), ...(model.bowl?.cuts.flatMap(({ shape }) => shape ?? []) ?? [])] : [], onStairs = createWalkers(modelStairs);
 let footRise = 0; // m。階段の上で、足もとを床の表からずらす高さ
 let sightOf = null, clear = 1; // 模型の壁にさえぎられずに見える割合
 const tint = createTint(town, LAND_OPACITY.walk);

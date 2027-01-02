@@ -1,13 +1,13 @@
 // すり鉢の形の球場の中：客席の段・座席・通路へ抜ける口・グラウンド。
 // 客席の高さは PLATEAU の屋根の形、口の位置は航空写真から取る（scripts/bake-model.mjs）。段と座席の数、グラウンドへ降りる階段は、計算で付けた目安
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial, Vector2, Vector4 } from 'three';
+import { createStair } from './stairs.js';
 import { passPlace, SURFACE_GLSL } from './surface.js';
 
 export const TURNS = 240; // 中心のまわりを分ける数
 export const PITCH = 0.8; // m。客席の 1 段の奥行き
 export const FLOOR = 1.64; // m。グラウンドの高さ（下の地面の、いちばん高い所より少し上）
 const HEAD = 2.2, SLAB = 0.25; // m。口の中の、頭の上の空きと、上の客席の厚さ
-const RISER = 0.17;
 const RAD = Math.PI / 180, STEP = 360 / TURNS;
 const PART = { tread: 0, riser: 1, seat: 2, back: 3, fence: 4, wall: 5, step: 6 };
 export const SEAT_PARTS = [PART.seat, PART.back];
@@ -33,10 +33,13 @@ export function createBowl({ center, first, ring, gates, stairs }, { rows, edge,
   // 客席を切り通す所。from から to（中心からの m）へ、高さ low から high まで
   const cuts = [
     ...gates.map(({ turn, to, high, wall }) => ({ turn, wall, half: 1.0, from: ring[1], to, low: ringHeight(turn), high })),
-    ...stairs.map(({ turn, length }) => { const from = edgeAt(turn); return { turn, half: 1.5, from, to: from + length, low: FLOOR, high: heightAt(turn, from + length), isStair: true }; }),
+    ...stairs.map(({ turn, length }) => { 
+      const from = edgeAt(turn), to = from + length, half = 1.5, low = FLOOR, high = heightAt(turn, to), spot = (far) => [center[0] + Math.sin(turn * RAD) * far, center[1] - Math.cos(turn * RAD) * far];
+      return { turn, half, from, to, low, high, isStair: true, shape: createStair({ from: spot(from), to: spot(to), wide: 2 * half * RAD * from, low, high }) };
+    }),
   ];
   const offOf = (cut, turn) => (turn - cut.turn + 540) % 360 - 180;
-  const floorOf = ({ from, to, low, high }, far) => low + (high - low) * Math.min(1, Math.max(0, (far - from) / (to - from)));
+  const floorOf = ({ from, to, low, high, shape }, far) => shape ? shape.floorAt(far - from) : low + (high - low) * Math.min(1, Math.max(0, (far - from) / (to - from)));
   const cutAt = (turn, far, margin = 0) => cuts.find((cut) => Math.abs(offOf(cut, turn)) <= cut.half + margin / far / RAD && far >= cut.from && far <= cut.to);
   // 口の中で、上に客席がかぶさっているか
   const isCovered = (cut, turn, far) => !cut.isStair && heightAt(turn, far) - floorOf(cut, far) > HEAD + SLAB;
@@ -119,13 +122,13 @@ export function createBowlMesh(bowl, { home, axis }, uniforms) {
     }
     // 口と階段の、床・両わきの壁・天井
     for (const cut of cuts.filter(({ turn }) => turn >= start && turn < start + SECTOR)) {
-      const a = cut.turn - cut.half, b = cut.turn + cut.half, count = cut.isStair ? Math.round((cut.high - cut.low) / RISER) : Math.ceil((cut.to - cut.from) / PITCH);
+      const a = cut.turn - cut.half, b = cut.turn + cut.half, treads = cut.shape?.treads, count = treads?.length ?? Math.ceil((cut.to - cut.from) / PITCH);
       for (let i = 0; i < count; i++) {
-        const r = cut.from + (cut.to - cut.from) * i / count, q = cut.from + (cut.to - cut.from) * (i + 1) / count, y = cut.isStair ? cut.low + (cut.high - cut.low) * (i + 1) / count : floorOf(cut, r), yq = cut.isStair ? y : floorOf(cut, q);
+        const r = cut.from + (treads?.[i].near ?? (cut.to - cut.from) * i / count), q = cut.from + (treads?.[i].far ?? (cut.to - cut.from) * (i + 1) / count), y = treads?.[i].y ?? floorOf(cut, r), yq = treads ? y : floorOf(cut, q);
         const isRoofed = bowl.isCovered(cut, cut.turn, (r + q) / 2), isOut = r > cut.wall; // 壁から出た所は、床だけ
         for (const one of [near, far]) {
           one.quad(PART.step, [[a, r, y], [b, r, y], [b, q, yq], [a, q, yq]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-          if (cut.isStair) one.quad(PART.riser, [[a, r, y - (cut.high - cut.low) / count], [b, r, y - (cut.high - cut.low) / count], [b, r, y], [a, r, y]]);
+          if (cut.isStair) one.quad(PART.riser, [[a, r, y - cut.shape.riser], [b, r, y - cut.shape.riser], [b, r, y], [a, r, y]]);
           if (isOut) continue;
           for (const turn of [a, b]) {
             const tops = [r, q].map((d, j) => (isRoofed ? [y, yq][j] + bowl.HEAD : (heightAt(turn, Math.max(d, cut.from + 0.5)) || y) + 0.9));

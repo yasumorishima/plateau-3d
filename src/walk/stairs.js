@@ -34,8 +34,10 @@ export function createStair(stair) {
     const [a, p] = corners[next - 1], [b, q] = corners[next];
     return p + (q - p) * (along - a) / (b - a || 1);
   }
+  // 歩ける床の表に入れる高さ。上がり口では地面と同じ高さから始める
+  const floorAt = (along) => noseAt(along) - riser * (1 - Math.min(1, Math.max(0, along / length)));
   return {
-    ...stair, length, steps, landings, tread, riser, treads, corners, noseAt, hasMiddle: wide > WIDE,
+    ...stair, length, steps, landings, tread, riser, treads, corners, noseAt, floorAt, hasMiddle: wide > WIDE,
     // 上がり口からの長さと、真ん中の線からの横のずれ
     locate: (px, pz) => [(px - x) * way[0] + (pz - z) * way[1], (pz - z) * way[0] - (px - x) * way[1]],
     spot: (along, side, y) => [x + way[0] * along - way[1] * side, y, z + way[1] * along + way[0] * side],

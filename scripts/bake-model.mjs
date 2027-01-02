@@ -135,10 +135,10 @@ const floors = hits.map((list, cell) => {
     const room = (list[k + 1] ?? Infinity) - list[k];
     if (room >= HEAD && list[k] < DECK_TOP) out.push({ y: list[k], room, isReached: false });
   }
-  // 階段の上は、模型の段のかわりに、踊り場だけ平らな坂として歩く。上がり口では地面と同じ高さから始める
+  // 階段の上は、模型の段のかわりに、踊り場だけ平らな坂として歩く
   const x = left + cell % width + 0.5, z = top + Math.floor(cell / width) + 0.5, stair = stairs.find((one) => isInStair(one, x, z));
   if (!stair) return out;
-  const [along] = stair.locate(x, z), y = stair.noseAt(along) - stair.riser * (1 - along / stair.length), above = list.find((v) => v > stair.high + 0.5);
+  const y = stair.floorAt(stair.locate(x, z)[0]), above = list.find((v) => v > stair.high + 0.5);
   return [{ y, room: (above ?? Infinity) - y, isReached: false, isStair: true }];
 });
 {
