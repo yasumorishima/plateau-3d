@@ -114,7 +114,7 @@ function crownTexture() {
 
 // 範囲の外の木。多いので、カメラから CLOSE m より遠い木は、いつもこちらを向く 1 枚の板に絵を貼る。近い木だけを立体にする。影は落とさない
 // 板は CELL 四方ごとにまとめ、画面に入らない所と霧の向こうは描かない。list は [x, z, 高さ, 地面の高さ] の並び
-const CELL = 250, CLOSE = 100, CLOSE_MOST = 400, CLOSE_LEAVES = 26, THIN = 700; // m／m／本／1 本の葉のかたまりの数／m。これより遠い木は、かすんで見えるので半分だけ描く
+const CELL = 250, CLOSE = 100, CLOSE_MOST = 400, CLOSE_LEAVES = 26, THIN = 700, THINNER = 850, HAZY = 0.8; // m／m／本／1 本の葉のかたまりの数／m。これより遠い木は、かすんで見えるので半分だけ描く／m。これより遠い木は 4 本に 1 本／霧で見えなくなる距離に掛ける。ここから先の木は、ほとんど霞んでいるので描かない
 export function createFarTrees(list) {
   const cells = new Map(), group = new Group(), next = random(57), centre = { value: new Vector3(Infinity, 0, 0) };
   const matrix = new Matrix4(), turn = new Quaternion(), place = new Vector3(), size = new Vector3(), color = new Color(), still = new Quaternion();
@@ -176,8 +176,8 @@ export function createFarTrees(list) {
     update({ position }, far) {
       for (const mesh of boards) {
         const away = position.distanceTo(mesh.boundingSphere.center) - mesh.boundingSphere.radius;
-        mesh.visible = away < far;
-        mesh.count = away > THIN ? Math.ceil(mesh.userData.all / 2) : mesh.userData.all;
+        mesh.visible = away < far * HAZY;
+        mesh.count = Math.ceil(mesh.userData.all / (away > THINNER ? 4 : away > THIN ? 2 : 1));
       }
       if (centre.value.distanceTo(position) < MOVE) return;
       centre.value.copy(position);
