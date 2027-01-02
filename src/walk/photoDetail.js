@@ -12,7 +12,7 @@ const TIGHT = 0.97; // 上限の 97% を超えたら、いちばん遠い細か�
 async function fetchPhoto(url, signal) {
   const { json, data } = await readLayout(url, { signal });
   const [image, ...others] = json.images ?? [];
-  if (image?.bufferView === undefined || others.length) throw new Error('写真が 1 枚ではない');
+  if (image?.bufferView === undefined || others.length) throw new Error('写真がひとつではない');
   const { byteOffset = 0, byteLength } = json.bufferViews[image.bufferView];
   const { bytes } = await fetchPart(url, { signal }, data + byteOffset, data + byteOffset + byteLength);
   return new Blob([bytes], { type: image.mimeType });
