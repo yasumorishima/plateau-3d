@@ -550,6 +550,12 @@ try {
   coarse.push(await page.evaluate(() => globalThis.capture.coarseBuildings(80)));
   check('見えたまま近づいた建物の写真が、細かいものに替わる', coarse.at(-1) === 0, `80 m 以内の粗いタイル ${coarse.join(' → ')}`);
   await shot('near');
+  // バス停の屋根の後ろに入っても、主人公が見える（前に何も無い所と比べる）
+  const bodies = [await page.evaluate(() => globalThis.capture.heroPixels())];
+  await page.evaluate(() => globalThis.capture.place(40, 210, 0));
+  await page.waitForTimeout(3000);
+  bodies.push(await page.evaluate(() => globalThis.capture.heroPixels()));
+  check('バス停の後ろに入っても、カモメが見える', bodies[0] > bodies[1] * 0.6, `写っている画素 ${bodies.join('、前に何も無い所 ')}`);
   await page.evaluate((spot) => globalThis.capture.place(...spot), [spotBefore.x, spotBefore.z, spotBefore.heading]);
   await page.waitForTimeout(1500);
 
