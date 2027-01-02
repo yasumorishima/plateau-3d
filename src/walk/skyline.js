@@ -82,7 +82,7 @@ export async function createSkyline(url, { groundAt, uniforms, nightUniforms }) 
   let lastId = 0, lastShown = '';
   // 本物の建物が出ている所の箱を除き、残りを前に詰める
   const hideUnder = (tilesets) => {
-    const shown = tilesets.flatMap(({ activeTiles }) => [...activeTiles].map(({ engineData }) => engineData?.scene).filter(Boolean).map(areaOf)), key = shown.map(({ id }) => id).join();
+    const shown = tilesets.flatMap(({ activeTiles, fadeIn }) => [...activeTiles].map(({ engineData }) => engineData?.scene).filter((scene) => scene && !fadeIn.isWaiting(scene)).map(areaOf)), key = shown.map(({ id }) => id).join();
     if (key === lastShown) return;
     lastShown = key;
     for (const mesh of meshes) {
@@ -114,7 +114,7 @@ export async function createSkyline(url, { groundAt, uniforms, nightUniforms }) 
     for (const { fadeIn } of tilesets) {
       for (const scene of fadeIn.scenes()) {
         if (leaves.has(scene)) continue;
-        const { min, max } = areaOf(scene), others = tilesets.flatMap((tiles) => [...tiles.activeTiles].map(({ engineData }) => engineData?.scene).filter((other) => other && other !== scene && (!tiles.fadeIn.has(other) || leaves.has(other))).map(areaOf));
+        const { min, max } = areaOf(scene), others = tilesets.flatMap((tiles) => [...tiles.activeTiles].map(({ engineData }) => engineData?.scene).filter((other) => other && other !== scene && !tiles.fadeIn.isWaiting(other) && (!tiles.fadeIn.has(other) || leaves.has(other))).map(areaOf));
         const found = meshes.flatMap(({ userData: { isNear, boxes, all, colors } }) => (isNear ? boxes.flatMap(({ x, z }, i) => (x > min.x && x < max.x && z > min.z && z < max.z && !others.some((other) => x > other.min.x && x < other.max.x && z > other.min.z && z < other.max.z) ? [[all, colors, i]] : [])) : []));
         const mesh = createLeaf(Math.max(1, found.length));
         found.forEach(([all, colors, i], to) => {

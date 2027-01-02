@@ -1,7 +1,7 @@
 // 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
 import { SHADOW_LAYER } from './shadows.js';
 import { isNarrow } from './width.js';
-import { Color, DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
+import { Color, DirectionalLight, Fog, HemisphereLight, MathUtils, Matrix4, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 import { createReach, REACH_MINUTES } from './reach.js';
 import { DEEP, isOffRoad } from './field.js';
 import { createRoute } from './route.js';
@@ -14,6 +14,7 @@ import { lightAt } from './day.js';
 import { createClouds } from './clouds.js';
 import { createCenterLines, createFlood, createGround, createLampMap, createTint, createSurfaceUniforms, townBox } from './ground.js';
 import { createFlight, loadRoofs } from './flight.js';
+import { warmUp } from './fadeIn.js';
 import { createOutside } from './outside.js';
 import { createHero, HERO_HEIGHT } from './hero.js';
 import { createInput } from './input.js';
@@ -324,7 +325,7 @@ const EDGE_NEAR = 100; // m。歩いていて範囲の端がこれより近い�
 function showAround() {
   const toEdge = Math.min(at.x - town.left, town.left + town.width - at.x, at.z - town.top, town.top + town.height - at.z);
   const isWanted = Boolean(flight?.isFlying) || ready && !view.bird && toEdge < EDGE_NEAR;
-  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, paintedBoxes, boxesNear: countNear, spare, update }) => { boxCount = boxes; paintedCount = paintedBoxes; boxesNear = countNear; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; if (!boxes) return; buildingTiles.forEach((tiles) => tiles.fadeIn.prepare(renderer, scene, camera)); renderer.compileAsync(spare, camera, scene).catch((error) => console.warn(error)); });
+  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, paintedBoxes, boxesNear: countNear, spare, update }) => { boxCount = boxes; paintedCount = paintedBoxes; boxesNear = countNear; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; if (!boxes) return; buildingTiles.forEach((tiles) => tiles.fadeIn.prepare({ renderer, scene, camera })); spare.setMatrixAt(0, new Matrix4().setPosition(camera.getWorldDirection(new Vector3()).multiplyScalar(20).add(camera.position))); warmUp(spare, 1, { renderer, scene, camera }); });
   if (aroundMesh) aroundMesh.visible = isWanted;
   if (isWanted) updateAround?.(camera, scene.fog.far, buildingTiles);
 }
