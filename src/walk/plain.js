@@ -41,7 +41,7 @@ const vertex = (mark, place, color) => /* glsl */`
     vec3 facing = normalize(mat3(${place}) * objectNormal), at = (${place} * vec4(transformed, 1.0)).xyz;
     vec3 wall = kind < 0.28 ? vec3(0.50, 0.47, 0.41) : kind < 0.52 ? vec3(0.40, 0.40, 0.39) : kind < 0.72 ? vec3(0.58, 0.56, 0.52) : kind < 0.88 ? vec3(0.40, 0.32, 0.24) : vec3(0.25, 0.17, 0.13);
     vWall = vec4(wall * (0.82 + 0.45 * age), age);${color ? `
-    if (${color}.r >= 0.0) vWall.rgb = ${color} * mix(0.67, 1.0, smoothstep(-0.5, 0.5, facing.z)); // 写真の北向きの壁は、撮ったときの日陰で暗い` : ''}
+    if (${color}.r >= 0.0) vWall.rgb = ${color} * mix(0.42, 1.0, smoothstep(-0.5, 0.5, facing.z)); // 写真の北向きの壁は、撮ったときの日陰で暗い` : ''}
     vec2 along = normalize(vec2(-facing.z, facing.x) + vec2(1e-5, 0.0));
     along = normalize(floor(along * 24.0 + 0.5)); // 同じ壁の中で、窓の並びがずれないようにする
     vCell = vec3(dot(at.xz, along) / mix(2.2, 3.6, age), (at.y + mark * 3.0) / mix(3.0, 3.6, kind), step(0.5, abs(facing.y)));
