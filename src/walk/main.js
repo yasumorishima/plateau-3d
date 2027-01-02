@@ -988,7 +988,7 @@ renderer.setAnimationLoop((now) => {
   lines.update(camera.position);
   bowlMesh?.update(camera.position);
   if (!view.range) tilesets.forEach((tiles) => tiles.update());
-  if (!flight?.isFlying) buildingTiles.forEach((tiles) => tiles.dropRough());
+  buildingTiles.forEach((tiles) => tiles.updatePhotos());
   updateShadows(now);
   updateHud(now);
   updateTag();
@@ -1029,7 +1029,7 @@ if (params.has('capture')) {
     farTreeCount: () => farTreeCount,
     boxCount: () => boxCount, // 遠くの街の箱
     fogFar: () => scene.fog.far,
-    isLoading,
+    coarseBuildings: (radius) => buildingTiles.reduce((sum, tiles) => sum + tiles.countCoarse(radius), 0), // radius m までで、距離のわりに、写真がまだ粗い建物のタイルの数
     // radius m までで、要るのに読まれていない建物のタイルの数。読み込みが止まったあとも残るなら、記憶の上限に達している
     missingBuildings(radius) {
       let count = 0;
