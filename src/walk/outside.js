@@ -114,11 +114,11 @@ export async function createOutside(town, { bounds, toLocal, uniforms, nightUnif
   }
   const trees = createFarTrees(list), group = new Group();
   const skyline = skylineUrl && await createSkyline(skylineUrl, { groundAt: (x, z) => heightAt(x, z) ?? seaLevel, uniforms, nightUniforms }).catch((error) => { console.warn(error); onError(); });
-  if (skyline) group.add(...skyline.meshes);
+  if (skyline) group.add(...skyline.meshes, skyline.leaving);
   group.add(trees.group, splitMesh(mesh, { left: town.left - MARGIN, top: town.top - MARGIN, width: town.width + MARGIN * 2 }, { size: 500 }));
   return {
     group, trees: list.length, boxes: skyline?.count ?? 0, paintedBoxes: skyline?.painted ?? 0,
-    boxesNear: skyline?.countNear,
+    boxesNear: skyline?.countNear, spare: skyline?.spare,
     // far は霧に隠れる距離 m、tilesets は建物のタイル
     update(camera, far, tilesets) { trees.update(camera, far); skyline?.update(camera, far, tilesets); },
   };

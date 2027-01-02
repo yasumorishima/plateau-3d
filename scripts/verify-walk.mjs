@@ -591,6 +591,11 @@ try {
     await page.waitForTimeout(1000);
   }
   check('本物の建物が届いた所から、箱と入れ替わる', boxesAhead.at(-1) === 0 && await page.evaluate(() => globalThis.capture.boxesNear(0, 0, 1e5)) > 0, `150 m 先の箱 ${boxesAhead[0]} → ${boxesAhead.at(-1)} 個（${boxesAhead.length} 秒）`);
+  // 本物は点々で濃くなる。終わった建物が、点々のまま残らないことも見る
+  const fades = () => page.evaluate(() => globalThis.capture.fades().reduce((sum, { now, all }) => ({ now: sum.now + now, all: sum.all + all }), { now: 0, all: 0 }));
+  await page.waitForFunction(() => globalThis.capture.fades().every(({ now }) => now === 0), null, { timeout: 60000 }).catch(() => {});
+  const faded = await fades();
+  check('箱から本物に、少しずつ替わり、途中で残らない', faded.all > 0 && faded.now === 0, `替わった数 ${faded.all}、途中 ${faded.now}`);
   await shot('fly');
   await page.click('#auto');
   await page.waitForFunction(() => !globalThis.capture.flight().isFlying, null, { timeout: 90000 }).catch(() => {});
