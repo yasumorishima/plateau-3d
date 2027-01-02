@@ -7,18 +7,19 @@ import { fitSize } from './fitSize.js';
 // ふつうは photos.js が先に縮めている。ここでは、まだ大きいものだけを縮める。
 export class ShrinkTexturesPlugin {
   // pixelsPerMeter は、タイルの半径 1 m あたりの画素数
-  constructor({ minSize, maxSize, pixelsPerMeter }) {
+  // detailOf(tile) を渡すと、タイルごとに細かさを変えられる（{ minSize, maxSize, pixelsPerMeter } を返す）
+  constructor({ minSize, maxSize, pixelsPerMeter }, detailOf = () => this) {
     this.name = 'SHRINK_TEXTURES_PLUGIN';
-    Object.assign(this, { minSize, maxSize, pixelsPerMeter });
+    Object.assign(this, { minSize, maxSize, pixelsPerMeter, detailOf });
   }
 
-  limitOf(radius) {
-    const fitted = 2 ** Math.round(Math.log2(Math.max(radius, 1) * this.pixelsPerMeter));
-    return Math.min(Math.max(fitted, this.minSize), this.maxSize);
+  limitOf(radius, { minSize, maxSize, pixelsPerMeter } = this) {
+    const fitted = 2 ** Math.round(Math.log2(Math.max(radius, 1) * pixelsPerMeter));
+    return Math.min(Math.max(fitted, minSize), maxSize);
   }
 
-  async processTileModel(scene) {
-    const limit = this.limitOf(new Box3().setFromObject(scene).getBoundingSphere(new Sphere()).radius);
+  async processTileModel(scene, tile) {
+    const limit = this.limitOf(new Box3().setFromObject(scene).getBoundingSphere(new Sphere()).radius, this.detailOf(tile));
     const textures = new Set();
     scene.traverse(({ material }) => {
       if (material?.map) textures.add(material.map);

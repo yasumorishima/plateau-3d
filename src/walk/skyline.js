@@ -1,5 +1,5 @@
-// 遠くの街。タイルで読む範囲より先の建物を、向きのある箱で描く（scripts/bake-skyline.mjs が作る skyline.bin）
-import { BoxGeometry, BufferAttribute, Euler, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+// 遠くの街。タイルで読む範囲より先と、まだタイルが届いていない所の建物を、向きのある箱で描く（scripts/bake-skyline.mjs が作る skyline.bin）
+import { Box3, BoxGeometry, BufferAttribute, Euler, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { dressPlain } from './plain.js';
 
 export const CELL = 125; // m。ファイルの中のマス
@@ -7,7 +7,7 @@ export const readTall = (v) => (v < 200 ? v / 2 : 100 + (v - 200) * 4); // 高�
 export const writeTall = (m) => (m < 100 ? Math.round(m * 2) : Math.min(255, 200 + Math.round((m - 100) / 4)));
 
 const GROUP = 2; // 描くときは、ファイルのマスを 2 × 2 ずつまとめる
-const INSIDE = 0.8; // m。タイルの建物と重なる境目でちらつかないよう、これだけ小さくする
+const INSIDE = 0.8; // m。タイルの四角の境目で、本物の建物と重なってもちらつかないよう、これだけ小さくする
 const FOOT = 4; // m。坂でも浮かないよう、地面の下へ延ばす
 const LEAST = 3e-4; // これより小さく写る箱は描かない。(高さ × 平面の大きさの平方根) ÷ 距離の 2 乗
 
@@ -26,53 +26,76 @@ export async function createSkyline(url, { groundAt, uniforms, nightUniforms }) 
     }
   }
 
-  // tileRange より近い箱は、タイルで描くので消す
-  const tileRange = { value: 0 }, box = new BoxGeometry(1, 1, 1);
+  const box = new BoxGeometry(1, 1, 1);
   box.translate(0, 0.5, 0);
   // 見えるのは、屋根と、手前の壁 2 枚だけ。その 3 面を作り、手前の向きに裏返して使う（点の計算が半分で済む）
   const FACES = [0, 2, 4], pick = (name) => { const { array, itemSize } = box.attributes[name]; return new BufferAttribute(Float32Array.from(FACES.flatMap((face) => [...array.slice(face * 4 * itemSize, (face + 1) * 4 * itemSize)])), itemSize); };
   for (const name of ['position', 'normal', 'uv']) box.setAttribute(name, pick(name));
   box.setIndex(Array.from({ length: 18 }, (_, i) => box.index.array[i]));
   box.clearGroups();
-  const createMaterial = (isNear) => {
+  const createMaterial = () => {
     const material = new MeshLambertMaterial({ side: 2 });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms, { tileRange });
+      Object.assign(shader.uniforms, uniforms);
       dressPlain(shader, nightUniforms, { mark: '(0.05 + 0.9 * fract(dot(instanceMatrix[3].xz, vec2(0.1371, 0.2713))))', place: 'instanceMatrix' });
       shader.vertexShader = shader.vertexShader
         .replace('#include <beginnormal_vertex>', 'vec3 toEye = cameraPosition - instanceMatrix[3].xyz, turned = vec3(dot(toEye, instanceMatrix[0].xyz) < 0.0 ? -1.0 : 1.0, 1.0, dot(toEye, instanceMatrix[2].xyz) < 0.0 ? -1.0 : 1.0), objectNormal = normal * turned;')
         .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = mat3(viewMatrix) * normalize(mat3(instanceMatrix) * objectNormal);') // 面の向きは箱の軸と同じなので、逆行列は要らない
         .replace('#include <begin_vertex>', 'vec3 transformed = position * turned;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;'); // 裏返しても、面の向きは外のまま
-      if (isNear) shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float tileRange;')
-        .replace('#include <fog_vertex>', '#include <fog_vertex>\nif (distance(instanceMatrix[3].xyz, cameraPosition) < tileRange) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);');
     };
-    material.customProgramCacheKey = () => `walk/skyline/${isNear}`;
+    material.customProgramCacheKey = () => 'walk/skyline';
     material.userData.kind = -1.5; // タイルの建物のすぐ後に描く（main.js の setOpaqueSort）
     return material;
   };
-  const materials = { true: createMaterial(true), false: createMaterial(false) };
+  const material = createMaterial(), showOf = ({ tall, wide, deep }) => tall * Math.sqrt(wide * deep); // 目立つ度合い
   const matrix = new Matrix4(), place = new Vector3(), size = new Vector3(), turn = new Quaternion(), angle = new Euler();
   const meshes = [...groups.values()].map(({ isNear, boxes }) => {
-    const mesh = new InstancedMesh(box, materials[isNear], boxes.length);
-    const showOf = ({ tall, wide, deep }) => tall * Math.sqrt(wide * deep);
+    const mesh = new InstancedMesh(box, material, boxes.length);
     boxes.sort((a, b) => showOf(b) - showOf(a)).forEach(({ x, z, wide, deep, tall, turn: way }, i) => {
       mesh.setMatrixAt(i, matrix.compose(place.set(x, groundAt(x, z) - FOOT, z), turn.setFromEuler(angle.set(0, -way, 0)), size.set(wide, tall + FOOT, deep)));
     });
     mesh.computeBoundingSphere();
-    return Object.assign(mesh, { userData: { isNear, shows: boxes.map(showOf) } });
+    return Object.assign(mesh, { userData: {
+      isNear, boxes, shows: boxes.map(showOf), all: isNear && mesh.instanceMatrix.array.slice(), under: '',
+      area: { left: Math.min(...boxes.map(({ x }) => x)), right: Math.max(...boxes.map(({ x }) => x)), top: Math.min(...boxes.map(({ z }) => z)), bottom: Math.max(...boxes.map(({ z }) => z)) },
+    } });
   });
+  // 出ているタイルの、建物がある四角。同じタイルは一度だけ、点を全部見て測る（タイルの中の座標は向きが違うので、中の四角を回すと大きくなりすぎる）
+  const areas = new WeakMap(), areaOf = (scene) => {
+    if (!areas.has(scene)) { scene.updateWorldMatrix(true, true); areas.set(scene, Object.assign(new Box3().setFromObject(scene, true), { id: ++lastId })); }
+    return areas.get(scene);
+  };
+  let lastId = 0, lastShown = '';
+  // 本物の建物が出ている所の箱を除き、残りを前に詰める
+  const hideUnder = (tilesets) => {
+    const shown = tilesets.flatMap(({ activeTiles }) => [...activeTiles].map(({ engineData }) => engineData?.scene).filter(Boolean).map(areaOf)), key = shown.map(({ id }) => id).join();
+    if (key === lastShown) return;
+    lastShown = key;
+    for (const mesh of meshes) {
+      const { isNear, boxes, all, area } = mesh.userData;
+      if (!isNear) continue;
+      const over = shown.filter(({ min, max }) => min.x < area.right && max.x > area.left && min.z < area.bottom && max.z > area.top), under = over.map(({ id }) => id).sort().join();
+      if (under === mesh.userData.under) continue;
+      const left = [];
+      boxes.forEach(({ x, z }, i) => { if (!over.some(({ min, max }) => x > min.x && x < max.x && z > min.z && z < max.z)) left.push(i); });
+      left.forEach((from, to) => mesh.instanceMatrix.array.set(all.subarray(from * 16, from * 16 + 16), to * 16));
+      mesh.instanceMatrix.needsUpdate = true;
+      Object.assign(mesh.userData, { under, shows: left.map((k) => showOf(boxes[k])) });
+    }
+  };
   return {
     meshes,
     count: meshes.reduce((sum, { count }) => sum + count, 0),
-    update({ position }, far, range) {
-      tileRange.value = range;
+    // (x, z) から radius m の中で、いま出している箱の数
+    countNear: (x, z, radius) => meshes.reduce((sum, { userData: { isNear, shows }, instanceMatrix: { array } }) => sum + (isNear ? shows.filter((_, i) => Math.hypot(array[i * 16 + 12] - x, array[i * 16 + 14] - z) < radius).length : 0), 0),
+    update({ position }, far, tilesets) {
+      hideUnder(tilesets);
       for (const mesh of meshes) {
-        const { center, radius } = mesh.boundingSphere, { isNear, shows } = mesh.userData, away = position.distanceTo(center);
-        mesh.visible = away - radius < far && !(isNear && away + radius < range);
+        const { center, radius } = mesh.boundingSphere, { shows } = mesh.userData, away = position.distanceTo(center);
+        mesh.visible = away - radius < far;
         if (!mesh.visible) continue;
-        const least = LEAST * Math.max(away - radius, isNear ? range : 0) ** 2; // 目立つ順に並んでいるので、足りる所まで描く
+        const least = LEAST * Math.max(away - radius, 0) ** 2; // 目立つ順に並んでいるので、足りる所まで描く
         let from = 0, to = shows.length;
         while (from < to) { const middle = (from + to) >> 1; if (shows[middle] > least) from = middle + 1; else to = middle; }
         mesh.count = from;
