@@ -5,6 +5,7 @@ import { decodePng } from '../png.js';
 import { createPhoto, splitMesh } from './ground.js';
 import { BLOCKED, KIND } from './kinds.js';
 import { passPlace, SURFACE_GLSL, WATER_GLSL } from './surface.js';
+import { createSkyline } from './skyline.js';
 import { createFarTrees } from './trees.js';
 
 const MARGIN = 1300; // m。範囲の外へ、ここまで敷く
@@ -45,7 +46,7 @@ function linesOf(from, size) {
   return Array.from({ length: inner + outer * 2 + 1 }, (_, i) => from + (i < outer ? (i - outer) * STEP : i > outer + inner ? size + (i - outer - inner) * STEP : (i - outer) / inner * size));
 }
 
-export async function createOutside(town, { bounds, toLocal, uniforms, treesUrl, onError }) {
+export async function createOutside(town, { bounds, toLocal, uniforms, nightUniforms, treesUrl, skylineUrl, onError }) {
   const a = toLocal(bounds.west, bounds.north, 0).clone(), b = toLocal(bounds.east, bounds.south, 0).clone();
   const lonPerMeter = (bounds.east - bounds.west) / (b.x - a.x), latPerMeter = (bounds.south - bounds.north) / (b.z - a.z);
   const lonAt = (x) => bounds.west + (x - a.x) * lonPerMeter, latAt = (z) => bounds.north + (z - a.z) * latPerMeter;
@@ -112,6 +113,12 @@ export async function createOutside(town, { bounds, toLocal, uniforms, treesUrl,
     if (ground !== null) list.push([x, z, forest.getUint8(i + 4) / 10, ground]);
   }
   const trees = createFarTrees(list), group = new Group();
+  const skyline = skylineUrl && await createSkyline(skylineUrl, { groundAt: (x, z) => heightAt(x, z) ?? seaLevel, uniforms, nightUniforms }).catch((error) => { console.warn(error); onError(); });
+  if (skyline) group.add(...skyline.meshes);
   group.add(trees.group, splitMesh(mesh, { left: town.left - MARGIN, top: town.top - MARGIN, width: town.width + MARGIN * 2 }, { size: 500 }));
-  return { group, trees: list.length, update: trees.update };
+  return {
+    group, trees: list.length, boxes: skyline?.count ?? 0,
+    // far は霧に隠れる距離、range はタイルで建物を読む距離 m
+    update(camera, far, range) { trees.update(camera, far); skyline?.update(camera, far, range); },
+  };
 }

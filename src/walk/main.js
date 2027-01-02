@@ -32,6 +32,7 @@ import { loadTown } from './town.js';
 const readings = import.meta.glob('../../areas/*/readings.json', { eager: true, import: 'default' }); // 地名や施設の名前の読み
 const scenes = import.meta.glob('../../areas/*/walks/*/scene.json', { eager: true, import: 'default' });
 const maps = import.meta.glob('../../areas/*/walks/*/map.json', { import: 'default' });
+const skylines = import.meta.glob('../../areas/*/walks/*/skyline.bin', { eager: true, query: '?url', import: 'default' }); // 遠くの街の箱
 const farTrees = import.meta.glob('../../areas/*/walks/*/far-trees.bin', { eager: true, query: '?url', import: 'default' }); // 範囲の外の木
 const outsides = import.meta.glob('../../areas/*/walks/*/outside.json', { import: 'default' }); // 範囲のすぐ外の避難先
 const toiletLists = import.meta.glob('../../areas/*/walks/*/toilets.json', { import: 'default' }); // 市の一覧に無い、公園のトイレ（OpenStreetMap）
@@ -70,8 +71,8 @@ startFurigana(document.body, document.querySelectorAll('.furigana'), readings[`.
 
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
-  ? { pixelRatio: 1.5, shadowSize: 2048, reach: 1, cacheBytes: 0.35e9, thingRange: 65, wallRange: 340, wallError: 32, leaves: 90, wall: { minSize: 256, maxSize: 2048, pixelsPerMeter: 40 }, thing: { minSize: 64, maxSize: 512, pixelsPerMeter: 60 } }
-  : { pixelRatio: 2, shadowSize: 4096, reach: 1, cacheBytes: 0.8e9, thingRange: 110, wallRange: 900, wallError: 16, leaves: 150, wall: { minSize: 256, maxSize: 4096, pixelsPerMeter: 60 }, thing: { minSize: 64, maxSize: 1024, pixelsPerMeter: 100 } };
+  ? { pixelRatio: 1.5, shadowSize: 2048, reach: 1, flyReach: 1.5, flyFar: 1250, cacheBytes: 0.35e9, thingRange: 65, wallRange: 340, wallError: 32, leaves: 90, wall: { minSize: 256, maxSize: 2048, pixelsPerMeter: 40 }, thing: { minSize: 64, maxSize: 512, pixelsPerMeter: 60 } }
+  : { pixelRatio: 2, shadowSize: 4096, reach: 1, flyReach: 1.5, flyFar: 1690, cacheBytes: 0.8e9, thingRange: 110, wallRange: 900, wallError: 16, leaves: 150, wall: { minSize: 256, maxSize: 4096, pixelsPerMeter: 60 }, thing: { minSize: 64, maxSize: 1024, pixelsPerMeter: 100 } };
 
 let renderer;
 try {
@@ -317,14 +318,14 @@ function standOn(px, py) {
 const LANDING = [120, 420]; // m。降りる道を探す広さ。近くに無ければ（海の上など）、広げて探す
 const HINT_TIME = 6000; // ms
 const TELL_TIME = 3500, WARN_TIME = 9000; // ms
-let around = null, aroundMesh = null, updateAround = null, farTreeCount = 0; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
+let around = null, aroundMesh = null, updateAround = null, farTreeCount = 0, boxCount = 0; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
 const EDGE_NEAR = 100; // m。歩いていて範囲の端がこれより近いと、外の地面も見える
 function showAround() {
   const toEdge = Math.min(at.x - town.left, town.left + town.width - at.x, at.z - town.top, town.top + town.height - at.z);
   const isWanted = Boolean(flight?.isFlying) || ready && !view.bird && toEdge < EDGE_NEAR;
-  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], onError: () => { failed++; } }).then(({ group, trees, update }) => { scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; });
+  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, update }) => { boxCount = boxes; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; });
   if (aroundMesh) aroundMesh.visible = isWanted;
-  if (isWanted) updateAround?.(camera, scene.fog.far);
+  if (isWanted) updateAround?.(camera, scene.fog.far, quality.wallRange * quality.reach);
 }
 let flySince = -Infinity, noticeAt = { text: '', until: -Infinity };
 const tell = (text, isStrong = false) => { noticeAt = { text, isStrong, until: performance.now() + (isStrong ? WARN_TIME : TELL_TIME) }; };
@@ -344,7 +345,7 @@ function setFly(on) {
   route.mesh.visible = false;
   panel.setRoutes(null);
   panel.setFly(true);
-  quality.reach = 1.5; // 高い所からは遠くまで見えるので、建物を読む範囲を広げる
+  quality.reach = quality.flyReach; // 高い所からは遠くまで見えるので、建物を読む範囲を広げる
   flySince = performance.now();
 }
 function land() {
@@ -840,7 +841,7 @@ function placeCamera(seconds, now) {
   camera.updateMatrixWorld();
   // 読む範囲の端が、霧に溶けるようにする
   scene.fog.near = view.range ? camera.far : quality.wallRange * (view.bird ? 0.75 : isFlying ? 0.6 : 0.35);
-  scene.fog.far = view.range ? camera.far * 2 : quality.wallRange * 1.25 * quality.reach;
+  scene.fog.far = view.range ? camera.far * 2 : isFlying && boxCount ? quality.flyFar : quality.wallRange * 1.25 * quality.reach;
 }
 
 // カメラから主人公までの線に、車（半分の長さ 3 m ほど）がかかるか
@@ -1022,6 +1023,8 @@ if (params.has('capture')) {
     hasAround: () => Boolean(aroundMesh?.visible), // 範囲の外の地面が出ているか
     treeCount: map.trees.length,
     farTreeCount: () => farTreeCount,
+    boxCount: () => boxCount, // 遠くの街の箱
+    fogFar: () => scene.fog.far,
     // 写真の無い建物で、色の違いの種類がいくつあるか
     plainKinds: () => {
       const marks = new Set();
