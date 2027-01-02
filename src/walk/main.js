@@ -324,7 +324,7 @@ const EDGE_NEAR = 100; // m。歩いていて範囲の端がこれより近い�
 function showAround() {
   const toEdge = Math.min(at.x - town.left, town.left + town.width - at.x, at.z - town.top, town.top + town.height - at.z);
   const isWanted = Boolean(flight?.isFlying) || ready && !view.bird && toEdge < EDGE_NEAR;
-  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, paintedBoxes, boxesNear: countNear, update }) => { boxCount = boxes; paintedCount = paintedBoxes; boxesNear = countNear; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; });
+  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, paintedBoxes, boxesNear: countNear, spare, update }) => { boxCount = boxes; paintedCount = paintedBoxes; boxesNear = countNear; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; if (!boxes) return; buildingTiles.forEach((tiles) => tiles.fadeIn.prepare(renderer, scene, camera)); renderer.compileAsync(spare, camera, scene).catch((error) => console.warn(error)); });
   if (aroundMesh) aroundMesh.visible = isWanted;
   if (isWanted) updateAround?.(camera, scene.fog.far, buildingTiles);
 }
@@ -1005,7 +1005,7 @@ renderer.setAnimationLoop((now) => {
   lines.update(camera.position);
   bowlMesh?.update(camera.position);
   if (!view.range) tilesets.forEach((tiles) => tiles.update());
-  buildingTiles.forEach((tiles) => tiles.updatePhotos());
+  buildingTiles.forEach((tiles) => { tiles.updatePhotos(); tiles.fadeIn.update(now, Boolean(aroundMesh?.visible) && boxCount > 0); });
   updateShadows(now);
   updateHud(now);
   updateTag();
@@ -1045,6 +1045,7 @@ if (params.has('capture')) {
     treeCount: map.trees.length,
     farTreeCount: () => farTreeCount,
     boxCount: () => boxCount, // 遠くの街の箱
+    fades: () => buildingTiles.map((tiles) => tiles.fadeIn.counts()), // 箱から本物に、点々で替わっている途中のタイルの数と、これまでの数
     paintedCount: () => paintedCount, // そのうち、写真の色が付いたもの
     fogFar: () => scene.fog.far,
     coarseBuildings: (radius) => buildingTiles.reduce((sum, tiles) => sum + tiles.countCoarse(radius), 0), // radius m までで、距離のわりに、写真がまだ粗い建物のタイルの数

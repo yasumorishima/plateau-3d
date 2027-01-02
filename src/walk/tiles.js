@@ -7,6 +7,7 @@ import { mergeTile, skipPhotoOnPlain } from '../mergeTile.js';
 import { photoLoaderPlugin } from '../photos.js';
 import { FetchTilePlugin } from '../receiveTile.js';
 import { ShrinkTexturesPlugin } from '../ShrinkTexturesPlugin.js';
+import { addFade, createFadeIn, editOnce, readyToFade } from './fadeIn.js';
 import { cutBuilding } from './model.js';
 import { createPhotoDetail } from './photoDetail.js';
 import { addPlain, OVER_GLSL } from './plain.js';
@@ -157,6 +158,30 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
   const add = (id, kind, { far, photos, error }) => {
     const dataset = catalog.datasets.find((d) => d.id === id);
     if (!dataset) throw new Error(`データの一覧に ${id} がありません`);
+    const edit = editOnce((shader) => {
+      Object.assign(shader.uniforms, uniforms, { plainBox });
+      passPlace(shader);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nuniform vec4 plainBox;\n${OVER_GLSL}`);
+      skipPhotoOnPlain(shader, kind === 'building' ? WALL_PHOTO : '');
+      if (kind === 'thing') shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 clearTo;').replace('#include <color_fragment>', CLEAR_WAY).replace('#include <color_fragment>', THING_COLOR);
+      if (kind === 'building') {
+        addPlain(shader, nightUniforms);
+        addFade(shader);
+        // 近くでは、写真の暗い所（ガラス）だけを光らせる。白い壁に四角い灯りが浮かないように
+        shader.fragmentShader = shader.fragmentShader.replace('outgoingLight += lights * upright * windowLight;', `
+          float glassy = 1.0 - smoothstep(0.03, 0.14, dot(diffuseColor.rgb, vec3(0.33)));
+          lights *= mix(glassy * 0.6, 1.0, smoothstep(30.0, 90.0, distance(vPlace, cameraPosition)));
+          outgoingLight += lights * upright * windowLight;`);
+      } else shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\n#include <opaque_fragment>');
+    });
+    const createMaterial = (map, side) => {
+      const material = readyToFade(new MeshLambertMaterial({ map, side, vertexColors: true }));
+      material.onBeforeCompile = edit(material);
+      const key = `walk/${kind}/${Boolean(map)}`;
+      material.customProgramCacheKey = () => key;
+      material.userData.kind = kind === 'building' ? -2 : -1; // 描く順番（main.js の setOpaqueSort）
+      return material;
+    };
     const tiles = new TilesRenderer(dataset.url);
     // 一覧は、手元にあればそれを使う。無ければ null を返し、配信元から読む
     tiles.registerPlugin({ name: 'TILESET_PLUGIN', fetchData: (url) => (tilesets[url] ? Promise.resolve(tilesets[url]) : null) });
@@ -177,28 +202,7 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
           photoColor: '#fff',
           plainColor: kind === 'building' ? '#cfc9be' : '#fff',
           isVaried: kind === 'building',
-          createMaterial(map, side) {
-            const material = new MeshLambertMaterial({ map, side, vertexColors: true });
-            material.onBeforeCompile = (shader) => {
-              Object.assign(shader.uniforms, uniforms, { plainBox });
-              passPlace(shader);
-              shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nuniform vec4 plainBox;\n${OVER_GLSL}`);
-              skipPhotoOnPlain(shader, kind === 'building' ? WALL_PHOTO : '');
-              if (kind === 'thing') shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 clearTo;').replace('#include <color_fragment>', CLEAR_WAY).replace('#include <color_fragment>', THING_COLOR);
-              if (kind === 'building') {
-                addPlain(shader, nightUniforms);
-                // 近くでは、写真の暗い所（ガラス）だけを光らせる。白い壁に四角い灯りが浮かないように
-                shader.fragmentShader = shader.fragmentShader.replace('outgoingLight += lights * upright * windowLight;', `
-                  float glassy = 1.0 - smoothstep(0.03, 0.14, dot(diffuseColor.rgb, vec3(0.33)));
-                  lights *= mix(glassy * 0.6, 1.0, smoothstep(30.0, 90.0, distance(vPlace, cameraPosition)));
-                  outgoingLight += lights * upright * windowLight;`);
-              } else shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * lampLight(vPlace.xz);\n#include <opaque_fragment>');
-            };
-            const key = `walk/${kind}/${Boolean(map)}`;
-            material.customProgramCacheKey = () => key;
-            material.userData.kind = kind === 'building' ? -2 : -1; // 描く順番（main.js の setOpaqueSort）
-            return material;
-          },
+          createMaterial,
         });
       }
       scene.traverse((mesh) => {
@@ -217,6 +221,7 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
       Object.assign(shrink, details[isFlying ? 1 : 0]); // photoLoaderPlugin が縮める大きさ
     };
     tiles.countCoarse = (radius) => (detail ? detail.countCoarse(radius) : 0);
+    if (kind === 'building') tiles.fadeIn = createFadeIn(tiles, createMaterial);
     tiles.updatePhotos = () => { if (detail) detail.update(); };
     tiles.errorTarget = error;
     tiles.lruCache.maxBytesSize = quality.cacheBytes;

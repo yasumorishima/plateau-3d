@@ -1,5 +1,6 @@
 // 遠くの街。タイルで読む範囲より先と、まだタイルが届いていない所の建物を、向きのある箱で描く（scripts/bake-skyline.mjs が作る skyline.bin）
-import { Box3, BoxGeometry, BufferAttribute, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { Box3, BoxGeometry, BufferAttribute, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { addFade, editOnce, readyToFade, setFade } from './fadeIn.js';
 import { dressPlain } from './plain.js';
 
 export const CELL = 125; // m。ファイルの中のマス
@@ -42,17 +43,19 @@ export async function createSkyline(url, { groundAt, uniforms, nightUniforms }) 
   for (const name of ['position', 'normal', 'uv']) box.setAttribute(name, pick(name));
   box.setIndex(Array.from({ length: 18 }, (_, i) => box.index.array[i]));
   box.clearGroups();
+  const edit = editOnce((shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    dressPlain(shader, nightUniforms, { mark: '(0.05 + 0.9 * fract(dot(instanceMatrix[3].xz, vec2(0.1371, 0.2713))))', place: 'instanceMatrix', color: 'instanceColor' });
+    addFade(shader, true);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <beginnormal_vertex>', 'vec3 toEye = cameraPosition - instanceMatrix[3].xyz, turned = vec3(dot(toEye, instanceMatrix[0].xyz) < 0.0 ? -1.0 : 1.0, 1.0, dot(toEye, instanceMatrix[2].xyz) < 0.0 ? -1.0 : 1.0), objectNormal = normal * turned;')
+      .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = mat3(viewMatrix) * normalize(mat3(instanceMatrix) * objectNormal);') // 面の向きは箱の軸と同じなので、逆行列は要らない
+      .replace('#include <begin_vertex>', 'vec3 transformed = position * turned;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;'); // 裏返しても、面の向きは外のまま
+  });
   const createMaterial = () => {
-    const material = new MeshLambertMaterial({ side: 2 });
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
-      dressPlain(shader, nightUniforms, { mark: '(0.05 + 0.9 * fract(dot(instanceMatrix[3].xz, vec2(0.1371, 0.2713))))', place: 'instanceMatrix', color: 'instanceColor' });
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <beginnormal_vertex>', 'vec3 toEye = cameraPosition - instanceMatrix[3].xyz, turned = vec3(dot(toEye, instanceMatrix[0].xyz) < 0.0 ? -1.0 : 1.0, 1.0, dot(toEye, instanceMatrix[2].xyz) < 0.0 ? -1.0 : 1.0), objectNormal = normal * turned;')
-        .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = mat3(viewMatrix) * normalize(mat3(instanceMatrix) * objectNormal);') // 面の向きは箱の軸と同じなので、逆行列は要らない
-        .replace('#include <begin_vertex>', 'vec3 transformed = position * turned;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;'); // 裏返しても、面の向きは外のまま
-    };
+    const material = readyToFade(new MeshLambertMaterial({ side: 2 }));
+    material.onBeforeCompile = edit(material);
     material.customProgramCacheKey = () => 'walk/skyline';
     material.userData.kind = -1.5; // タイルの建物のすぐ後に描く（main.js の setOpaqueSort）
     return material;
@@ -97,14 +100,53 @@ export async function createSkyline(url, { groundAt, uniforms, nightUniforms }) 
       Object.assign(mesh.userData, { under, shows: left.map((k) => showOf(boxes[k])) });
     }
   };
+  // 本物が濃くなっていく間だけ、そこにあった箱を別に描き、逆の点々で薄くする
+  const leaving = new Group(), leaves = new Map(), spares = [];
+  const createLeaf = (count) => {
+    const material = spares.pop() ?? createMaterial();
+    if (!('FADE_IN' in material.defines)) setFade(material, true);
+    const mesh = new InstancedMesh(box, material, count);
+    mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
+    mesh.frustumCulled = false; // 出ているタイルの所だけなので、ほとんど画面の中にある
+    return mesh;
+  };
+  const fadeOut = (tilesets) => {
+    for (const { fadeIn } of tilesets) {
+      for (const scene of fadeIn.scenes()) {
+        if (leaves.has(scene)) continue;
+        const { min, max } = areaOf(scene), others = tilesets.flatMap((tiles) => [...tiles.activeTiles].map(({ engineData }) => engineData?.scene).filter((other) => other && other !== scene && (!tiles.fadeIn.has(other) || leaves.has(other))).map(areaOf));
+        const found = meshes.flatMap(({ userData: { isNear, boxes, all, colors } }) => (isNear ? boxes.flatMap(({ x, z }, i) => (x > min.x && x < max.x && z > min.z && z < max.z && !others.some((other) => x > other.min.x && x < other.max.x && z > other.min.z && z < other.max.z) ? [[all, colors, i]] : [])) : []));
+        const mesh = createLeaf(Math.max(1, found.length));
+        found.forEach(([all, colors, i], to) => {
+          mesh.instanceMatrix.array.set(all.subarray(i * 16, i * 16 + 16), to * 16);
+          mesh.instanceColor.array.set(colors.subarray(i * 3, i * 3 + 3), to * 3);
+        });
+        mesh.visible = found.length > 0;
+        fadeIn.follow(scene, mesh.material.userData.shown);
+        leaves.set(scene, mesh);
+        leaving.add(mesh);
+      }
+    }
+    for (const [scene, mesh] of leaves) {
+      if (tilesets.some(({ fadeIn }) => fadeIn.has(scene))) continue;
+      leaves.delete(scene);
+      leaving.remove(mesh);
+      mesh.dispose();
+      spares.push(mesh.material);
+    }
+  };
+  const spare = createLeaf(1); // 描画のプログラムを、先に用意するためのもの（main.js）
   return {
     meshes,
+    leaving,
+    spare,
     count: meshes.reduce((sum, { count }) => sum + count, 0),
     painted: meshes.reduce((sum, { userData: { boxes } }) => sum + boxes.filter(({ color }) => color[0] >= 0).length, 0), // 写真の色が付いた箱
     // (x, z) から radius m の中で、いま出している箱の数
     countNear: (x, z, radius) => meshes.reduce((sum, { userData: { isNear, shows }, instanceMatrix: { array } }) => sum + (isNear ? shows.filter((_, i) => Math.hypot(array[i * 16 + 12] - x, array[i * 16 + 14] - z) < radius).length : 0), 0),
     update({ position }, far, tilesets) {
       hideUnder(tilesets);
+      fadeOut(tilesets);
       for (const mesh of meshes) {
         const { center, radius } = mesh.boundingSphere, { shows } = mesh.userData, away = position.distanceTo(center);
         mesh.visible = away - radius < far;
