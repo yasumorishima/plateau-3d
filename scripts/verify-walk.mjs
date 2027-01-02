@@ -54,11 +54,12 @@ try {
   link.searchParams.set('capture', '');
   await page.goto(link.href);
   await page.waitForFunction(() => !document.getElementById('start').disabled);
-  const seconds = (Date.now() - opened) / 1000;
+  const seconds = (Date.now() - opened) / 1000, left = await page.evaluate(() => globalThis.capture.countWaiting(300));
   await Promise.all(sizes);
   const megabytes = bytes / 1e6;
   check('歩き出せるまでの時間', seconds <= LIMITS.seconds, `${seconds.toFixed(1)} 秒（上限 ${LIMITS.seconds}）`);
   check('歩き出せるまでの通信量', megabytes <= LIMITS.megabytes, `${megabytes.toFixed(1)} MB（上限 ${LIMITS.megabytes}）`);
+  check('歩き出せるとき、300 m 以内がそろっている', left === 0, `まだのタイル ${left}`);
   check('始める前に「あくまで参考」が出る', (await page.locator('#intro-reference').innerText()).includes('避難の判断には使わず'));
   // ふりがな：何も選ばなければ付いていて、消せる。画面の漢字には、どれも付いている（出典の行は除く）
   const bare = () => page.evaluate(() => {

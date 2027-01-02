@@ -876,15 +876,31 @@ ground.ready.then(() => { photoReady = true; });
 const isLoading = () => !photoReady || tilesets.some((tiles) => !tiles.root) || countPending() > 0;
 let ready = false;
 const openedAt = performance.now();
-const READY_WAIT = 25_000; // ms。遠くの建物を待たずに歩き出せるようにする
+const READY_WAIT = 25_000; // ms。通信が遅くても、これより長くは待たせない
+const READY_RANGE = 300; // m。ここまでの建物・道・信号がそろったら歩き出せる。その先は、歩きながら読む
+const LOADED = 4, FAILED = -1; // 3d-tiles-renderer の loadingState
+// radius m までで、まだ出せないタイルの数。読むタイルが決まる前は Infinity
+function countWaiting(radius) {
+  let waiting = 0, used = 0;
+  for (const tiles of tilesets) {
+    if (!tiles.root) return Infinity;
+    tiles.traverse((tile) => {
+      if (!tile.traversal?.used || !tile.traversal.isLeaf || !tile.content) return;
+      used++;
+      const { loadingState } = tile.internal;
+      if (loadingState !== LOADED && loadingState !== FAILED && tile.traversal.distanceFromCamera < radius) waiting++;
+    });
+  }
+  return used ? waiting : Infinity;
+}
 
 const HUD_INTERVAL = 120; // ms
 let hudTime = -Infinity;
 function updateHud(now) {
   if (now - hudTime < HUD_INTERVAL) return;
   hudTime = now;
-  if (!ready && (!isLoading() || now - openedAt > READY_WAIT)) { ready = true; panel.ready(); }
-  if (!ready) panel.loading(countPending());
+  if (!ready && (photoReady && countWaiting(READY_RANGE) === 0 || now - openedAt > READY_WAIT)) { ready = true; panel.ready(); }
+  if (!ready) { const left = countWaiting(READY_RANGE); panel.loading(left === Infinity ? countPending() : left); }
   const depth = town.depthAt(at.x, at.z, waterIndex), isFlying = Boolean(flight?.isFlying);
   panel.setDepth(waterIndex < 0 || isFlying ? null : { depth, words: depthWords(depth) });
   if (isFlying) panel.setLand(null);
@@ -1052,6 +1068,7 @@ if (params.has('capture')) {
       for (let i = 0; i < shown.length; i += 4) if (Math.abs(shown[i] - hidden[i]) + Math.abs(shown[i + 1] - hidden[i + 1]) + Math.abs(shown[i + 2] - hidden[i + 2]) > 24) count++;
       return count;
     },
+    countWaiting,
     boxesNear: (x, z, radius) => boxesNear?.(x, z, radius), // まだ本物の建物が届かず、箱で出している数
     // 写真の無い建物で、色の違いの種類がいくつあるか
     plainKinds: () => {
