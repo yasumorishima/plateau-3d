@@ -92,6 +92,19 @@ const THING_COLOR = /* glsl */`
     }
   }`;
 
+// バス停の屋根などの後ろに入っても主人公が見えるように、カメラと主人公の間にある所だけ、丸く抜く。ふちは点々にぼかす。
+// clearTo は、主人公の体の真ん中と、そこでの丸の半径 m（0 なら抜かない）。足もとの高さの物（ふた・点字ブロック）は抜かない
+const CLEAR_WAY = /* glsl */`
+  if (clearTo.w > 0.0 && vPlace.y > clearTo.y - clearTo.w * 0.55) {
+    vec3 way = clearTo.xyz - cameraPosition, here = vPlace - cameraPosition;
+    float part = dot(here, way) / dot(way, way);
+    if (part > 0.0 && part < 1.0 - 0.4 / length(way)) {
+      float off = distance(here, way * part) / (clearTo.w * part);
+      if (smoothstep(0.85, 1.15, off) < fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(0.0671, 0.00584))))) discard;
+    }
+  }
+  #include <color_fragment>`;
+
 // far() m より遠いタイルは読まない（信号や標識は小さくて数が多いため）
 const nearOnly = (tiles, far) => ({
   name: 'NEAR_ONLY_PLUGIN',
@@ -171,7 +184,7 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
               passPlace(shader);
               shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nuniform vec4 plainBox;\n${OVER_GLSL}`);
               skipPhotoOnPlain(shader, kind === 'building' ? WALL_PHOTO : '');
-              if (kind === 'thing') shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', THING_COLOR);
+              if (kind === 'thing') shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 clearTo;').replace('#include <color_fragment>', CLEAR_WAY).replace('#include <color_fragment>', THING_COLOR);
               if (kind === 'building') {
                 addPlain(shader, nightUniforms);
                 // 近くでは、写真の暗い所（ガラス）だけを光らせる。白い壁に四角い灯りが浮かないように

@@ -58,7 +58,7 @@ function feathers() {
 const WING = [[0, -0.2, 0.32], [0.35, -0.3, 0.27], [0.75, -0.42, 0.14], [1.1, -0.36, 0.13], [1.45, -0.2, 0.17], [1.7, -0.02, 0.2], [1.86, 0.15, 0.24]];
 const WRIST = 0.75; // m。羽の曲がる所
 function spread(side, from, to) {
-  const along = 22, around = 20, position = [], color = [], index = [];
+  const along = Math.ceil((to - from) * 20), around = 14, position = [], color = [], index = [];
   const edge = new CatmullRomCurve3(WING.map(([x, front, back]) => new Vector3(x, front, back)), false, 'centripetal').getPoints(200);
   for (let i = 0; i <= along; i++) {
     const s = from + (to - from) * i / along, { y: front, z: back } = edge.find(({ x }) => x >= s - 1e-6) ?? edge.at(-1);
@@ -113,21 +113,25 @@ export function createHero() {
     [0, 1.12, -0.36, 0.165, 0.18], [0, 1.31, -0.41, 0.115, 0.125], [0, 1.47, -0.45, 0.125, 0.125], [0, 1.52, -0.54, 0.105, 0.105], [0, 1.505, -0.63, 0.05, 0.055], [0, 1.50, -0.65, 0.01, 0.01],
   ], plumageAt, detail);
   // 飛ぶときは、首を前へ伸ばして、体を水平にする（点の並びは同じなので、間をなめらかに動かせる）
-  const flat = loft([
+  const stretched = [
     [0, 0.93, 1.02, 0.17, 0.012], [0, 0.935, 0.76, 0.15, 0.045], [0, 0.94, 0.46, 0.19, 0.14], [0, 0.93, 0.12, 0.235, 0.205], [0, 0.93, -0.2, 0.225, 0.21],
     [0, 0.96, -0.46, 0.17, 0.17], [0, 1.0, -0.64, 0.13, 0.135], [0, 1.03, -0.78, 0.122, 0.122], [0, 1.04, -0.9, 0.105, 0.105], [0, 1.025, -0.99, 0.05, 0.055], [0, 1.02, -1.01, 0.01, 0.01],
-  ], plumageAt, detail);
+  ], flat = loft(stretched, plumageAt, detail);
+  const standing = put(trunk.clone(), plumage); // 立っているとき。2 つの形を混ぜる計算を省く
   trunk.morphAttributes = { position: [flat.attributes.position], normal: [flat.attributes.normal] };
   const torso = put(trunk, plumage);
   torso.frustumCulled = false; // 形を変えても、画面の端で消えないように
+  // 伸ばし終えた後の体。飛んでいる間は離れて見えるので、点を減らし、2 つの形を混ぜる計算も省く（1 羽で画面の三角形の 3 分の 1 を使っていた）
+  const cruising = put(loft(stretched, plumageAt, { along: 48, around: 20 }), plumage);
+  cruising.visible = false;
   const head = new Group(); // くちばしと目。首といっしょに動く
   body.add(head);
   // くちばし：黄色で、先に黒と赤
   put(loft([[0, 1.495, -0.61, 0.036, 0.045], [0, 1.49, -0.72, 0.026, 0.036], [0, 1.475, -0.81, 0.017, 0.03], [0, 1.45, -0.86, 0.004, 0.008]],
-    (t) => (t > 0.86 ? RED : t > 0.68 ? BLACK : YELLOW), { along: 24, around: 12 }), plain, head);
+    (t) => (t > 0.86 ? RED : t > 0.68 ? BLACK : YELLOW), { along: 16, around: 10 }), plain, head);
   for (const side of [-1, 1]) {
     const eye = (radius, color, out) => {
-      const mesh = put(new SphereGeometry(radius, 14, 10), new MeshLambertMaterial({ color }), head);
+      const mesh = put(new SphereGeometry(radius, 10, 8), new MeshLambertMaterial({ color }), head);
       mesh.position.set(side * (0.092 + out), 1.525, -0.555);
       mesh.scale.x = 0.4;
     };
@@ -223,6 +227,9 @@ export function createHero() {
       open = MathUtils.clamp(open + (flight ? seconds : -seconds) / 0.45, 0, 1);
       const wide = MathUtils.smoothstep(open, 0, 1);
       torso.morphTargetInfluences[0] = wide;
+      cruising.visible = wide === 1;
+      standing.visible = wide === 0;
+      torso.visible = wide > 0 && wide < 1;
       head.position.set(0, -0.49 * wide, -0.37 * wide);
       wings.forEach((wing) => { wing.visible = wide < 0.6; });
       sails.forEach(({ arm }) => { arm.visible = wide > 0.02; });

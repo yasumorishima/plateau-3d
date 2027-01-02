@@ -1,7 +1,7 @@
 // 街を歩く画面（walk.html）。?area=<街>/<場所> で場所を選ぶ
 import { SHADOW_LAYER } from './shadows.js';
 import { isNarrow } from './width.js';
-import { Color, DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Color, DirectionalLight, Fog, HemisphereLight, MathUtils, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 import { createReach, REACH_MINUTES } from './reach.js';
 import { DEEP, isOffRoad } from './field.js';
 import { createRoute } from './route.js';
@@ -103,7 +103,7 @@ sun.shadow.normalBias = 0.12;
 Object.assign(sun.shadow.camera, { left: -SHADOW_RANGE, right: SHADOW_RANGE, top: SHADOW_RANGE, bottom: -SHADOW_RANGE, near: 10, far: 900 });
 sun.shadow.camera.layers.enable(SHADOW_LAYER);
 const skyUniforms = createSkyUniforms();
-const surfaceUniforms = { ...skyUniforms, ...createSurfaceUniforms() };
+const surfaceUniforms = { ...skyUniforms, ...createSurfaceUniforms(), clearTo: { value: new Vector4() } };
 const clouds = createClouds(2900);
 const fill = new DirectionalLight(); // 太陽の反対側から、影の面を起こす
 const sky = createSky(skyUniforms, 3000);
@@ -964,6 +964,7 @@ renderer.setAnimationLoop((now) => {
   hero.glow.lerp(nightGlow(hero.group.position), Math.min(1, seconds * 5));
   hero.group.rotation.y = heading;
   hero.group.scale.setScalar(size);
+  surfaceUniforms.clearTo.value.set(at.x, hero.group.position.y + HERO_HEIGHT * size * 0.5, at.z, view.bird || view.range || isFlying ? 0 : size * 1.1);
   hero.setShade(skyUniforms.sunDirection.value, 1 - surfaceUniforms.night.value);
   hero.update(seconds, { speed: view.bird ? speed / 3 : speed, depth: depthNow(at.x, at.z) / size, time: now / 1000, flight: isFlying ? flight.pose(now / 1000) : undefined });
   cars.update(seconds, at, (x, z) => depthNow(x, z) > 0.1, blocksView, camera);
@@ -1034,6 +1035,21 @@ if (params.has('capture')) {
     missingBuildings(radius) {
       let count = 0;
       for (const tiles of buildingTiles) tiles.traverse((tile) => { if (tile.traversal?.used && tile.traversal.isLeaf && tile.content && !tiles.lruCache.has(tile) && tile.traversal.distanceFromCamera < radius) count++; });
+      return count;
+    },
+    // 主人公が画面に写っている画素の数。いるときといないときを描いて比べる
+    heroPixels() {
+      const gl = renderer.getContext(), { drawingBufferWidth: wide, drawingBufferHeight: tall } = gl;
+      const [shown, hidden] = [true, false].map((isShown) => {
+        hero.group.visible = isShown;
+        renderer.render(scene, camera);
+        const pixels = new Uint8Array(wide * tall * 4);
+        gl.readPixels(0, 0, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        return pixels;
+      });
+      hero.group.visible = true;
+      let count = 0;
+      for (let i = 0; i < shown.length; i += 4) if (Math.abs(shown[i] - hidden[i]) + Math.abs(shown[i + 1] - hidden[i + 1]) + Math.abs(shown[i + 2] - hidden[i + 2]) > 24) count++;
       return count;
     },
     boxesNear: (x, z, radius) => boxesNear?.(x, z, radius), // まだ本物の建物が届かず、箱で出している数
