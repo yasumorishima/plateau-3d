@@ -528,6 +528,16 @@ try {
   const still = await state();
   check('もう一度押すと止まる', Math.hypot(still.x - stopped.x, still.z - stopped.z) < 1.5 && await page.locator('#auto').getAttribute('aria-pressed') === 'false');
 
+  // 街の中を移っても、読み込みが止まったあとに、近くの建物が欠けたままにならない（前は、PC で記憶の上限に達し、目の前の街区が更地のままだった）
+  const spotBefore = await state(), missing = [];
+  for (const [x, z, way] of [[40, 200, 0], [200, -50, 1.5], [-300, 0, -0.8], [spotBefore.x, spotBefore.z, spotBefore.heading]]) {
+    await page.evaluate((spot) => globalThis.capture.place(...spot), [x, z, way]);
+    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => globalThis.capture.missingBuildings(300) === 0, null, { timeout: 60000, polling: 500 }).catch(() => {});
+    missing.push(await page.evaluate(() => globalThis.capture.missingBuildings(300)));
+  }
+  check('移った先の 300 m 以内で、建物が欠けない', missing.every((count) => count === 0), `欠け ${missing.join('・')}`);
+
   // 空を飛ぶ：歩いている所から飛び立ち、屋根より上を進み、曲がり、道に降りて、また歩ける
   const flying = () => page.evaluate(() => globalThis.capture.flight());
   const from = await state();
@@ -550,6 +560,13 @@ try {
   check('飛ぶと、範囲の外の地面が出て、写真の無い建物にも 1 つずつ色が付く', await page.evaluate(() => globalThis.capture.hasAround() && globalThis.capture.plainKinds() > 30), `${await page.evaluate(() => globalThis.capture.plainKinds())} 種類`);
   check('範囲の外にも木が並ぶ', await page.evaluate(() => globalThis.capture.farTreeCount()) > 1000, `${await page.evaluate(() => globalThis.capture.farTreeCount())} 本`);
   check('遠くにも街が続く', await page.evaluate(() => globalThis.capture.boxCount()) > 10000 && await page.evaluate(() => globalThis.capture.fogFar()) > 1200, `箱 ${await page.evaluate(() => globalThis.capture.boxCount())} 個`);
+  // その場にとどめて待ち、150 m 先のまわり 60 m の箱が、届いた建物と入れ替わって無くなるのを見る
+  const hover = await flying(), boxesAhead = [];
+  for (let i = 0; i < 90 && boxesAhead.at(-1) !== 0; i++) {
+    boxesAhead.push(await page.evaluate(({ x, y, z, heading }) => { globalThis.capture.putFlight({ x, y, z, heading }); return globalThis.capture.boxesNear(x - Math.sin(heading) * 150, z - Math.cos(heading) * 150, 60); }, hover));
+    await page.waitForTimeout(1000);
+  }
+  check('本物の建物が届いた所から、箱と入れ替わる', boxesAhead.at(-1) === 0 && await page.evaluate(() => globalThis.capture.boxesNear(0, 0, 1e5)) > 0, `150 m 先の箱 ${boxesAhead[0]} → ${boxesAhead.at(-1)} 個（${boxesAhead.length} 秒）`);
   await shot('fly');
   await page.click('#auto');
   await page.waitForFunction(() => !globalThis.capture.flight().isFlying, null, { timeout: 90000 }).catch(() => {});

@@ -1,8 +1,9 @@
 // 歩く街の建物・道・信号や標識。PLATEAU のデータを、歩く人の近くから細かく読む
-import { BufferAttribute, MeshLambertMaterial, Vector4 } from 'three';
+import { Box3, BufferAttribute, MeshLambertMaterial, Sphere, Vector4 } from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { TilesRenderer } from '3d-tiles-renderer/three';
 import { GLTFExtensionsPlugin } from '3d-tiles-renderer/three/plugins';
+import { fitSize } from '../fitSize.js';
 import { mergeTile, skipPhotoOnPlain } from '../mergeTile.js';
 import { photoLoaderPlugin } from '../photos.js';
 import { FetchTilePlugin } from '../receiveTile.js';
@@ -146,12 +147,18 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
     const tiles = new TilesRenderer(dataset.url);
     // 一覧は、手元にあればそれを使う。無ければ null を返し、配信元から読む
     tiles.registerPlugin({ name: 'TILESET_PLUGIN', fetchData: (url) => (tilesets[url] ? Promise.resolve(tilesets[url]) : null) });
-    const shrink = new ShrinkTexturesPlugin(photos);
+    // 細かい写真は 1 枚で 90 MB になり、数枚で記憶の上限に達して、残りの建物がずっと読まれない。遠いタイルと、広い範囲が見える飛行中は、粗くして数をとる
+    const rough = new Map(); // 粗い写真で読んだタイルと、その細かさの段
+    let isFlying = false;
+    const details = kind === 'building' ? [{ ...photos, until: quality.sharpRange }, ...quality.roughWalls] : [photos]; // 近い順
+    const levelOf = (tile) => Math.max(isFlying ? 1 : 0, details.findIndex(({ until = Infinity }) => !(tile.traversal?.distanceFromCamera > until)));
+    const shrink = new ShrinkTexturesPlugin(photos, (tile) => details[kind === 'building' ? levelOf(tile) : 0]);
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader, autoDispose: false, plugins: [photoLoaderPlugin((radius) => shrink.limitOf(radius))] }));
     tiles.registerPlugin(shrink);
     if (kind !== 'road' && !dataset.gzip) tiles.registerPlugin(new FetchTilePlugin(() => false)); // 道は、属性の表も要る
     if (far) tiles.registerPlugin(nearOnly(tiles, far));
-    tiles.registerPlugin({ name: 'WALK_PLUGIN', async processTileModel(scene) {
+    tiles.registerPlugin({ name: 'WALK_PLUGIN', async processTileModel(scene, tile) {
+      if (kind === 'building' && levelOf(tile) > 0) scene.traverse(({ material }) => { if (material?.map) rough.set(tile, levelOf(tile)); });
       if (kind === 'road') {
         markRoad(scene);
       } else {
@@ -194,6 +201,40 @@ export function createTiles({ walk, catalog, frame, camera, renderer, quality, u
         mesh.receiveShadow = true;
       });
     } });
+    tiles.setFlying = (on) => {
+      isFlying = on;
+      if (kind !== 'building') return;
+      Object.assign(shrink, details[isFlying ? 1 : 0]); // photoLoaderPlugin が縮める大きさ
+      if (isFlying) shrinkLoaded().catch((reason) => console.warn(reason));
+    };
+    // 歩いている間に細かく読んだ写真を、飛ぶときの大きさに縮める。1 枚で 90 MB あり、数枚で上限の半分を使うため
+    const shrinkLoaded = async () => {
+      for (const tile of [...tiles.activeTiles]) {
+        const scene = tile.engineData?.scene, maps = new Set();
+        scene?.traverse(({ material }) => { if (material?.map) maps.add(material.map); });
+        if (!maps.size) continue;
+        const limit = shrink.limitOf(new Box3().setFromObject(scene).getBoundingSphere(new Sphere()).radius, details[levelOf(tile)]);
+        for (const map of maps) {
+          const size = fitSize(map.image, limit);
+          if (!size) continue;
+          const small = await createImageBitmap(map.image, { ...size, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+          if (!isFlying) { small.close(); return; }
+          if (tile.engineData?.scene !== scene) { small.close(); break; } // 縮めている間に捨てられた
+          map.image.close?.();
+          map.dispose(); // 大きさが変わるので、送り直す
+          map.image = small;
+          map.needsUpdate = true;
+          tiles.resourceTracker.release(tile, map.source);
+          tiles.resourceTracker.track(tile, map.source, { label: 'texture', bytes: small.width * small.height * 4 * 4 / 3 });
+          rough.set(tile, levelOf(tile));
+        }
+      }
+    };
+    // 歩いていて近づいた粗いタイルを、見えていない間に捨てる。次に見えるとき、細かい写真で読み直される
+    tiles.dropRough = () => {
+      for (const [tile, level] of rough) if (levelOf(tile) < level && !tiles.activeTiles.has(tile) && !tiles.visibleTiles.has(tile)) { rough.delete(tile); tiles.lruCache.remove(tile); }
+      return rough.size;
+    };
     tiles.errorTarget = error;
     tiles.lruCache.maxBytesSize = quality.cacheBytes;
     tiles.lruCache.minBytesSize = quality.cacheBytes * 0.75;

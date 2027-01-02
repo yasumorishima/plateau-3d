@@ -71,8 +71,8 @@ startFurigana(document.body, document.querySelectorAll('.furigana'), readings[`.
 
 const isSmallDevice = matchMedia('(pointer: coarse)').matches;
 const quality = isSmallDevice
-  ? { pixelRatio: 1.5, shadowSize: 2048, reach: 1, flyReach: 1.5, flyFar: 1250, cacheBytes: 0.35e9, thingRange: 65, wallRange: 340, wallError: 32, leaves: 90, wall: { minSize: 256, maxSize: 2048, pixelsPerMeter: 40 }, thing: { minSize: 64, maxSize: 512, pixelsPerMeter: 60 } }
-  : { pixelRatio: 2, shadowSize: 4096, reach: 1, flyReach: 1.5, flyFar: 1690, cacheBytes: 0.8e9, thingRange: 110, wallRange: 900, wallError: 16, leaves: 150, wall: { minSize: 256, maxSize: 4096, pixelsPerMeter: 60 }, thing: { minSize: 64, maxSize: 1024, pixelsPerMeter: 100 } };
+  ? { pixelRatio: 1.5, shadowSize: 2048, reach: 1, flyReach: 1.5, flyFar: 1250, cacheBytes: 0.35e9, sharpRange: Infinity, roughWalls: [{ minSize: 256, maxSize: 1024, pixelsPerMeter: 16 }], thingRange: 65, wallRange: 340, wallError: 32, leaves: 90, wall: { minSize: 256, maxSize: 2048, pixelsPerMeter: 40 }, thing: { minSize: 64, maxSize: 512, pixelsPerMeter: 60 } }
+  : { pixelRatio: 2, shadowSize: 4096, reach: 1, flyReach: 1.5, flyFar: 1690, cacheBytes: 1.2e9, sharpRange: 80, roughWalls: [{ minSize: 256, maxSize: 2048, pixelsPerMeter: 16, until: 250 }, { minSize: 256, maxSize: 1024, pixelsPerMeter: 8 }], thingRange: 110, wallRange: 900, wallError: 16, leaves: 150, wall: { minSize: 256, maxSize: 4096, pixelsPerMeter: 60 }, thing: { minSize: 64, maxSize: 1024, pixelsPerMeter: 100 } };
 
 let renderer;
 try {
@@ -144,6 +144,7 @@ const tilesets = createTiles({
   onError: () => { failed++; },
 });
 tilesets.forEach((tiles) => scene.add(tiles.group));
+const buildingTiles = tilesets.slice(0, walk.buildings.length);
 
 const [map, traffic, outside = [], stairs = [], parkToilets = [], curbs = [], slopes] = await Promise.all([maps[`${folder}/map.json`](), traffics[`${folder}/traffic.json`]?.(), outsides[`${folder}/outside.json`]?.(), stairLists[`${folder}/steps.json`]?.(), toiletLists[`${folder}/toilets.json`]?.(), curbLists[`${folder}/curbs.json`]?.(), slopeLists[`${folder}/slopes.json`]?.()]);
 const outsideSpots = outside.map((spot) => ({ ...spot, kind: 'shelter' }));
@@ -318,14 +319,14 @@ function standOn(px, py) {
 const LANDING = [120, 420]; // m。降りる道を探す広さ。近くに無ければ（海の上など）、広げて探す
 const HINT_TIME = 6000; // ms
 const TELL_TIME = 3500, WARN_TIME = 9000; // ms
-let around = null, aroundMesh = null, updateAround = null, farTreeCount = 0, boxCount = 0; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
+let around = null, aroundMesh = null, updateAround = null, farTreeCount = 0, boxCount = 0, boxesNear = null; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
 const EDGE_NEAR = 100; // m。歩いていて範囲の端がこれより近いと、外の地面も見える
 function showAround() {
   const toEdge = Math.min(at.x - town.left, town.left + town.width - at.x, at.z - town.top, town.top + town.height - at.z);
   const isWanted = Boolean(flight?.isFlying) || ready && !view.bird && toEdge < EDGE_NEAR;
-  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, update }) => { boxCount = boxes; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; });
+  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, boxesNear: countNear, update }) => { boxCount = boxes; boxesNear = countNear; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; });
   if (aroundMesh) aroundMesh.visible = isWanted;
-  if (isWanted) updateAround?.(camera, scene.fog.far, quality.wallRange * quality.reach);
+  if (isWanted) updateAround?.(camera, scene.fog.far, buildingTiles);
 }
 let flySince = -Infinity, noticeAt = { text: '', until: -Infinity };
 const tell = (text, isStrong = false) => { noticeAt = { text, isStrong, until: performance.now() + (isStrong ? WARN_TIME : TELL_TIME) }; };
@@ -345,6 +346,7 @@ function setFly(on) {
   route.mesh.visible = false;
   panel.setRoutes(null);
   panel.setFly(true);
+  tilesets.forEach((tiles) => tiles.setFlying(true));
   quality.reach = quality.flyReach; // 高い所からは遠くまで見えるので、建物を読む範囲を広げる
   flySince = performance.now();
 }
@@ -380,6 +382,7 @@ function endFlight() {
   flight.stop();
   route.mesh.visible = true;
   routeAt = null;
+  tilesets.forEach((tiles) => tiles.setFlying(false));
   quality.reach = 1;
   walked = 0;
   inside = null;
@@ -985,6 +988,7 @@ renderer.setAnimationLoop((now) => {
   lines.update(camera.position);
   bowlMesh?.update(camera.position);
   if (!view.range) tilesets.forEach((tiles) => tiles.update());
+  if (!flight?.isFlying) buildingTiles.forEach((tiles) => tiles.dropRough());
   updateShadows(now);
   updateHud(now);
   updateTag();
@@ -1025,6 +1029,14 @@ if (params.has('capture')) {
     farTreeCount: () => farTreeCount,
     boxCount: () => boxCount, // 遠くの街の箱
     fogFar: () => scene.fog.far,
+    isLoading,
+    // radius m までで、要るのに読まれていない建物のタイルの数。読み込みが止まったあとも残るなら、記憶の上限に達している
+    missingBuildings(radius) {
+      let count = 0;
+      for (const tiles of buildingTiles) tiles.traverse((tile) => { if (tile.traversal?.used && tile.traversal.isLeaf && tile.content && !tiles.lruCache.has(tile) && tile.traversal.distanceFromCamera < radius) count++; });
+      return count;
+    },
+    boxesNear: (x, z, radius) => boxesNear?.(x, z, radius), // まだ本物の建物が届かず、箱で出している数
     // 写真の無い建物で、色の違いの種類がいくつあるか
     plainKinds: () => {
       const marks = new Set();
@@ -1041,7 +1053,7 @@ if (params.has('capture')) {
     isLoading,
     putFlight(place) { flight.put(place); view.yaw = heading = flight.at.heading; },
     flight: () => flight && { ...flight.at, isFlying: flight.isFlying, isLanding: flight.isLanding, isTurning: flight.isTurning, roof: flight.roofAt(at.x, at.z), ground: town.heightAt(at.x, at.z), isInWall: town.isBuilding(at.x, at.z) && flight.roofAt(at.x, at.z) > flight.at.y },
-    state: () => ({ x: at.x, y: at.y, z: at.z, depth: depthNow(at.x, at.z), rise, stamps: stamped.size, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
+    state: () => ({ x: at.x, y: at.y, z: at.z, heading, depth: depthNow(at.x, at.z), rise, stamps: stamped.size, triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }),
     // isHigh は、床が 2 つある所で上の床に立つか
     place(x, z, yaw, pitch = view.pitch, distance = view.distance, isHigh = false) {
       town.settle(x, z, town.hasUpper(x, z) ? isHigh : undefined);

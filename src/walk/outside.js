@@ -118,7 +118,8 @@ export async function createOutside(town, { bounds, toLocal, uniforms, nightUnif
   group.add(trees.group, splitMesh(mesh, { left: town.left - MARGIN, top: town.top - MARGIN, width: town.width + MARGIN * 2 }, { size: 500 }));
   return {
     group, trees: list.length, boxes: skyline?.count ?? 0,
-    // far は霧に隠れる距離、range はタイルで建物を読む距離 m
-    update(camera, far, range) { trees.update(camera, far); skyline?.update(camera, far, range); },
+    boxesNear: skyline?.countNear,
+    // far は霧に隠れる距離 m、tilesets は建物のタイル
+    update(camera, far, tilesets) { trees.update(camera, far); skyline?.update(camera, far, tilesets); },
   };
 }
