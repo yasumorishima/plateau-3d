@@ -12,7 +12,7 @@
   "roads": { "fine": "14100_tran_lod3", "coarse": "14100_tran_lod1" },
   "trees": "14100_veg_SolitaryVegetationObject_lod3",
   "planted": "minatomirai",
-  "skyline": { "near": ["14103_bldg_lod1", "14104_bldg_lod1"], "always": ["14105_bldg_lod1"] },
+  "skyline": { "near": ["14103_bldg_lod1", "14104_bldg_lod1"], "always": ["14105_bldg_lod1"], "photos": ["14103_bldg_lod2", "14104_bldg_lod2"] },
   "far_trees": ["minatomirai", "yamashita"],
   "furniture": "14100_frn_lod3",
   "water": [
