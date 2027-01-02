@@ -10,12 +10,24 @@ const HEAD = 1024; // b3dm で最初に受け取る量。見出しと、その�
 const FIRST = 16384; // モデルの最初に受け取る量。たいてい JSON が全部入る
 const WORTH = 8192; // バイト。飛ばして減るのがこれより小さい所は、つなげて受け取る
 
+const AGAIN = 400; // ms。通信が一度つまずいたとき、もう一度受け取るまでの間
+const GIVE_UP = 3; // 続けてこの回数だめなら、一部だけの受け取りはできないものとみる
+
 let usable = true; // 一部だけの受け取りができないブラウザや配信元では、ふつうに受け取る
+let failures = 0; // 続けてだめだったタイルの数。一度のつまずきで、残り全部を丸ごと受け取ることにしない
 
 export async function fetchPart(url, options, start, end) {
-  const response = await fetch(url, { ...options, headers: { ...options.headers, Range: `bytes=${start}-${end - 1}` } });
-  if (response.status !== 206) throw new Error(`一部だけを受け取れない（${response.status}）`);
-  return { bytes: new Uint8Array(await response.arrayBuffer()), total: Number(response.headers.get('content-range')?.split('/')[1]) };
+  const receive = async () => {
+    const response = await fetch(url, { ...options, headers: { ...options.headers, Range: `bytes=${start}-${end - 1}` } });
+    if (response.status !== 206) throw Object.assign(new Error(`一部だけを受け取れない（${response.status}）`), { status: response.status });
+    return { response, bytes: new Uint8Array(await response.arrayBuffer()) };
+  };
+  const { response, bytes } = await receive().catch(async (error) => {
+    if (options.signal?.aborted || error.status < 500) throw error; // やめたとき・相手が断ったときは、くり返さない
+    await new Promise((resolve) => { setTimeout(resolve, AGAIN); });
+    return receive();
+  });
+  return { bytes, total: Number(response.headers.get('content-range')?.split('/')[1]) };
 }
 
 // ファイルの始めを読んで、作りを調べる。
@@ -224,11 +236,14 @@ function join(parts) {
 export async function fetchTile(url, options, using = {}) {
   if (usable) {
     try {
-      return await fetchLean(url, options, using);
+      const tile = await fetchLean(url, options, using);
+      failures = 0;
+      return tile;
     } catch (error) {
       if (options.signal?.aborted) throw error;
       if (using.small || using.oneGray) return fetchTile(url, options);
-      usable = false;
+      failures++;
+      if (error.status === 200 || failures >= GIVE_UP) usable = false; // 200 は、指定を見ずに全部を返してきたとき
       console.info(error);
     }
   }

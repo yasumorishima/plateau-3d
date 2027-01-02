@@ -23,11 +23,11 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(60_000);
   const errors = [];
-  let bytes = 0;
+  let bytes = 0, wholes = 0; // wholes は、要る所だけでなく、丸ごと受け取ったタイル
   const sizes = []; // 数え終わっていない通信。数える前に待たないと、終わりぎわの分が抜ける
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(`${message.text().slice(0, 200)} ${message.location().url}`); });
-  context.on('requestfinished', (request) => { sizes.push(request.sizes().then(({ responseBodySize }) => { bytes += responseBodySize; }, () => { /* 閉じた後 */ })); });
+  context.on('requestfinished', (request) => { if (/\.b3dm/.test(request.url()) && !request.headers().range) wholes++; sizes.push(request.sizes().then(({ responseBodySize }) => { bytes += responseBodySize; }, () => { /* 閉じた後 */ })); });
   await page.addInitScript(() => {
     globalThis.readbacks = 0;
     for (const { prototype } of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D]) {
@@ -59,6 +59,7 @@ try {
   const megabytes = bytes / 1e6;
   check('歩き出せるまでの時間', seconds <= LIMITS.seconds, `${seconds.toFixed(1)} 秒（上限 ${LIMITS.seconds}）`);
   check('歩き出せるまでの通信量', megabytes <= LIMITS.megabytes, `${megabytes.toFixed(1)} MB（上限 ${LIMITS.megabytes}）`);
+  check('建物のタイルは、要る所だけを受け取る', wholes <= 12, `丸ごと受け取ったタイル ${wholes}（道は、いつも丸ごと）`);
   check('歩き出せるとき、300 m 以内がそろっている', left === 0, `まだのタイル ${left}`);
   check('始める前に「あくまで参考」が出る', (await page.locator('#intro-reference').innerText()).includes('避難の判断には使わず'));
   // ふりがな：何も選ばなければ付いていて、消せる。画面の漢字には、どれも付いている（出典の行は除く）
