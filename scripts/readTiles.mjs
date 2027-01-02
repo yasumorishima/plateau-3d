@@ -46,15 +46,16 @@ function decodeDraco(bytes, ids) {
     decoder.GetFaceFromMesh(mesh, i, face);
     for (let k = 0; k < 3; k++) index[i * 3 + k] = face.GetValue(k);
   }
-  const result = { index, position: read(ids.POSITION), batch: '_BATCHID' in ids ? read(ids._BATCHID) : null };
+  const result = { index, position: read(ids.POSITION), batch: '_BATCHID' in ids ? read(ids._BATCHID) : null, uv: 'TEXCOORD_0' in ids ? read(ids.TEXCOORD_0) : null };
   for (const object of [face, mesh, decoder, buffer]) draco.destroy(object);
   return result;
 }
 
 export const DEG = Math.PI / 180;
 
-// walk（範囲）と frame（画面の座標）から、範囲にかかる三角形をたどる関数を作る。datasetOf はデータの名前から一覧の 1 行を返す
-export function createReader({ walk, frame, datasetOf }) {
+// walk（範囲）と frame（画面の座標）から、範囲にかかる三角形をたどる関数を作る。datasetOf はデータの名前から一覧の 1 行を返す。
+// openPhoto(写真のファイル, 種類) を渡すと、広げた写真と、三角形の写真の中の位置も visit に渡す（写真の無い面では null）
+export function createReader({ walk, frame, datasetOf, openPhoto }) {
   const { west, south, east, north } = walk.bounds;
   const touches = ({ region }) => region[0] < east * DEG && region[2] > west * DEG && region[1] < north * DEG && region[3] > south * DEG;
 
@@ -80,6 +81,10 @@ export function createReader({ walk, frame, datasetOf }) {
       const feature = featureJson ? JSON.parse(file.toString('utf8', 28, 28 + featureJson)) : {};
       const center = gltf.extensions?.CESIUM_RTC?.center ?? feature.RTC_CENTER ?? [0, 0, 0];
       const base = new Matrix4().makeTranslation(...center).multiply(new Matrix4().makeRotationX(Math.PI / 2)).premultiply(frame.ecefToLocal);
+      const photos = await Promise.all((openPhoto && gltf.images || []).map(({ bufferView, mimeType }) => {
+        const { byteOffset = 0, byteLength } = gltf.bufferViews[bufferView];
+        return openPhoto(bin.subarray(byteOffset, byteOffset + byteLength), mimeType);
+      }));
       const visitNode = (index, parent) => {
         const node = gltf.nodes[index];
         const matrix = parent.clone();
@@ -88,10 +93,11 @@ export function createReader({ walk, frame, datasetOf }) {
         for (const primitive of node.mesh === undefined ? [] : gltf.meshes[node.mesh].primitives) {
           const compressed = primitive.extensions.KHR_draco_mesh_compression;
           const { byteOffset = 0, byteLength } = gltf.bufferViews[compressed.bufferView];
-          const { index: order, position, batch } = decodeDraco(bin.subarray(byteOffset, byteOffset + byteLength), compressed.attributes);
+          const texture = gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture, photo = texture && photos[gltf.textures[texture.index].extensions?.EXT_texture_webp?.source ?? gltf.textures[texture.index].source];
+          const { index: order, position, batch, uv } = decodeDraco(bin.subarray(byteOffset, byteOffset + byteLength), compressed.attributes);
           const points = Array.from({ length: position.length / 3 }, (_, i) => new Vector3().fromArray(position, i * 3).applyMatrix4(matrix));
           for (let i = 0; i < order.length; i += 3) {
-            visit(points[order[i]], points[order[i + 1]], points[order[i + 2]], table, batch ? batch[order[i]] : 0);
+            visit(points[order[i]], points[order[i + 1]], points[order[i + 2]], table, batch ? batch[order[i]] : 0, photo && uv ? { photo, uv: [0, 1, 2].map((k) => [uv[order[i + k] * 2], uv[order[i + k] * 2 + 1]]) } : null);
           }
         }
         node.children?.forEach((child) => visitNode(child, matrix));

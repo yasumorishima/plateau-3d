@@ -319,12 +319,12 @@ function standOn(px, py) {
 const LANDING = [120, 420]; // m。降りる道を探す広さ。近くに無ければ（海の上など）、広げて探す
 const HINT_TIME = 6000; // ms
 const TELL_TIME = 3500, WARN_TIME = 9000; // ms
-let around = null, aroundMesh = null, updateAround = null, farTreeCount = 0, boxCount = 0, boxesNear = null; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
+let around = null, aroundMesh = null, updateAround = null, farTreeCount = 0, boxCount = 0, paintedCount = 0, boxesNear = null; // 範囲の外の地面。初めて飛び立つときか、範囲の端に近づいたときに読む
 const EDGE_NEAR = 100; // m。歩いていて範囲の端がこれより近いと、外の地面も見える
 function showAround() {
   const toEdge = Math.min(at.x - town.left, town.left + town.width - at.x, at.z - town.top, town.top + town.height - at.z);
   const isWanted = Boolean(flight?.isFlying) || ready && !view.bird && toEdge < EDGE_NEAR;
-  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, boxesNear: countNear, update }) => { boxCount = boxes; boxesNear = countNear; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; });
+  if (isWanted) around ??= createOutside(town, { bounds: walk.bounds, toLocal: frame.toLocal, uniforms: surfaceUniforms, nightUniforms, treesUrl: farTrees[`${folder}/far-trees.bin`], skylineUrl: skylines[`${folder}/skyline.bin`], onError: () => { failed++; } }).then(({ group, trees, boxes, paintedBoxes, boxesNear: countNear, update }) => { boxCount = boxes; paintedCount = paintedBoxes; boxesNear = countNear; scene.add(group); aroundMesh = group; updateAround = update; farTreeCount = trees; });
   if (aroundMesh) aroundMesh.visible = isWanted;
   if (isWanted) updateAround?.(camera, scene.fog.far, buildingTiles);
 }
@@ -1045,6 +1045,7 @@ if (params.has('capture')) {
     treeCount: map.trees.length,
     farTreeCount: () => farTreeCount,
     boxCount: () => boxCount, // 遠くの街の箱
+    paintedCount: () => paintedCount, // そのうち、写真の色が付いたもの
     fogFar: () => scene.fog.far,
     coarseBuildings: (radius) => buildingTiles.reduce((sum, tiles) => sum + tiles.countCoarse(radius), 0), // radius m までで、距離のわりに、写真がまだ粗い建物のタイルの数
     // radius m までで、要るのに読まれていない建物のタイルの数。読み込みが止まったあとも残るなら、記憶の上限に達している

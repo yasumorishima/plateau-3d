@@ -32,15 +32,16 @@ const look = (mark) => /* glsl */`
   }`;
 
 // 壁の色と窓の番号は、点ごとに先に求めておく（画素ごとに求めると重い）。vWall は色と新しさ、vCell は窓の番号と、屋根なら 1
-const vertex = (mark, place) => /* glsl */`
+const vertex = (mark, place, color) => /* glsl */`
   #include <project_vertex>
   vCell = vec3(0.0);
   vWall = vec4(0.0);
   if (${mark} > 0.0) {
     float mark = ${mark}, kind = fract(mark * 17.3), age = fract(mark * 131.7);
-    vec3 facing = normalize(mat3(${place}) * normal), at = (${place} * vec4(transformed, 1.0)).xyz;
+    vec3 facing = normalize(mat3(${place}) * objectNormal), at = (${place} * vec4(transformed, 1.0)).xyz;
     vec3 wall = kind < 0.28 ? vec3(0.50, 0.47, 0.41) : kind < 0.52 ? vec3(0.40, 0.40, 0.39) : kind < 0.72 ? vec3(0.58, 0.56, 0.52) : kind < 0.88 ? vec3(0.40, 0.32, 0.24) : vec3(0.25, 0.17, 0.13);
-    vWall = vec4(wall * (0.82 + 0.45 * age), age);
+    vWall = vec4(wall * (0.82 + 0.45 * age), age);${color ? `
+    if (${color}.r >= 0.0) vWall.rgb = ${color} * mix(0.67, 1.0, smoothstep(-0.5, 0.5, facing.z)); // 写真の北向きの壁は、撮ったときの日陰で暗い` : ''}
     vec2 along = normalize(vec2(-facing.z, facing.x) + vec2(1e-5, 0.0));
     along = normalize(floor(along * 24.0 + 0.5)); // 同じ壁の中で、窓の並びがずれないようにする
     vCell = vec3(dot(at.xz, along) / mix(2.2, 3.6, age), (at.y + mark * 3.0) / mix(3.0, 3.6, kind), step(0.5, abs(facing.y)));
@@ -48,12 +49,12 @@ const vertex = (mark, place) => /* glsl */`
 
 export const OVER_GLSL = 'uniform sampler2D overPhoto;\nuniform vec4 overPlace;\nuniform float overPower;'; // 屋根に使う航空写真
 
-// 壁の色・窓・屋根と、夜の窓明かりを付ける。mark は建物ごとに違う 0〜1 の値（0 なら写真のある面）、place は位置を出す行列
-export function addPlain(shader, nightUniforms, { mark = 'vColor.a', place = 'modelMatrix' } = {}) {
+// 壁の色・窓・屋根と、夜の窓明かりを付ける。mark は建物ごとに違う 0〜1 の値（0 なら写真のある面）、place は位置を出す行列、color は壁の色（赤が負なら、計算で付ける）
+export function addPlain(shader, nightUniforms, { mark = 'vColor.a', place = 'modelMatrix', color } = {}) {
   addWindows(shader, nightUniforms);
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec4 vWall;\nvarying vec3 vCell;')
-    .replace('#include <project_vertex>', vertex(mark, place));
+    .replace('#include <project_vertex>', vertex(mark, place, color));
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec4 vWall;\nvarying vec3 vCell;')
     .replace('#include <color_fragment>', look(place === 'modelMatrix' ? mark : 'vMark'));
@@ -62,10 +63,10 @@ export function addPlain(shader, nightUniforms, { mark = 'vColor.a', place = 'mo
 }
 
 // 箱のように、全部の面に写真が無いもの
-export function dressPlain(shader, nightUniforms, { mark, place }) {
+export function dressPlain(shader, nightUniforms, { mark, place, color }) {
   passPlace(shader);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\n${OVER_GLSL}\nvarying float vMark;`);
-  addPlain(shader, nightUniforms, { mark, place });
+  addPlain(shader, nightUniforms, { mark, place, color });
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying float vMark;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMark = ${mark};`)

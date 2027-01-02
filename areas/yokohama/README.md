@@ -30,7 +30,7 @@
 | `map.json` の `supplies`：給水所 | 横浜市水道局の「災害時給水所」の CSV（CC BY 4.0）。日ノ出川公園の緊急給水栓は範囲の端から約 5 m 外なので、範囲の中のいちばん近い道（約 23 m）へ案内する |
 | `model.bin`：横浜スタジアムの外側の形と歩ける床、客席の高さ | `3d-prints` の模型（STL）を `scripts/bake-model.mjs` で加工。もとは PLATEAU と © OpenStreetMap contributors（ODbL）。客席の高さは PLATEAU の建物の形、口の位置と内野の向きは地理院の航空写真から。このファイルも ODbL |
 | `far-trees.bin`：飛ぶと見える、範囲の外の木（計算で置いたもので、実際の木の位置ではない） | `trees/` の木（地理院タイルの航空写真の緑）を `scripts/bake-far-trees.mjs` で間引き、地理院タイルの標高で水の所を除いたもの |
-| `skyline.bin`：飛ぶと見える、遠くの建物の箱（大きさ・向き・高さ。色と窓は計算で付けたもので、実際のものではない） | PLATEAU 横浜市（2024 年度）の建物の簡単な形（LOD1。西区・中区・南区）と、段のある高い建物の屋根の形（LOD2。西区・中区）のうち 40 m² 以上のものを、`scripts/bake-skyline.mjs` で建物ごとに 1 つの四角にしたもの |
+| `skyline.bin`：飛ぶと見える、遠くの建物の箱（大きさ・向き・高さ。色は壁の写真の平均で、写真の無い建物は計算で付けたもの。窓は計算で付けたもので、実際のものではない） | PLATEAU 横浜市（2024 年度）の建物の簡単な形（LOD1。西区・中区・南区）と、段のある高い建物の屋根の形・壁の写真の平均の色（LOD2。西区・中区）のうち 40 m² 以上のものを、`scripts/bake-skyline.mjs` で建物ごとに 1 つの四角にしたもの |
 | `roofs.png`：4 m ごとの屋根の高さ（標高 m）。飛ぶときに建物を越えるために使う | PLATEAU の建物の形から（`scripts/bake-walk.mjs`） |
 | `scene.json` の `model.brick`・`model.band`：横浜スタジアムの外側の色 | [清水建設の作品ページ](https://www.shimz.co.jp/shimzdesign/works/2020stadium.html)・[建設通信新聞](https://www.kensetsunews.com/web-kan/787234)などの外観の写真を見て決めた、おおよその色。写真は使っていない。文字やロゴは入れない |
 | `tilesets.bin`：建物・道・信号などのタイルの一覧 | PLATEAU の配信 URL にある `tileset.json` 4 つを、中身を変えずに縮めたもの（3.44 → 0.31 MB、`scripts/bake-tilesets.mjs`）。形や写真は入っていない |

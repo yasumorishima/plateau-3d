@@ -582,6 +582,8 @@ try {
   check('飛ぶと、範囲の外の地面が出て、写真の無い建物にも 1 つずつ色が付く', await page.evaluate(() => globalThis.capture.hasAround() && globalThis.capture.plainKinds() > 30), `${await page.evaluate(() => globalThis.capture.plainKinds())} 種類`);
   check('範囲の外にも木が並ぶ', await page.evaluate(() => globalThis.capture.farTreeCount()) > 1000, `${await page.evaluate(() => globalThis.capture.farTreeCount())} 本`);
   check('遠くにも街が続く', await page.evaluate(() => globalThis.capture.boxCount()) > 10000 && await page.evaluate(() => globalThis.capture.fogFar()) > 1200, `箱 ${await page.evaluate(() => globalThis.capture.boxCount())} 個`);
+  const painted = await page.evaluate(() => globalThis.capture.paintedCount());
+  check('遠くの建物に、写真の色が付く', painted > 5000, `${painted} 個`);
   // その場にとどめて待ち、150 m 先のまわり 60 m の箱が、届いた建物と入れ替わって無くなるのを見る
   const hover = await flying(), boxesAhead = [];
   for (let i = 0; i < 90 && boxesAhead.at(-1) !== 0; i++) {
